@@ -523,7 +523,7 @@ class FloodFrequencyAnalysis(ABC):
         title = f"Flood Frequency Analysis (Bulletin 17C - {method_label})"
         if site_name and site_no:
             title = f"Flood Frequency Analysis (Bulletin 17C - {method_label})\nUSGS {site_no} - {site_name}"
-        ax.set_title(title, fontsize=12, fontweight="bold", pad=35)
+        ax.set_title(title, fontsize=12, fontweight="bold", pad=35, parse_math=False)
 
         # Stats annotation
         r = self._results
@@ -547,7 +547,8 @@ class FloodFrequencyAnalysis(ABC):
             bbox=dict(boxstyle="round", facecolor="white", alpha=0.9),
         )
 
-        ax.legend(loc="lower right", fontsize=9)
+        for text in ax.legend(loc="lower right", fontsize=9).get_texts():
+            text.set_parse_math(False)  # labels are drawn as written
         ax.grid(True, which="both", alpha=0.3)
         ax.set_xlim(prob_to_x(0.999), prob_to_x(0.001))
 

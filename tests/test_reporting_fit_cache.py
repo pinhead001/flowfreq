@@ -147,3 +147,35 @@ def test_a_downloaded_gage_is_fitted_once_too(tmp_path, fits, monkeypatch):
     # Asked for again without peaks, it is downloaded and fitted again: the record may have grown.
     build_section("gaged_ffa", dict(given))
     assert len(fits) == 2 and len(downloads) == 2
+
+
+def test_the_cache_keeps_as_many_fits_as_it_says(fits):
+    """A fit is kept under two keys (given and resolved), but the bound counts fits."""
+    looked_up = {k: v for k, v in GAGE.items() if not k.startswith("regional_skew")}
+    looked_up["regional_skew_state"] = "TN"  # resolved to the skew: a second key
+    for k in range(gaged.FIT_CACHE_SIZE):
+        build_section("gaged_ffa", {**looked_up, "low_outlier_threshold": 1000.0 + k})
+    assert len(fits) == gaged.FIT_CACHE_SIZE
+    build_section("gaged_ffa", {**looked_up, "low_outlier_threshold": 1000.0})
+    assert len(fits) == gaged.FIT_CACHE_SIZE
+
+
+def test_an_index_gage_given_by_number_is_downloaded_each_time(fits, monkeypatch):
+    """As a gage without peaks is: the index's record may have grown."""
+    downloads: List[str] = []
+    peaks = GAGE["peaks"]
+
+    def downloaded(site_no: str) -> Dict[str, Any]:
+        downloads.append(site_no)
+        index = {
+            "water_year": list(peaks["water_year"]),
+            "peak_flow_cfs": [1.3 * q for q in peaks["peak_flow_cfs"]],
+        }
+        return {"peaks": index, "site_name": "Index"}
+
+    monkeypatch.setattr(gaged, "download_peaks", downloaded)
+    short = {k: list(v[-20:]) for k, v in peaks.items()}
+    options = {**GAGE, "peaks": short, "extension": {"index": {"site_no": "99999999"}}}
+    for _ in range(2):
+        build_section("gaged_ffa", copy.deepcopy(options))
+    assert downloads == ["99999999"] * 2

@@ -311,7 +311,7 @@ class Hydrograph:
         flows = daily_data["flow_cfs"].dropna().to_numpy(dtype=float)
         flows_sorted = np.sort(flows)[::-1]  # descending
         n = len(flows_sorted)
-        exceedance_pct = np.arange(1, n + 1) / n * 100
+        exceedance_pct = np.arange(1, n + 1) / (n + 1) * 100  # Weibull, as flow_duration_curve
 
         fig, ax = plt.subplots(figsize=figsize)
 

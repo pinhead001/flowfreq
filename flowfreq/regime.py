@@ -556,6 +556,12 @@ def _lyne_hollick_pass(x: np.ndarray, alpha: float, forward: bool) -> np.ndarray
     return baseflow if forward else baseflow[::-1]
 
 
+#: The fewest days in a gap-free run that the Lyne-Hollick filter is run on. Ladson and others'
+#: BFI.R leaves out runs of 30 days or fewer (its ``n.reflect``): the filter has not settled
+#: from its start in so few, and a 1-day run would be all baseflow.
+LYNE_HOLLICK_MIN_RUN_DAYS = 31
+
+
 def _lyne_hollick(flows: np.ndarray, alpha: float = 0.925, passes: int = 3) -> np.ndarray:
     """Lyne-Hollick recursive digital filter, run separately on each gap-free
     run of the input.
@@ -566,13 +572,18 @@ def _lyne_hollick(flows: np.ndarray, alpha: float = 0.925, passes: int = 3) -> n
     passes, potentially the portion before it too). Splitting on gap-free
     runs contains that to exactly the missing day(s) themselves.
 
-    The filter starts at zero quickflow at each end of a run. Ladson and others (2013) reflect
-    30 days there instead. On the three records of ``tests/fixtures/bfi`` (25 to 30 years) the
+    A run of fewer than :data:`LYNE_HOLLICK_MIN_RUN_DAYS` days is left without baseflow, as
+    BFI.R leaves it out. The filter starts with the first day of a run all baseflow (zero
+    quickflow), as BFI.R does, and keeps baseflow between zero and the flow on every pass,
+    where BFI.R clips it at zero only after the last. Ladson and others (2013) also reflect
+    30 days at each end of a run; this does not (the owner's decision, 2026-11-25). On the three records of ``tests/fixtures/bfi`` (25 to 30 years) the
     index differs from theirs by 0.0002 at most, all of it within 200 days of an end; on 67 days
     of the Bass River, their own sample, it is 0.10 against 0.20 (alpha 0.98).
     """
     result = np.full(len(flows), np.nan)
     for start, end in _gap_free_runs(flows):
+        if end - start < LYNE_HOLLICK_MIN_RUN_DAYS:
+            continue
         segment = flows[start:end].astype(float)
         b = segment.copy()
         forward = True
@@ -1220,9 +1231,11 @@ def flow_duration_curve(
         raise ValueError("every exceedance_pct must lie strictly between 0 and 100")
 
     # Percent *exceeded* is the complement of the percentile: the flow
-    # exceeded 1% of the time is the 99th percentile of the record. This is
-    # the same expression the plot has always used, so the two agree exactly.
-    values = np.percentile(flows, 100.0 - pct)
+    # exceeded 1% of the time is the 99th percentile of the record. The
+    # plotting position is Weibull's, i/(n+1), as USGS SIR 2026-5021 prints
+    # (all nine of its columns at three gages, tests/fixtures/lowflow) and as
+    # duration_transfer and the duration plot use.
+    values = np.percentile(flows, 100.0 - pct, method="weibull")
 
     order = np.argsort(pct)
     return pd.DataFrame(

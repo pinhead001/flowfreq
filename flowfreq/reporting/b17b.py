@@ -302,8 +302,9 @@ def _history_sentence(kwargs: Mapping[str, Any], res: Bulletin17BResults) -> Opt
     first, last = kwargs["historic_period"]
     return (
         f"Bulletin 17B counted the historic period {first} to {last}. A Bulletin 17C analysis "
-        "counts a historic period only through perception thresholds: without one for these "
-        "years, part of the difference between the two is the period and not the procedure."
+        "of the same peaks counts these years as this does only where perception thresholds say "
+        "what was observed in them; without those, part of any difference between the Bulletin "
+        "17B and Bulletin 17C results is the period and not the procedure."
     )
 
 

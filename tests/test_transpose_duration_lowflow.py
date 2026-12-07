@@ -85,12 +85,15 @@ class TestFlowDurationCurve:
         assert list(curve["exceedance_pct"]) == list(DEFAULT_EXCEEDANCE_PCT)
         assert len(curve) == len(DEFAULT_EXCEEDANCE_PCT)
 
-    def test_matches_the_plots_long_standing_arithmetic(self, daily):
-        """The extraction must not move any number the plot already reported."""
+    def test_is_the_weibull_plotting_position(self, daily):
+        """i/(n+1), as USGS prints durations (SIR 2026-5021, all nine columns at three gages in
+        tests/test_lowflow.py). Until 0.30.0 it was linear interpolation, which misses three of
+        those 27 printed values."""
         flows = daily["flow_cfs"].dropna().values
         curve = flow_duration_curve(daily)
         for pct, value in zip(curve["exceedance_pct"], curve["flow_cfs"]):
-            assert value == pytest.approx(np.percentile(flows, 100 - pct), rel=0, abs=0)
+            expected = np.percentile(flows, 100 - pct, method="weibull")
+            assert value == pytest.approx(expected, rel=0, abs=0)
 
     def test_plot_table_still_matches_the_standalone_function(self, daily):
         """Hydrograph.plot_flow_duration_curve now delegates here; its table

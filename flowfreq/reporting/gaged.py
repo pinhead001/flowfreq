@@ -444,7 +444,8 @@ def _cache_put(keys: List[Optional[str]], entry: Tuple[SectionContent, Any]) -> 
                 continue
             _FIT_CACHE[key] = entry
             _FIT_CACHE.move_to_end(key)
-        while len(_FIT_CACHE) > FIT_CACHE_SIZE:
+        # A fit may be kept under two keys; the bound counts fits, not keys.
+        while len({id(v) for v in _FIT_CACHE.values()}) > FIT_CACHE_SIZE:
             _FIT_CACHE.popitem(last=False)
 
 
@@ -454,11 +455,16 @@ def _gaged_ffa(given: Dict[str, Any]) -> Tuple[SectionContent, Any]:
     Fits are memoised (see :func:`clear_fit_cache`) under the options as resolved, which carry
     the peaks, and under those given when they carry ``peaks`` too, so the sections nested from
     a previous build's resolved options reuse the fit. Options without peaks are downloaded and
-    fitted each time. The section returned is the caller's own copy; the
+    fitted each time, and so are options whose extension's index gage is given without its
+    peaks. The section returned is the caller's own copy; the
     ``Bulletin17C`` object may be shared between callers and must be treated as read-only.
     ``given`` is not changed.
     """
-    cacheable = given.get("peaks") is not None
+    extension = given.get("extension")
+    index = extension.get("index") if isinstance(extension, Mapping) else None
+    cacheable = given.get("peaks") is not None and (
+        not isinstance(index, Mapping) or index.get("peaks") is not None
+    )
     key = _fit_key(given) if cacheable else None
     hit = _cache_get(key)
     if hit is not None:

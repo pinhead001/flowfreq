@@ -341,7 +341,8 @@ def plot_frequency_curve(
         bbox=dict(boxstyle="round,pad=0.3", facecolor="white", edgecolor="lightgray", alpha=1.0),
     )
 
-    ax.legend(loc="lower left", fontsize=_ANNOT_FONT_SIZE)
+    for text in ax.legend(loc="lower left", fontsize=_ANNOT_FONT_SIZE).get_texts():
+        text.set_parse_math(False)  # curve labels are drawn as written
     ax.grid(True, which="both", alpha=0.3)
     fig.tight_layout()
 
@@ -659,7 +660,8 @@ def plot_peak_flows_with_thresholds(
         for t in thresholds
     )
     if has_valid_thresholds or mgbt_threshold or has_excluded or lp3_params is not None:
-        ax.legend(loc="upper right", fontsize=_ANNOT_FONT_SIZE)
+        for text in ax.legend(loc="upper right", fontsize=_ANNOT_FONT_SIZE).get_texts():
+            text.set_parse_math(False)
 
     ax.grid(True, which="both", alpha=0.3, axis="y")
     fig.tight_layout()
