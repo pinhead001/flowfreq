@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A low-flow report no longer calls a year with all its days short.** With a long period (183 or 365 days) one
   missing day can leave a year with no whole period inside it, since #433 keeps periods inside the year. Such a year
   was left out and counted as having too few days of record; the report now says why it was left out, apart.
+- **`ih_smoothed_minima_log_wy` after review.** Its blocks start on October 1 whatever the clock time or time zone
+  of the daily stamps (a time-zone-aware index raised, and a noon stamp moved the blocks a day), and a `block_days`
+  over 182 is refused where it became one block a year. The program it follows is named as Wahl and Wahl's (one of the
+  USGS, one of the Bureau of Reclamation), not "the USGS BFI program", and the report cites Wahl and Wahl (1995).
 
 ## [0.29.0] - 2026-11-26
 

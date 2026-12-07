@@ -301,7 +301,7 @@ Output:
 - Seven baseflow-separation methods are available in `BASEFLOW_METHODS`:
   `"ih_smoothed_minima"` (the default — UKIH/IH smoothed local minima),
   `"ih_smoothed_minima_log"` (the same turning points joined through the logarithms of
-  their flows, as the USGS BFI program joins them),
+  their flows, as the BFI program of Wahl and Wahl (1995) joins them),
   `"ih_smoothed_minima_log_wy"` (that with the blocks started again each October 1, the
   nearest of these to that program), `"lyne_hollick"` (recursive digital filter), and three HYSEP variants
   (`"hysep_fixed"`, `"hysep_sliding"`, `"hysep_local_minimum"`, which require

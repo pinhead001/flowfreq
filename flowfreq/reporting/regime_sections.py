@@ -30,9 +30,14 @@ _SLOTO_CROUSE_1996 = (
     "separation and analysis: U.S. Geological Survey Water-Resources Investigations Report "
     "96-4040, 46 p."
 )
-#: What a report says of each baseflow separation method, and the reference it cites. The
+_WAHL_WAHL_1995 = (
+    "Wahl, K.L., and Wahl, T.L., 1995, Determining the flow of Comal Springs at New Braunfels, "
+    "Texas, in Proceedings of Texas Water '95, August 16-17, 1995, San Antonio, Texas: "
+    "American Society of Civil Engineers, p. 77-86."
+)
+#: What a report says of each baseflow separation method, and the references it cites. The
 #: keys are :data:`flowfreq.regime.BASEFLOW_METHODS`, in its order.
-_METHOD_WORDS: Dict[str, Tuple[str, str]] = {
+_METHOD_WORDS: Dict[str, Tuple[str, ...]] = {
     "ih_smoothed_minima": (
         "The smoothed-minima method (Institute of Hydrology, 1980) takes the lowest flow of "
         "each 5-day block, keeps it as a turning point where 0.9 times it is no more than the "
@@ -53,10 +58,11 @@ _METHOD_WORDS: Dict[str, Tuple[str, str]] = {
         "The turning points of the smoothed-minima method (Institute of Hydrology, 1980: the "
         "lowest flow of each 5-day block, where 0.9 times it is no more than the lowest flow "
         "of either neighboring block), with the blocks started again each October 1 as in the "
-        "USGS BFI program, were joined with straight lines through the logarithms of their "
+        "BFI program of Wahl and Wahl (1995), were joined with straight lines through the logarithms of their "
         "flows, never above the streamflow.",
         "Institute of Hydrology, 1980, Low flow studies report: Wallingford, United Kingdom, "
         "Institute of Hydrology.",
+        _WAHL_WAHL_1995,
     ),
     "hysep_fixed": (
         "The HYSEP fixed-interval method (Sloto and Crouse, 1996) gives every day of each "
@@ -460,7 +466,7 @@ def _build_baseflow(given: Dict[str, Any]) -> SectionContent:
     days = days[days["year"].isin(used["year"])]
     label = _label(options)
 
-    words, citation = _METHOD_WORDS[method]
+    words, *citations = _METHOD_WORDS[method]
     left_out = len(annual) - len(used)
     text = [
         "Baseflow was separated from the daily mean flows. " + words,
@@ -534,7 +540,7 @@ def _build_baseflow(given: Dict[str, Any]) -> SectionContent:
             )
         )
     title = f"Baseflow at {label}" if label else "Baseflow"
-    return SectionContent(title=title, blocks=blocks, options=options, references=[citation])
+    return SectionContent(title=title, blocks=blocks, options=options, references=citations)
 
 
 _KINDS: Sequence[SectionKind] = (
