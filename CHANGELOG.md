@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-07
+
+Every change since 0.28 independently reviewed, and the fixes. Three decisions on method: a basin spanning several
+regression regions is averaged in flow in every state, an urban basin's refusal names the urban sets, and Montana
+refuses a basin weighted across channel-width methods. A chat tool for the Bulletin 17B section. SIR 2014-5030's urban
+sets (`Urban 2014`) checked live against NSS's own urban regions: within 0.46 percent at all 8 AEPs at seven gages.
+
+**Read before upgrading:**
+
+- A basin over two or more regression regions changes in the 35 states whose files did not set `weighting_space`:
+  it is averaged in flow, not in logarithms (never lower than before). Pass `weighting_space="log"` for the old
+  result. Single-region basins do not change.
+- Flow-duration values move slightly (Weibull's plotting position, i/(n+1), in place of linear interpolation),
+  most at the ends of the curve.
+- `lyne_hollick` leaves runs of 30 days or fewer between missing days without baseflow.
+- Montana: a basin weighted across channel-width methods (e.g. NW-BF with NWF-AC) is refused.
+- `Urban 2014 HR1 small` refuses impervious area over 35.7 percent unless extrapolation is allowed.
+
 ### Added
 
 - **`run_b17b_ffa`, a chat tool for the Bulletin 17B section.** `flowfreq-mcp` adds a `b17b_ffa` section (Bulletin

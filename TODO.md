@@ -5,10 +5,10 @@
 > in progress are tracked under "Roadmap Phase A, Wave 1 and Wave 2" in Open Items below.
 
 ## Status
-Last updated: 2026-11-26. Version **0.29.0** is released (tag `v0.29.0`, the owner's word of 2026-11-25, after
-independent review of #426 and #435). `main` carries **0.30.0.dev0**; 0.29.x patches come from `release/0.29.x`, which the owner pushes (CLAUDE.md,
-Branches and Releases).
-flowfreq-app pins v0.28.1 (app #56, merged 2026-11-24).
+Last updated: 2026-12-07. Version **0.30.0** is released (tag `v0.30.0`, the owner's word of 2026-12-07, after
+independent review of every PR since #416). 0.30.x patches come from `release/0.30.x`, which the owner pushes
+(CLAUDE.md, Branches and Releases).
+flowfreq-app pins v0.29.0 (app #57).
 51 jurisdictions are `verified`, and 5 have no equations.
 
 **StreamStats blocked this machine's address (HTTP 403) from 2026-11-09 14:40 to 2026-11-16, on purpose: issue
@@ -177,7 +177,11 @@ Library follow-ups the batches found, none changed:
       Alabama and Mississippi, also in the report's area, have SIR 2026-5044 instead.
     - In GA, NC and SC the state's other USGS urban equations (SIR 2014-5030) are stored to the report's own drainage
       areas as the `Urban 2014` sets, used only when named (the owner's decision, 2026-11-24). A basin in two of its
-      regions is not averaged, and NSS's own urban regions (GC1539, GC1541 and others) were not compared with them.
+      regions is not averaged. Checked live against NSS's own urban regions on 2026-12-07 (the owner's word), at eight
+      urban gages of the report's Table 8 (GA, NC, SC; HR1 over and under 3 mi2, HR3, HR4), with StreamStats'
+      characteristics: at seven, all 8 AEPs agree with the region NSS located (GC1539, GC1540, GC1576, GC1577,
+      GC1584, GC1585) within 0.46 percent, NSS's three-figure rounding. At the eighth, 02093229 (HR4), NSS skips its
+      region for I24H50Y 10.912 over 10.9, which flowfreq flags as extrapolation.
     - A basin over a rural set's impervious or developed-land limit in GA, NC, SC, MS and TN is still refused,
       and since 2026-12-07 the refusal names the state's urban sets with their drainage-area ranges, to be chosen
       with `region=` (the owner's decision). Alabama's rural sets have no such limit, so nothing there is refused
