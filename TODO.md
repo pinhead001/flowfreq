@@ -6,7 +6,7 @@
 
 ## Status
 Last updated: 2026-12-07. Version **0.30.0** is released (tag `v0.30.0`, the owner's word of 2026-12-07, after
-independent review of every PR since #416). 0.30.x patches come from `release/0.30.x`, which the owner pushes
+independent review of every PR since #416). `main` carries **0.31.0.dev0**; 0.30.x patches come from `release/0.30.x`, which the owner pushes
 (CLAUDE.md, Branches and Releases).
 flowfreq-app pins v0.29.0 (app #57).
 51 jurisdictions are `verified`, and 5 have no equations.
