@@ -494,12 +494,12 @@ class TestLyneHollick:
 
         flows = self._recession_with_storm()
         gapped = flows.copy()
-        gapped[30] = np.nan
+        gapped[40] = np.nan  # both runs longer than 30 days, so both are filtered
 
         bf = _lyne_hollick(gapped)
         assert np.isnan(bf).sum() == 1
-        assert np.isnan(bf[30])
-        assert not np.isnan(bf[29])
+        assert np.isnan(bf[40])
+        assert not np.isnan(bf[39])
         assert not np.isnan(bf[89])
 
     def test_recession_is_mostly_baseflow(self) -> None:
@@ -1171,3 +1171,46 @@ class TestLyneHollickAgainstLadson:
         flows = np.array(self.BASS, dtype=float)
         ours = _lyne_hollick(flows, 0.98).sum() / flows.sum()
         assert ours == pytest.approx(0.1022, abs=5e-5)  # against 0.1966
+
+
+class TestLyneHollickShortRuns:
+    """A run between missing days too short for the filter to settle is left without baseflow,
+    as Ladson and others' BFI.R leaves out runs of 30 days or fewer."""
+
+    @staticmethod
+    def _year() -> pd.DataFrame:
+        days = pd.date_range("2000-10-01", "2001-09-30", freq="D")
+        flow = np.full(len(days), 5.0)
+        for peak in (60, 180, 300):
+            flow[peak - 5 : peak + 5] += 900.0 * np.exp(-np.abs(np.arange(-5, 5)) / 2.0)
+        return pd.DataFrame({"flow_cfs": flow}, index=days)
+
+    @pytest.mark.parametrize("run_days", [1, 10, 30])
+    def test_a_short_run_has_no_baseflow(self, run_days: int) -> None:
+        frame = self._year()
+        frame.iloc[178 - run_days // 2 - 1, 0] = np.nan
+        frame.iloc[178 - run_days // 2 + run_days, 0] = np.nan
+        base = separate_baseflow(frame, method="lyne_hollick")
+        run = base.iloc[178 - run_days // 2 : 178 - run_days // 2 + run_days]
+        assert run.isna().all()
+        assert base.notna().sum() == len(frame) - 2 - run_days
+
+    def test_a_run_of_31_days_has_baseflow(self) -> None:
+        frame = self._year()
+        frame.iloc[[100, 132], 0] = np.nan
+        base = separate_baseflow(frame, method="lyne_hollick")
+        assert base.iloc[101:132].notna().all()
+
+    def test_a_lone_day_counts_as_if_it_were_missing_too(self) -> None:
+        """Counted as all baseflow, one day at the top of a storm raised the index of a year
+        still complete from 0.201 to 0.225 (the rest of the change from 0.170 is the filter
+        starting again at the edges of the gap)."""
+        lone, gap = self._year(), self._year()
+        lone.iloc[[177, 179], 0] = np.nan
+        gap.iloc[177:180, 0] = np.nan
+        with_lone = baseflow_index(lone, method="lyne_hollick")
+        without = baseflow_index(gap, method="lyne_hollick")
+        assert bool(with_lone["complete"].iloc[0])
+        assert with_lone["baseflow_index"].iloc[0] == pytest.approx(
+            without["baseflow_index"].iloc[0], rel=1e-12
+        )

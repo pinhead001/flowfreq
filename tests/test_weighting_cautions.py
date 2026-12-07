@@ -91,6 +91,17 @@ def test_montanas_channel_width_sets_carry_the_same_limit(width):
     lib = load_state("MT")
     pair = (f"NW-{width}", f"NWF-{width}")
     (found,) = [c for c in lib.weighting_cautions if set(c.regions) == set(pair)]
-    assert found.aep_at_or_below == 0.04 and "SIR 2020-5142" in found.text
-    assert found.affected(pair, [0.5, 0.1, 0.04, 0.01]) == [0.04, 0.01]
+    # "Appropriate only for floods having recurrence intervals of 25 years or less": the
+    # 25-year flood itself is weighted as the report allows.
+    assert found.aep_below == 0.04 and found.aep_at_or_below is None
+    assert "SIR 2020-5142" in found.text
+    assert found.affected(pair, [0.5, 0.1, 0.04, 0.0399, 0.01]) == [0.0399, 0.01]
     assert found.affected(pair[:1], [0.01]) == []
+
+
+def test_montanas_2015_limit_still_reaches_4_percent():
+    """SIR 2015-5019-F (p. 13): weighting is for "AEPs greater than 4 percent"."""
+    lib = load_state("MT")
+    (found,) = [c for c in lib.weighting_cautions if set(c.regions) == {"NW", "NWF"}]
+    assert found.aep_at_or_below == 0.04 and found.aep_below is None
+    assert found.affected(["NW", "NWF"], [0.1, 0.04, 0.01]) == [0.04, 0.01]

@@ -7,8 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Flow duration uses Weibull's plotting position, i/(n+1).** `flow_duration_curve`, the duration plot and the
+  `flow_duration` report section used linear interpolation between ranked days. Against USGS SIR 2026-5021, Weibull's
+  gives all nine printed columns at the three gages of `tests/fixtures/lowflow` to the figure printed, and linear
+  interpolation misses three. `duration_transfer` already used it. Values move slightly, most at the ends of the curve.
+
 ### Fixed
 
+- **Lyne-Hollick leaves a run of 30 days or fewer between missing days without baseflow**, as Ladson and others'
+  BFI.R does. Each run starts all baseflow, so one day alone between two gaps was counted as all baseflow and could
+  raise the index of a year that still counted as complete.
+- **Montana's channel-width sets (SIR 2020-5142) caution only below the 4-percent flood.** The report allows area
+  weighting for recurrence intervals of 25 years or less, so the 25-year flood itself is not cautioned (`aep_below`,
+  new). The 2015 sets keep 4 percent, as SIR 2015-5019-F says "greater than 4 percent".
+- **The report's fit cache** keeps `FIT_CACHE_SIZE` fits, where it counted keys (a fit is kept under two), and no
+  longer keeps a fit whose extension index gage was given by station number only: like a gage given without peaks,
+  it is downloaded again.
+- **A name with `$` on the Bulletin 17C figure.** `Bulletin17C.plot_frequency_curve` (and `HydroReport`, which draws
+  it) raised on a site name matplotlib could not read as mathematics, and drew one it could; legend labels of the
+  frequency plots are drawn as written too.
+- **The `b17b_ffa` sentence on historic periods** no longer says a Bulletin 17C analysis counts one "only through
+  perception thresholds" (the `Bulletin17C` class also takes one from historic peaks), and names Bulletin 17B and 17C.
 - **Bulletin 17B reads peakfq's 1E+20 as "not observed".** A perception threshold of 1E+20 cfs, the way peakfq writes
   an unobserved period, was read as a real threshold: alone it became the historic period, and its years counted in
   H. It is now the same as an infinite threshold, as the Bulletin 17C engine has it, and the report says "not

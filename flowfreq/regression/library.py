@@ -350,7 +350,10 @@ class WeightingCaution:
     text : str
         The caution in words.
     aep_at_or_below : float, optional
-        The caution reaches only AEPs at or below this value. None reaches every AEP.
+        The caution reaches only AEPs at or below this value.
+    aep_below : float, optional
+        The caution reaches only AEPs below this value, for a report that allows weighting
+        at the limit itself. With neither limit the caution reaches every AEP.
     source : str
         Where the limit is printed.
     """
@@ -359,14 +362,25 @@ class WeightingCaution:
     text: str
     aep_at_or_below: Optional[float] = None
     source: str = ""
+    aep_below: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        if self.aep_at_or_below is not None and self.aep_below is not None:
+            raise ValueError(f"{self.regions}: give aep_at_or_below or aep_below, not both")
 
     def affected(self, used_codes: Iterable[str], aeps: Iterable[float]) -> List[float]:
         """The AEPs the caution reaches for an estimate weighting ``used_codes``, largest first."""
         if not set(self.regions) <= set(used_codes):
             return []
-        limit = self.aep_at_or_below
+        at_most, below = self.aep_at_or_below, self.aep_below
         return sorted(
-            (float(a) for a in aeps if limit is None or float(a) <= limit + 1e-12), reverse=True
+            (
+                float(a)
+                for a in aeps
+                if (at_most is None or float(a) <= at_most + 1e-12)
+                and (below is None or float(a) < below - 1e-12)
+            ),
+            reverse=True,
         )
 
     def caution(self, aeps: Sequence[float]) -> str:
@@ -376,12 +390,13 @@ class WeightingCaution:
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "WeightingCaution":
-        limit = d.get("aep_at_or_below")
+        limit, below = d.get("aep_at_or_below"), d.get("aep_below")
         return cls(
             regions=tuple(str(c) for c in d["regions"]),
             text=str(d["text"]),
             aep_at_or_below=None if limit is None else float(limit),
             source=str(d.get("source") or ""),
+            aep_below=None if below is None else float(below),
         )
 
 

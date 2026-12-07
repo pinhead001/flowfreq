@@ -589,11 +589,12 @@ class TestAgainstSir20265021:
         row = self.TABLE.loc[site]
         first, last = f"{row.First_full_WY - 1}-10-01", f"{row.Last_full_WY}-09-30"
         years = self._daily(site).loc[first:last]
-        wanted = [95, 90, 75, 50, 25, 10, 5]
+        # Every column the report prints, to the figure printed. The plotting position is
+        # Weibull's, i/(n+1): linear interpolation misses three of these 27 values.
+        wanted = [99, 95, 90, 75, 50, 25, 10, 5, 1]
         curve = flow_duration_curve(years, wanted).set_index("exceedance_pct")["flow_cfs"]
         for p in wanted:
-            printed = row[f"Stream_duration_{p}"]
-            assert curve[p] == pytest.approx(printed, rel=0.01, abs=0.005), p
+            assert self._printed(curve[p], row[f"Stream_duration_{p}"]), (p, curve[p])
 
     def test_a_low_spell_across_april_1(self) -> None:
         """03487500: the 7 days to April 1, 1956 are lower than any inside climatic year 1956."""

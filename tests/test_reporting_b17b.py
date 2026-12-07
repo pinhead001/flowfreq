@@ -801,7 +801,7 @@ def test_the_reference_gives_the_bulletin_and_its_address():
     assert "https://pubs.usgs.gov/unnumbered/70275162/report.pdf" in BULLETIN_17B
 
 
-HISTORY = "counts a historic period only through perception thresholds"
+HISTORY = "only where perception thresholds say what was observed in them"
 
 
 def test_a_historic_period_is_said_to_need_thresholds_in_bulletin_17c():
