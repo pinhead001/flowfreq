@@ -28,12 +28,19 @@ from flowfreq.core import kfactor
 from flowfreq.peak_codes import (
     GREATER_THAN_CODES,
     LESS_THAN_CODES,
+    Q_MAX,
     PeakInterval,
     PeakTreatment,
     peak_interval,
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _not_observed(threshold: float) -> bool:
+    """Whether a perception threshold says nothing was observed: infinite, or peakfq's 1E+20."""
+    return not np.isfinite(threshold) or threshold >= Q_MAX
+
 
 __all__ = [
     "AEP_RANGE",
@@ -1752,31 +1759,30 @@ def bulletin17b_kwargs(
         raise Bulletin17BError(f"{what} after the peak codes are applied")
     _require_unique_years(systematic_years + [y for y, _ in historic], "a water year")
     first, last = min(systematic_years), max(systematic_years)
-    # The record before peaks were removed: a removed or flowless year next to the record
-    # does not open a gap.
-    dropped = set(removed) | set(no_flow)
+    with_peaks = set(systematic_years) | {y for y, _ in historic}
+    unobserved: set[int] = set()
+    for s_, e_, _ in sorted(set(r for r in rows if _not_observed(r[2]))):
+        if any(s_ <= y <= e_ for y in with_peaks):
+            raise Bulletin17BError(
+                f"the perception threshold {_span(s_, e_)} is infinite or 1E+20, an unobserved period, "
+                "but it covers a year that has a peak; Bulletin 17B has no treatment for that"
+            )
+        unobserved.update(range(s_, e_ + 1))
+        logger.info(
+            "Perception threshold %s is infinite or 1E+20 and no year in it has a peak: those years "
+            "have no record, a historic period's H leaves them out, and any other threshold "
+            "row is overridden in them",
+            _span(s_, e_),
+        )
+    # The record before peaks were removed: a removed, flowless or unobserved year next to the
+    # record does not open a gap.
+    dropped = set(removed) | set(no_flow) | unobserved
     record_start, record_end = first, last
     while record_start - 1 in dropped:
         record_start -= 1
     while record_end + 1 in dropped:
         record_end += 1
-
-    with_peaks = set(systematic_years) | {y for y, _ in historic}
-    unobserved: set[int] = set()
-    for s_, e_, _ in sorted(set(r for r in rows if not np.isfinite(r[2]))):
-        if any(s_ <= y <= e_ for y in with_peaks):
-            raise Bulletin17BError(
-                f"the perception threshold {_span(s_, e_)} is infinite, an unobserved period, "
-                "but it covers a year that has a peak; Bulletin 17B has no treatment for that"
-            )
-        unobserved.update(range(s_, e_ + 1))
-        logger.info(
-            "Perception threshold %s is infinite and no year in it has a peak: those years "
-            "have no record, a historic period's H leaves them out, and any other threshold "
-            "row is overridden in them",
-            _span(s_, e_),
-        )
-    finite = [r for r in rows if np.isfinite(r[2])]
+    finite = [r for r in rows if not _not_observed(r[2])]
     row = _historic_row(
         finite,
         unobserved,

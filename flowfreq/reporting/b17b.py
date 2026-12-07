@@ -24,6 +24,7 @@ from ..bulletin17b import (
     Bulletin17B,
     Bulletin17BError,
     Bulletin17BResults,
+    _not_observed,
     _ranges,
     _threshold_row,
     bulletin17b_kwargs,
@@ -285,7 +286,7 @@ def _threshold_sentence(rows: List[Dict[str, Any]]) -> str:
     listed = []
     for row in rows:
         start, end, threshold = _threshold_row(row)
-        level = f"{cfs(threshold)} cfs" if math.isfinite(threshold) else "not observed"
+        level = "not observed" if _not_observed(threshold) else f"{cfs(threshold)} cfs"
         listed.append(f"{start} to {end}, {level}")
     return (
         "Perception thresholds: "
