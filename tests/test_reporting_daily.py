@@ -169,6 +169,38 @@ class TestLowFlow:
         assert fitted["Years used"] == "28"
         assert "1 year(s) with too few days of record were left out" in _text(built.blocks)
 
+    def test_a_year_with_no_whole_period_inside_it_is_not_called_short(self):
+        """One missing day in 2002 leaves it 364 days but no 183 in a row inside the year."""
+        values: List[Any] = VALUES.tolist()
+        values[DAYS.get_loc(pd.Timestamp("2002-09-30"))] = None
+        built = build_section("low_flow", {**STATION, "n_day": 183, "annual_table": False})
+        fitted = dict(
+            _table(
+                built.blocks, "Fitted distribution of the annual minimum 183-day mean flow."
+            ).rows
+        )
+        assert fitted["Years used"] == "30"
+        built = build_section(
+            "low_flow",
+            {
+                **STATION,
+                "n_day": 183,
+                "annual_table": False,
+                "daily": {"start": START, "flow_cfs": values},
+            },
+        )
+        fitted = dict(
+            _table(
+                built.blocks, "Fitted distribution of the annual minimum 183-day mean flow."
+            ).rows
+        )
+        assert fitted["Years used"] == "29"
+        assert fitted["Years left out as incomplete"] == "0"
+        assert fitted["Years left out with no whole period inside them"] == "1"
+        text = _text(built.blocks)
+        assert "too few days of record" not in text
+        assert "1 year(s) with no 183 days of record in a row inside the year were left out" in text
+
     def test_zero_flow_years_are_said(self):
         values = VALUES.copy()
         for year in (1995, 2001, 2007):

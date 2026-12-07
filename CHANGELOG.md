@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Bulletin 17B reads peakfq's 1E+20 as "not observed".** A perception threshold of 1E+20 cfs, the way peakfq writes
+  an unobserved period, was read as a real threshold: alone it became the historic period, and its years counted in
+  H. It is now the same as an infinite threshold, as the Bulletin 17C engine has it, and the report says "not
+  observed" for it.
+- **Bulletin 17B: an unobserved stretch between a historic row and the record.** A historic threshold row followed
+  by an infinite row up to the start of the record was refused as a gap covered by no period. The unobserved years
+  are now left out of H, as anywhere else in the historic period.
+- **A low-flow report no longer calls a year with all its days short.** With a long period (183 or 365 days) one
+  missing day can leave a year with no whole period inside it, since #433 keeps periods inside the year. Such a year
+  was left out and counted as having too few days of record; the report now says why it was left out, apart.
+
 ## [0.29.0] - 2026-11-26
 
 Bulletin 17B (superseded) for comparison with an older study, on request only. Report sections for monthly

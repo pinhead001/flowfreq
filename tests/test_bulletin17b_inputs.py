@@ -566,6 +566,34 @@ def test_an_infinite_row_inside_the_historic_period_is_accepted():
     assert res.historic is not None and res.historic.h == 78 - 11
 
 
+@pytest.mark.parametrize("historic_row", [True, False])
+def test_peakfqs_1e20_is_not_observed_as_infinity_is(historic_row: bool):
+    """peakfq writes "not observed" as 1E+20 (peak_codes.Q_MAX), as the 17C engine reads it."""
+    flows, years, codes = _historic_record()
+    finite = [{"start_year": 1890, "end_year": 1949, "threshold_cfs": 2500.0}] * historic_row
+    got = {}
+    for level in (float("inf"), 1e20, 2e20):
+        rows = finite + [{"start_year": 1930, "end_year": 1940, "threshold_cfs": level}]
+        got[level] = bulletin17b_kwargs(flows, years, codes, rows)
+    assert got[1e20] == got[float("inf")] == got[2e20]
+    assert got[1e20]["unobserved_years"] == list(range(1930, 1941))
+
+
+def test_an_unobserved_stretch_joins_a_historic_row_to_the_record():
+    """Nothing observed from 1930 until the record starts in 1950: the years are left out of H,
+    not a gap that no period covers."""
+    flows, years, codes = _historic_record()
+    rows = [
+        {"start_year": 1890, "end_year": 1929, "threshold_cfs": 2500.0},
+        {"start_year": 1930, "end_year": 1949, "threshold_cfs": float("inf")},
+    ]
+    kw = bulletin17b_kwargs(flows, years, codes, rows)
+    assert kw["historic_period"] == (1890, 1967)
+    assert kw["unobserved_years"] == list(range(1930, 1950))
+    res = Bulletin17B(**kw).run_analysis()
+    assert res.historic is not None and res.historic.h == 78 - 20
+
+
 def test_overlapping_infinite_rows_count_a_year_once():
     flows, years, codes = _historic_record()
     inf = float("inf")

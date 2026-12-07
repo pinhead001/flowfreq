@@ -321,7 +321,10 @@ def _build_low_flow(given: Dict[str, Any]) -> SectionContent:
     label = _label(options)
     every_year = fit.annual_minimums_all_years
     used = fit.annual_minimums
-    left_out = len(every_year) - len(used)
+    # A year can have its days and still no n_day of them in a row inside it: one missing day
+    # does that to a 183-day period. Those are left out too, but not for too few days.
+    short = int((~every_year["complete"]).sum())
+    no_period = int((every_year["complete"] & every_year["flow_cfs"].isna()).sum())
     blocks: List[Block] = [_record_table(options, frame)]
 
     method = [
@@ -341,8 +344,13 @@ def _build_low_flow(given: Dict[str, Any]) -> SectionContent:
             "logarithms of those minima by the method of moments (Riggs, 1972)."
         )
     method.append(f"The computation was made with flowfreq {_version()}.")
-    if left_out:
-        method.append(f"{left_out} year(s) with too few days of record were left out.")
+    if short:
+        method.append(f"{short} year(s) with too few days of record were left out.")
+    if no_period:
+        method.append(
+            f"{no_period} year(s) with no {n_day} days of record in a row inside the year were "
+            "left out."
+        )
     if results.n_zero_years:
         method.append(
             f"{results.n_zero_years} of the {results.n_years} years had a minimum of zero. The "
@@ -364,7 +372,12 @@ def _build_low_flow(given: Dict[str, Any]) -> SectionContent:
 
     fitted: List[Tuple[str, str]] = [
         ("Years used", f"{results.n_years}"),
-        ("Years left out as incomplete", f"{left_out}"),
+        ("Years left out as incomplete", f"{short}"),
+        *(
+            [("Years left out with no whole period inside them", f"{no_period}")]
+            if no_period
+            else []
+        ),
         ("Years with a minimum of zero", f"{results.n_zero_years}"),
         ("Mean of log10 flow", f"{results.mean_log:.4f}"),
         ("Standard deviation of log10 flow", f"{results.std_log:.4f}"),

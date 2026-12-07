@@ -637,12 +637,13 @@ def test_a_threshold_over_a_historic_peak_refuses_without_codes():
     assert said.startswith(REFUSED) and "no measured peak" in said
 
 
-def test_an_unobserved_threshold_period_is_named():
+@pytest.mark.parametrize("level", [math.inf, 1e20])
+def test_an_unobserved_threshold_period_is_named(level: float):
     content, res = _b17b_ffa(
         {
             **EX1,
             "perception_thresholds": [
-                {"start_year": 1980, "end_year": 1985, "threshold_cfs": math.inf}
+                {"start_year": 1980, "end_year": 1985, "threshold_cfs": level}
             ],
         }
     )
