@@ -14473,6 +14473,24 @@
     }
   },
   "weighting_space": "linear",
+  "method_groups": [
+    {
+      "what": "channel-width method",
+      "methods": ["BF", "AC", "RS"],
+      "regions": {
+      "ECP": ["ECP-BF", "ECP-AC", "ECP-RS"],
+      "NEP": ["NEP-BF", "NEP-AC", "NEP-RS"],
+      "NW": ["NW-BF", "NW-AC", "NW-RS"],
+      "NWF": ["NWF-BF", "NWF-AC", "NWF-RS"],
+      "SEP": ["SEP-BF", "SEP-AC", "SEP-RS"],
+      "SW": ["SW-BF", "SW-AC", "SW-RS"],
+      "UYCM": ["UYCM-BF", "UYCM-AC", "UYCM-RS"],
+      "W": ["W-BF", "W-AC", "W-RS"]
+      },
+      "text": "SIR 2020-5142 fits one set per hydrologic region for each way of measuring the channel width: bankfull (BF, WBANKFULL), active channel (AC, WACTCH) and from aerial photographs (RS, CHANWD_RS). A channel width is measured one way at a site, so a basin spanning two regions is weighted over sets of one method. The report's own combination of methods (its equations 5-12, flowfreq.regression.montana) weights the methods' estimates for one region at one site by their variances, which is not this.",
+      "source": "SIR 2020-5142 ver. 1.1, Tables 2-4; owner's decision of 2026-12-07"
+    }
+  ],
   "weighting_cautions": [
     {
       "regions": ["NW", "NWF"],

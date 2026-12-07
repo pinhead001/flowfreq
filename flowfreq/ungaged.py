@@ -57,6 +57,8 @@ import pandas as pd
 from flowfreq.core import FrequencyResults
 from flowfreq.gage_weighting import require_variance_log, weight_with_regression
 from flowfreq.regression.equations import (
+    OutOfRangeError,
+    RegressionEquation,
     RegressionEstimate,
     evaluate,
     evaluate_weighted,
@@ -83,11 +85,13 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "Assembly",
+    "DEFAULT_WEIGHTING_SPACE",
     "OverlappingRegionsError",
     "SiteEstimate",
     "assemble",
     "estimate_at_site",
     "region_for_nss_code",
+    "weighting_space_for",
 ]
 
 #: Columns of :attr:`SiteEstimate.quantiles`, in order.
@@ -101,6 +105,39 @@ QUANTILE_COLUMNS: Tuple[str, ...] = (
     "extrapolated",
     "regions",
 )
+
+#: How a basin spanning several regression regions is area-averaged where the state's
+#: library does not say: in flow (the owner's decision of 2026-12-07). SIR 2013-5086 (p. 34)
+#: says StreamStats itself weights the regions' flows by drainage area, citing Ries and others
+#: (2008), and the reports that do not say otherwise are silent on such a basin.
+DEFAULT_WEIGHTING_SPACE = "linear"
+
+
+def weighting_space_for(lib: StateLibrary, requested: Optional[str] = None) -> str:
+    """The space a multi-region estimate is averaged in.
+
+    Parameters
+    ----------
+    lib : StateLibrary
+        The jurisdiction's equations; its ``weighting_space`` is the report's rule.
+    requested : {"log", "linear"}, optional
+        The caller's choice, which overrides the library.
+
+    Returns
+    -------
+    str
+        ``requested``, else the library's ``weighting_space``, else
+        :data:`DEFAULT_WEIGHTING_SPACE` (``"linear"``).
+
+    Raises
+    ------
+    ValueError
+        If ``requested`` is neither ``"log"`` nor ``"linear"``.
+    """
+    if requested not in (None, "log", "linear"):
+        raise ValueError(f"weighting_space must be 'log' or 'linear', got {requested!r}")
+    return requested or lib.weighting_space or DEFAULT_WEIGHTING_SPACE
+
 
 #: ``(fraction, estimate)`` pairs for one AEP, one per region used.
 RegionEstimates = List[Tuple[float, RegressionEstimate]]
@@ -787,6 +824,88 @@ def _supplied(lib: StateLibrary, given: Optional[Mapping[str, Any]]) -> Dict[str
     return values
 
 
+#: Characteristic codes for impervious or developed land (LC19IMP, LC11DEV, IMPERV, URBAN):
+#: a basin over a rural set's maximum on one of them is urban.
+_URBAN_CODE = re.compile(r"IMP|DEV|URBAN", re.IGNORECASE)
+
+#: Drainage-area codes, for the range a named set's refusal hint prints.
+_DRAINAGE_CODES = ("DRNAREA", "CONTDA")
+
+
+def _drainage_range(lib: StateLibrary, region: str) -> str:
+    """A set's drainage-area range across its equations, as "0.164 to 93.4 mi2", or ""."""
+    lows: List[float] = []
+    highs: List[float] = []
+    units = ""
+    for eq in lib.equations:
+        if eq.region_code != region:
+            continue
+        for v in eq.variables:
+            if v.code in _DRAINAGE_CODES and v.minimum is not None and v.maximum is not None:
+                lows.append(v.minimum)
+                highs.append(v.maximum)
+                units = v.units
+    if not lows:
+        return ""
+    return f"{min(lows):g} to {max(highs):g} {units}".rstrip()
+
+
+def _urban_hint(
+    lib: StateLibrary, eq: RegressionEquation, characteristics: Mapping[str, float]
+) -> str:
+    """What to add to a rural set's refusal of an urban basin: the urban sets to name.
+
+    Empty unless the set is not itself urban, the basin is over one of its maxima on
+    impervious or developed land (:data:`_URBAN_CODE`), and the state's library has urban
+    sets used only when named (``named_regions`` whose name says "urban").
+    """
+    if "urban" in eq.region_code.lower():
+        return ""
+    urban = [r for r in lib.named_regions if "urban" in r.lower()]
+    if not urban:
+        return ""
+    over = []
+    for v in (*eq.variables, *eq.applicability):
+        value = characteristics.get(v.code)
+        if (
+            _URBAN_CODE.search(v.code)
+            and v.maximum is not None
+            and value is not None
+            and float(value) > v.maximum
+            and v.code not in over
+        ):
+            over.append(v.code)
+    if not over:
+        return ""
+    named = []
+    for r in urban:
+        span = _drainage_range(lib, r)
+        named.append(f"{r!r} ({span})" if span else repr(r))
+    return (
+        f". The basin is over {eq.region_code}'s limit on {', '.join(over)}, so it is urban; "
+        f"{lib.state}'s urban sets are used only when chosen with region=: "
+        + ", ".join(named)
+        + "."
+    )
+
+
+def _evaluate(
+    lib: StateLibrary,
+    eq: RegressionEquation,
+    characteristics: Mapping[str, float],
+    *,
+    allow_extrapolation: bool,
+) -> RegressionEstimate:
+    """:func:`evaluate`, whose refusal of an urban basin names the urban sets to choose."""
+    try:
+        return evaluate(eq, characteristics, allow_extrapolation=allow_extrapolation)
+    except OutOfRangeError as err:
+        hint = _urban_hint(lib, eq, characteristics)
+        if not hint:
+            raise
+        raise OutOfRangeError(f"{err}{hint}") from err
+
+
 def assemble(
     lib: StateLibrary,
     regions: Sequence[RegressionRegionLocation],
@@ -818,9 +937,10 @@ def assemble(
     allow_extrapolation : bool
         Evaluate outside an equation's calibrated range and flag the row, instead of
         raising :class:`~flowfreq.regression.equations.OutOfRangeError`.
-    weighting_space : {"log", "linear"}, optional
+    weighting_space : {"log", "linear"}
         How a multi-region basin's estimates are area-averaged
-        (:func:`~flowfreq.regression.equations.evaluate_weighted`).
+        (:func:`~flowfreq.regression.equations.evaluate_weighted`). Required here; the
+        public entry points resolve it with :func:`weighting_space_for`.
     region : str, optional
         The region to use when the regions overlap, by NSS code or library
         ``region_code``. Overlap means the ``percent_weight`` of the regions remaining
@@ -869,10 +989,15 @@ def assemble(
 
         If NSS located no region, or no located region matches the library; if every
         matched region has zero weight or lacks a basin characteristic; if the regions
+        weighted are sets of two methods of one of ``lib.method_groups`` (Montana's
+        channel-width sets: NW-BF with NWF-AC), the message naming the matching sets; if the regions
         used publish no AEP in common and none was requested; or if a requested AEP is
         not published for a region used.
     OutOfRangeError
-        If an input is outside its range and ``allow_extrapolation`` is False.
+        If an input is outside its range and ``allow_extrapolation`` is False. Where the
+        input is over a rural set's limit on impervious or developed land and the state
+        has urban sets used only when named (``lib.named_regions``), the message names
+        them with their drainage-area ranges, to be chosen with ``region=``.
     ValueError
         An empty ``aeps``; or, from :func:`evaluate_weighted`, an unknown
         ``weighting_space`` or a printed ``Q=0`` weighted in log space.
@@ -1202,6 +1327,12 @@ def assemble(
     else:
         aep_list = [float(a) for a in aeps]
 
+    if len(used) > 1:
+        for group in lib.method_groups:
+            mixed = group.refusal([lib_code for _, lib_code in used])
+            if mixed is not None:
+                raise EquationsUnavailable(f"{lib.state}: {mixed}")
+
     total = sum(loc.percent_weight for loc, _ in used)
     fractions = [loc.percent_weight / total for loc, _ in used]
     region_label = ", ".join(loc.code for loc, _ in used)
@@ -1212,7 +1343,8 @@ def assemble(
         per_region: RegionEstimates = [
             (
                 fraction,
-                evaluate(
+                _evaluate(
+                    lib,
                     lib.equation(lib_code, aep),
                     characteristics,
                     allow_extrapolation=allow_extrapolation,
@@ -1593,8 +1725,11 @@ def estimate_at_site(
         Evaluate outside an equation's calibrated range and flag the row, instead of
         raising :class:`~flowfreq.regression.equations.OutOfRangeError`. Also lets an
         extrapolated regression take part in the at-site weighting.
-    weighting_space : {"log", "linear"}
-        How a multi-region basin's estimates are area-averaged.
+    weighting_space : {"linear", "log"}, optional
+        How a multi-region basin's estimates are area-averaged: ``"linear"`` averages the
+        flows, ``"log"`` their logarithms. Left out, the state's library rule applies, else
+        ``"linear"`` (:data:`DEFAULT_WEIGHTING_SPACE`, :func:`weighting_space_for`). A
+        printed ``Q=0`` cannot be averaged in log space and is refused there.
     cache : StreamStatsCache, optional
         Passed to the delineation.
     timeout : float
@@ -1690,7 +1825,7 @@ def estimate_at_site(
         allow_nss_snapshot=allow_nss_snapshot,
         allow_provisional=allow_provisional,
     )
-    weighting_space = weighting_space or lib.weighting_space or "log"
+    weighting_space = weighting_space_for(lib, weighting_space)
     supplied = _supplied(lib, supplied_characteristics)
     ws = delineate_and_get_characteristics(
         code, lat, lon, cache=cache, timeout=timeout, allow_inaccurate=allow_inaccurate
@@ -1981,7 +2116,7 @@ def estimate_from_characteristics(
         allow_nss_snapshot=allow_nss_snapshot,
         allow_provisional=allow_provisional,
     )
-    weighting_space = weighting_space or lib.weighting_space or "log"
+    weighting_space = weighting_space_for(lib, weighting_space)
     weights = {region: 100.0} if isinstance(region, str) else dict(region)
     if not weights or any(w <= 0 for w in weights.values()):
         raise ValueError(f"{code}: region weights must be positive percents, got {weights}")

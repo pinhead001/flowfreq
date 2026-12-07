@@ -400,6 +400,94 @@ class WeightingCaution:
         )
 
 
+@dataclass(frozen=True)
+class MethodGroup:
+    """Sets fitted one per region and measurement method, never weighted across methods.
+
+    Montana's SIR 2020-5142 fits a set per hydrologic region for each way of measuring the
+    channel width (active channel, bankfull, aerial photograph). A width is measured one way at
+    a site, so a basin spanning regions is weighted over sets of one method; an estimate that
+    would weight sets of two methods is refused (:func:`flowfreq.ungaged.assemble`), naming
+    the matching sets.
+
+    Attributes
+    ----------
+    methods : tuple of str
+        The methods, as the region codes carry them ("BF", "AC", "RS").
+    regions : dict of str to tuple of str
+        Each region's sets, one per method in the order of ``methods``, keyed by the region
+        (``{"NW": ("NW-BF", "NW-AC", "NW-RS")}``).
+    what : str
+        What the methods are methods of, for the refusal ("channel-width method").
+    text : str
+        Why the methods are not mixed.
+    source : str
+        Where the sets are printed.
+    """
+
+    methods: Tuple[str, ...]
+    regions: Dict[str, Tuple[str, ...]]
+    what: str = "method"
+    text: str = ""
+    source: str = ""
+
+    def __post_init__(self) -> None:
+        if len(set(self.methods)) < 2:
+            raise ValueError(f"method_groups: two or more methods needed, got {self.methods}")
+        for region, sets in self.regions.items():
+            if len(sets) != len(self.methods):
+                raise ValueError(
+                    f"method_groups: {region} has {len(sets)} sets for "
+                    f"{len(self.methods)} methods"
+                )
+
+    def method_of(self, code: str) -> Optional[str]:
+        """The method of a library region code, or None for a set outside the group."""
+        for sets in self.regions.values():
+            if code in sets:
+                return self.methods[sets.index(code)]
+        return None
+
+    def region_of(self, code: str) -> Optional[str]:
+        """The region a set belongs to, or None for a set outside the group."""
+        for region, sets in self.regions.items():
+            if code in sets:
+                return region
+        return None
+
+    def refusal(self, used_codes: Sequence[str]) -> Optional[str]:
+        """Why weighting ``used_codes`` together is refused, or None if it is not.
+
+        Refused when the sets of the group among them are of two or more methods. The
+        message names, for each method, the sets of that method for the same regions.
+        """
+        ours = [c for c in used_codes if self.method_of(c) is not None]
+        methods = list(dict.fromkeys(str(self.method_of(c)) for c in ours))
+        if len(methods) < 2:
+            return None
+        regions = list(dict.fromkeys(str(self.region_of(c)) for c in ours))
+        pairs = [
+            " with ".join(self.regions[r][i] for r in regions) for i in range(len(self.methods))
+        ]
+        listed = ", ".join(pairs[:-1]) + " or " + pairs[-1]
+        mixed = ", ".join(f"{c} ({self.method_of(c)})" for c in ours)
+        why = f" {self.text}" if self.text else ""
+        return (
+            f"the regions weighted together use different {self.what}s: {mixed}.{why} "
+            f"Weight sets of one {self.what}: {listed}."
+        )
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "MethodGroup":
+        return cls(
+            methods=tuple(str(m) for m in d["methods"]),
+            regions={str(k): tuple(str(c) for c in v) for k, v in d["regions"].items()},
+            what=str(d.get("what") or "method"),
+            text=str(d.get("text") or ""),
+            source=str(d.get("source") or ""),
+        )
+
+
 @dataclass
 class RegionPreference:
     """An order of preference among overlapping equation sets.
@@ -461,7 +549,8 @@ class StateLibrary:
     #: with why: ``{"region": code, "basis": text}``.
     fallback_region: Optional[Dict[str, str]] = None
     #: How a basin spanning regions is averaged, where the report says: "linear" (in flow, as
-    #: South Dakota's procedure 2 does) or "log". None leaves it to the caller's default.
+    #: South Dakota's procedure 2 does) or "log". None leaves it to the caller's default,
+    #: ``flowfreq.ungaged.DEFAULT_WEIGHTING_SPACE`` ("linear").
     weighting_space: Optional[str] = None
     #: A region's companion set, used beside it wherever NSS locates the region but not the
     #: companion: New Hampshire's and New York's drainage-area-only sets, which NSS never
@@ -470,6 +559,9 @@ class StateLibrary:
     #: Limits a report puts on area-weighting a basin that spans particular regions
     #: (:class:`WeightingCaution`). An estimate that weights them carries the caution.
     weighting_cautions: List[WeightingCaution] = field(default_factory=list)
+    #: Sets fitted one per region and measurement method (:class:`MethodGroup`): Montana's
+    #: channel-width sets. An estimate weighting sets of two methods is refused.
+    method_groups: List[MethodGroup] = field(default_factory=list)
     #: Sets a caller may name (``region=``) in place of whatever NSS located, for the whole
     #: basin: Texas's OmegaEM set and the 2026 urban sets, which NSS does not serve, and SIR
     #: 2014-5030's urban sets in GA, NC and SC. Those last are parts of a map and their
@@ -602,6 +694,14 @@ def parse_state(data: Dict[str, Any]) -> StateLibrary:
             )
         if len(set(wc.regions)) < 2:
             raise ValueError(f"{state}: a weighting caution needs two or more regions")
+    method_groups = [MethodGroup.from_dict(x) for x in data.get("method_groups") or []]
+    for group in method_groups:
+        listed = [c for sets in group.regions.values() for c in sets]
+        unknown = sorted(set(listed) - regions_known)
+        if unknown:
+            raise ValueError(f"{state}: method_groups for regions with no equations: {unknown}")
+        if len(set(listed)) != len(listed):
+            raise ValueError(f"{state}: method_groups lists a region twice")
     named = [str(c) for c in data.get("named_regions") or []]
     unknown = sorted(set(named) - regions_known)
     if unknown:
@@ -631,6 +731,7 @@ def parse_state(data: Dict[str, Any]) -> StateLibrary:
         weighting_space=weighting_space,
         companion_regions=companions,
         weighting_cautions=weighting_cautions,
+        method_groups=method_groups,
         named_regions=named,
         basin_shares=[tuple(str(c) for c in group) for group in data.get("basin_shares") or []],
     )

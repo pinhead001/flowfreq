@@ -132,9 +132,12 @@ Library follow-ups the batches found, none changed:
       MD is not (above). IN picks a region by point location. The Navajo Nation's report (Waltemeyer, 2006; NM and
       UT) is silent by a text search too (2026-11-24), so every stored report has been searched.
     - SIR 2013-5086 (p. 34) says StreamStats itself weights in flow by drainage area for a site draining more
-      than one region, citing Ries and others (2008). If that holds in every state, a silent state's log
-      average differs from what StreamStats returns. Whether to make `linear` the default everywhere is the
-      maintainer's call.
+      than one region, citing Ries and others (2008). Decided 2026-12-07 (the owner): `linear` is the default
+      everywhere (`ungaged.DEFAULT_WEIGHTING_SPACE`, and `evaluate_weighted`'s default), so the silent states
+      above average in flow too, as StreamStats does; their files still set nothing. A caller's
+      `weighting_space="log"` still averages the logarithms. A basin in one region is unchanged.
+    - Montana's channel-width sets are never weighted across methods (decided 2026-12-07): NW-BF with NWF-AC
+      is refused, naming the same-method pairs (`method_groups` in `MT.json`).
 12. `power` at base 0 (IL stores an offset of 1e-12, which moves a term by at most 1.1e-6 log10 units, so it
     was left). Done: IL's adjusted sets use the report's degrees of freedom (`Variable.fitted`); a rounded AVP now gives way to the SEP in AL
     and TN, IA's CCM above 3.87 goes to the drainage-area-only set, and LA's MAP slope is `CSL10_85` by the
@@ -175,6 +178,10 @@ Library follow-ups the batches found, none changed:
     - In GA, NC and SC the state's other USGS urban equations (SIR 2014-5030) are stored to the report's own drainage
       areas as the `Urban 2014` sets, used only when named (the owner's decision, 2026-11-24). A basin in two of its
       regions is not averaged, and NSS's own urban regions (GC1539, GC1541 and others) were not compared with them.
+    - A basin over a rural set's impervious or developed-land limit in GA, NC, SC, MS and TN is still refused,
+      and since 2026-12-07 the refusal names the state's urban sets with their drainage-area ranges, to be chosen
+      with `region=` (the owner's decision). Alabama's rural sets have no such limit, so nothing there is refused
+      on it.
     - Whether StreamStats computes `L3_PIEDMNT` and `L3_RDGVLY` for Tennessee is unknown, and whether the
       2026-5044 set applies in Alabama's flood region 3 or the Mississippi Alluvial Plain isn't stated.
     - SIR 2025-5034 (Levin, 2025), nonstationary flood frequency by regression in the north-central United

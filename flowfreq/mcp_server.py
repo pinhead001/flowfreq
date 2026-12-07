@@ -567,7 +567,8 @@ def build_server(
         warning names are withheld from the equations and the section says so.
         aeps: the AEPs to estimate, as fractions, for example [0.01, 0.1] (default: those
         the equations give). weighting_space: how estimates for a basin in several
-        regions are combined by area, "log" or "linear" (left out: flowfreq's default).
+        regions are combined by area, "linear" (average the flows) or "log" (left out:
+        the state's rule, else "linear").
         min_coverage_percent: the least percent of the basin the regression regions used
         must cover; a basin covered less is refused. supplied_characteristics: values
         the user gives for characteristics StreamStats does not return, by code, for
@@ -622,8 +623,8 @@ def build_server(
         unknown code lists the state's regions.
         allow_extrapolation, allow_provisional, title, position: as estimate_ungaged.
         aeps: the AEPs to estimate, as fractions (default: those the equations give).
-        weighting_space: "log" or "linear", how estimates for several regions are
-        combined (left out: flowfreq's default).
+        weighting_space: "linear" or "log", how estimates for several regions are
+        combined (left out: the state's rule, else "linear", averaging the flows).
 
         Returns the section's id and the quantile table.
         """

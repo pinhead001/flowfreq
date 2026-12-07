@@ -112,7 +112,7 @@ and `site_name` to name the site; `perception_thresholds`, each with `start_year
 `end_year` and `threshold_cfs`; and `regional_skew_state` (with `regional_skew_region`
 where the state has several) for the regional skew on file for a state. Without `site_no`,
 `skew="regional"` needs `regional_skew_state` or `regional_skew` and `regional_skew_se`.
-`estimate_ungaged` takes `aeps`, `weighting_space` (`"log"` or `"linear"`),
+`estimate_ungaged` takes `aeps`, `weighting_space` (`"linear"`, the default, or `"log"`),
 `min_coverage_percent` (the least percent of the basin the regions used must cover) and
 `supplied_characteristics` (values for characteristics StreamStats does not return). A reply
 whose flows rest on a regression with cautions carries them as `cautions`;

@@ -767,18 +767,19 @@ def evaluate(
 def evaluate_weighted(
     estimates_by_region: Sequence[Tuple[float, RegressionEstimate]],
     *,
-    space: str = "log",
+    space: str = "linear",
 ) -> float:
     """Area-weight estimates for a basin that spans several regions.
 
-    Reports differ on whether to weight the flows or their logarithms, so the
-    caller must say which: ``space="log"`` or ``space="linear"``.
+    Reports differ on whether to weight the flows or their logarithms. The default
+    weights the flows, as StreamStats does (SIR 2013-5086 p. 34, citing Ries and others,
+    2008); ``space="log"`` weights the logarithms.
 
     Parameters
     ----------
     estimates_by_region : sequence of (area_fraction, RegressionEstimate)
         The area fractions must sum to 1.
-    space : {"log", "linear"}
+    space : {"linear", "log"}, default "linear"
 
     Returns
     -------

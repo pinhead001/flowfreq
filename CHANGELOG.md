@@ -17,6 +17,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A basin spanning several regression regions is averaged in flow in every state** (the owner's decision,
+  2026-12-07). Sixteen states' files already said so (`weighting_space: "linear"`); the other 35 fell back to an
+  average of the logarithms, and now average the flows by drainage area as well, as SIR 2013-5086 (p. 34, citing
+  Ries and others, 2008) says StreamStats itself does. Their reports are silent on such basins. **Multi-region
+  estimates change in those 35 states** (an average in flow is never lower than the one in log, and is higher
+  wherever the regions' flows differ); **a basin in a single region does not change**. `evaluate_weighted`'s
+  default `space` is now `"linear"` too, `ungaged.DEFAULT_WEIGHTING_SPACE` and `ungaged.weighting_space_for` say
+  where the space comes from, and `weighting_space="log"` still averages the logarithms (and still refuses a
+  printed `Q=0`, which has none). `tools/border_qa.py` follows the same default.
+- **Montana: a basin is not weighted across channel-width methods.** SIR 2020-5142's sets come one per hydrologic
+  region and method (bankfull BF, active channel AC, aerial photograph RS). A channel width is measured one way at
+  a site, so an estimate weighting sets of two methods (`region={"NW-BF": 40, "NWF-AC": 60}`, or the same through
+  `region=[...]`) is refused with `EquationsUnavailable`, naming the matching pairs (NW-BF with NWF-BF, NW-AC with
+  NWF-AC or NW-RS with NWF-RS). The groups are data (`method_groups` in `MT.json`, `regression.library.MethodGroup`).
+  Same-method combinations and the 2015 sets (NW, NWF) are unaffected.
+- **An urban basin's refusal names the urban sets.** In GA, NC, SC, MS and TN a basin over a rural set's impervious
+  or developed-land limit (GA's HR1-5 at `LC19IMP` 10 percent, for one) is still refused with `OutOfRangeError`,
+  and the message now lists the state's urban sets used only when named, with their drainage-area ranges, and says
+  they are chosen with `region=` ("Urban 2026", and in GA, NC and SC the "Urban 2014 ..." sets). The sets are read
+  from the library's `named_regions`; no estimate that succeeded before is refused, nor the reverse.
 - **Flow duration uses Weibull's plotting position, i/(n+1).** `flow_duration_curve`, the duration plot and the
   `flow_duration` report section used linear interpolation between ranked days. Against USGS SIR 2026-5021, Weibull's
   gives all nine printed columns at the three gages of `tests/fixtures/lowflow` to the figure printed, and linear
