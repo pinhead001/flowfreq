@@ -390,9 +390,10 @@ class TestBaseflow:
     @pytest.mark.parametrize("method", BASEFLOW_METHODS)
     def test_every_method_is_named_and_cited(self, method: str) -> None:
         built = build_section("baseflow", {**STATION, "method": method})
-        words, citation = _METHOD_WORDS[method]
+        words, *citations = _METHOD_WORDS[method]
         assert words in _text(built.blocks)
-        assert built.references == [citation]
+        assert built.references == citations
+        assert ("Wahl" in " ".join(citations)) == method.endswith("_wy")
         regime = FlowRegime(FRAME, baseflow_method=method, drainage_area_sqmi=42.0)
         rows = dict(_table(built.blocks, BASEFLOW_CAPTION).rows)
         assert rows["Baseflow index"] == f"{regime.summary()['baseflow_index']:.3f}"

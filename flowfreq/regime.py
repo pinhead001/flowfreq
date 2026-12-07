@@ -55,8 +55,8 @@ looks perfectly reasonable on paper.
   times it does not exceed either adjacent block's minimum; ordinates are
   connected by straight-line interpolation, capped at actual flow (baseflow
   cannot exceed total streamflow), but not across more than 15 missing days,
-  which end one separation and start another. **It is not the USGS BFI program**
-  (Wahl & Wahl, 1988, 1995; source of version 4.15 read 2026-11-24). That program
+  which end one separation and start another. **It is not the BFI program**
+  of Wahl and Wahl (1988, 1995; USGS and Bureau of Reclamation; source of version 4.15 read 2026-11-24). That program
   restarts the blocks each October 1 and lengthens the last one, joins the
   logarithms of the turning points' flows (straight in flow at a zero), adds turning
   points at the ends of a year, does not cap baseflow at streamflow, and beside a zero
@@ -81,7 +81,8 @@ looks perfectly reasonable on paper.
   first date.
 - ``"ih_smoothed_minima_log_wy"``: ``"ih_smoothed_minima_log"`` with the blocks started
   again each October 1 and a year's last block lengthened by the days left over (one in
-  a leap year), as the USGS BFI program does. Blocks at the ends of the record that are
+  a leap year), as that program does (its subroutine GETMINS builds the
+  blocks of one year at a time and lumps the days left over into the last). Blocks at the ends of the record that are
   not whole are left out, so the result does not depend on the date the record starts.
   On the same 23 gages its mean annual index differed from the published one by 0.0005 on
   average, -0.001 at the median gage and 0.023 at most, and was within 0.005 at 17 (14
@@ -404,14 +405,16 @@ def _water_year_blocks(index: pd.DatetimeIndex, block_days: int) -> List[Tuple[i
 
     ``index`` is a complete daily calendar. The last block of a year takes the days left
     over. A block that is not wholly inside ``index`` is left out, and the blocks of a year
-    are the same whichever day ``index`` starts on.
+    are the same whichever day ``index`` starts on. Days are counted by date: the clock time
+    and time zone of the stamps do not move a block.
     """
     blocks = []
     n = len(index)
+    day0 = pd.Timestamp(index[0].date())
     for year in range(index[0].year - 1, index[-1].year + 1):
-        start = (pd.Timestamp(year, 10, 1) - index[0]).days
-        end = (pd.Timestamp(year + 1, 10, 1) - index[0]).days
-        n_blocks = max((end - start) // block_days, 1)
+        start = (pd.Timestamp(year, 10, 1) - day0).days
+        end = (pd.Timestamp(year + 1, 10, 1) - day0).days
+        n_blocks = (end - start) // block_days
         for b in range(n_blocks):
             first = start + b * block_days
             last = end if b == n_blocks - 1 else first + block_days
@@ -633,6 +636,12 @@ def separate_baseflow(
             f"drainage-area-free way to run it. Pass it explicitly, or use "
             f"method='ih_smoothed_minima' (the default) or 'lyne_hollick', neither of "
             f"which needs it."
+        )
+
+    if method.endswith("_wy") and not 1 <= block_days <= 182:
+        raise ValueError(
+            f"block_days must be from 1 to 182 for {method!r}, which needs at least two blocks "
+            f"in each water year; got {block_days}"
         )
 
     full_idx = pd.date_range(daily_data.index.min(), daily_data.index.max(), freq="D")

@@ -295,6 +295,22 @@ class TestWaterYearBlocks:
         blocks = self._blocks("1990-10-01", 365, block_days=7)
         assert len(blocks) == 52 and blocks[-1] == ("09-23", 8)
 
+    @pytest.mark.parametrize("tz, hour", [("UTC", 0), (None, 12), ("US/Central", 7)])
+    def test_the_blocks_start_on_october_1_whatever_the_clock(self, tz, hour) -> None:
+        index = pd.date_range(f"1990-10-01 {hour:02d}:00", periods=365, freq="D", tz=tz)
+        edges = _water_year_blocks(index, 5)
+        assert len(edges) == 73 and edges[0] == (0, 5)
+        assert [index[a].strftime("%m-%d") for a, _ in edges[:2]] == ["10-01", "10-06"]
+
+    @pytest.mark.parametrize("block_days", [183, 200, 400])
+    def test_a_block_of_half_a_year_or_more_is_refused(self, block_days: int) -> None:
+        frame = pd.DataFrame(
+            {"flow_cfs": np.linspace(10.0, 50.0, 800)},
+            index=pd.date_range("1990-10-01", periods=800, freq="D"),
+        )
+        with pytest.raises(ValueError, match="block_days"):
+            separate_baseflow(frame, method=self.METHOD, block_days=block_days)
+
     def test_partial_blocks_at_the_ends_of_the_record_are_left_out(self) -> None:
         blocks = self._blocks("1990-10-04", 20)
         assert blocks == [("10-06", 5), ("10-11", 5), ("10-16", 5)]
