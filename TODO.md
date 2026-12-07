@@ -65,7 +65,7 @@ CI cache). CHANGELOG.md, Unreleased, has the detail. Still open from it:
    `docs/superpowers/plans/2026-11-21-bulletin17b.md`, the transcribed bulletin in `tests/fixtures/b17b/`).
    Computed and reported only when requested. What was checked is in CHANGELOG.md. Left:
    - No PeakFQ 5 output has been compared with it; the checks are the bulletin's own examples.
-   - No chat tool adds a `b17b_ffa` section. `compare_estimates` takes one that a loaded report has.
+   - Done 2026-12-07: the chat tool `run_b17b_ffa` adds a `b17b_ffa` section, and `compare_estimates` takes it.
    - Years under an infinite perception threshold are left out of H (the owner's decision, 2026-11-24). A gap
      with no row is counted. A threshold of 1E+20 is read as infinite (peakfq's "not observed"), and an infinite
      row between a historic row and the record joins them (both from the review of #432, 2026-12-07).
@@ -186,7 +186,7 @@ has run in a browser (item 9 above). Not done: the neighbor's estimate one click
 Reports through chat (2026-11-14 and 2026-11-15, unreleased on `main`). `flowfreq.reporting` builds a report from
 a JSON specification in Markdown or DOCX (#375), with section kinds `gaged_ffa`, `ungaged`, `weighted` (#380),
 `transposed` (#382), `engine_check` (#383) and `text`. `flowfreq-mcp` (#381, the `mcp` extra) gives a chat
-client twenty-seven tools over a `ReportSession`; `docs/CHAT_REPORTS.md` has the client configuration. The chat
+client twenty-eight tools over a `ReportSession`; `docs/CHAT_REPORTS.md` has the client configuration. The chat
 page in the app was dropped, since only the owner chats. Not yet done:
 
 - Connect `flowfreq-mcp` to Claude Code or Claude Desktop and write a report with it. The tests drive the

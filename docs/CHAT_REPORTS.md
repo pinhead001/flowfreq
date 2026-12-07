@@ -32,7 +32,7 @@ claude mcp add flowfreq --env USGS_API_KEY=your-key -- D:\a\flowfreq\.venv\Scrip
 ```
 
 Add `--scope user` to have it in every project. `/mcp` inside Claude Code lists the server
-and its twenty-seven tools.
+and its twenty-eight tools.
 
 **Claude Desktop** — in `claude_desktop_config.json` (Settings, Developer, Edit Config):
 
@@ -76,6 +76,7 @@ rebuilds the same report with no network and no chat.
 |---|---|---|
 | `find_gage` | Search the shipped gage catalog by station number or words from the name | nothing |
 | `run_ffa` | Add a Bulletin 17C section for a gage: record, method, parameters, quantiles with 90-percent confidence limits, frequency curve, stationarity screen, peaks | USGS (peaks, unless you give them; site location for the regional skew) |
+| `run_b17b_ffa` | Add a Bulletin 17B section, superseded by Bulletin 17C, for comparison with an older study: method of moments, historic and conditional probability adjustments, quantiles with 90-percent limits. Only when you ask for it | USGS (peaks, unless you give them; site location for the regional skew) |
 | `estimate_ungaged` | Add a regional regression estimate at a point, basin delineated by StreamStats | StreamStats |
 | `estimate_from_characteristics` | The same estimate from basin characteristics you supply | nothing |
 | `weight_gage_with_regression` | Weight a gage section with a regression section by inverse variance (Bulletin 17C Appendix 9) | nothing |

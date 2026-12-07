@@ -47,6 +47,7 @@ TOOLS = [
     "report_outline",
     "set_report_details",
     "run_ffa",
+    "run_b17b_ffa",
     "estimate_ungaged",
     "estimate_from_characteristics",
     "weight_gage_with_regression",
@@ -358,6 +359,104 @@ class TestRunFfa:
         # A fault, unlike a refusal, leaves its traceback in the server's log.
         (record,) = [r for r in caplog.records if r.name == "flowfreq.mcp_server"]
         assert record.exc_info is not None
+
+
+class TestRunB17bFfa:
+    def test_the_description_says_it_is_superseded(self, chat):
+        (tool,) = [t for t in chat.tools() if t.name == "run_b17b_ffa"]
+        assert "superseded by Bulletin 17C" in tool.description
+        assert "older study" in tool.description
+        assert "run_b17b_ffa adds a Bulletin 17B fit, superseded by Bulletin 17C" in INSTRUCTIONS
+
+    def test_adds_the_section_with_given_peaks(self, chat, session, peaks):
+        added = chat.call(
+            "run_b17b_ffa",
+            peaks=GAGE["peaks"],
+            site_name=GAGE["site_name"],
+            historic_period=[1930, 2025],
+            aeps=[0.1, 0.01],
+            **SKEW,
+        )
+        assert peaks == []  # nothing downloaded
+        assert added["section_id"] == "s1" and added["kind"] == "b17b_ffa"
+        assert "Bulletin 17B (superseded)" in added["title"]
+        options = session.spec.sections[0].options
+        assert options["peaks"]["water_year"] == GAGE["peaks"]["water_year"]
+        assert options["historic_period"] == [1930, 2025]
+        assert options["aeps"] == [0.1, 0.01]
+        assert options["regional_skew"] == SKEW["regional_skew"]
+        assert "apply_peak_codes" not in options and "allow_regulated" not in options
+
+    def test_downloads_for_a_station(self, chat, session, peaks):
+        added = chat.call("run_b17b_ffa", site_no=" 03606500 ", **SKEW)
+        assert peaks == ["03606500"] and added["kind"] == "b17b_ffa"
+        assert session.spec.sections[0].options["site_no"] == "03606500"
+
+    @pytest.mark.parametrize(
+        "skew, given, expected",
+        [
+            ("station", {}, {"station_skew_only": True}),
+            ("generalized", {"generalized_skew": -0.1}, {"generalized_skew": -0.1}),
+            (
+                "generalized",
+                {"generalized_skew": -0.1, "generalized_skew_mse": 0.2},
+                {"generalized_skew": -0.1, "generalized_skew_mse": 0.2},
+            ),
+        ],
+    )
+    def test_skew_choices(self, chat, session, skew, given, expected):
+        chat.call(
+            "run_b17b_ffa",
+            peaks=GAGE["peaks"],
+            skew=skew,
+            apply_peak_codes=False,
+            **given,
+        )
+        options = session.spec.sections[0].options
+        assert {key: options[key] for key in expected} == expected
+        assert options["apply_peak_codes"] is False
+
+    @pytest.mark.parametrize(
+        "arguments, said",
+        [
+            ({}, "run_b17b_ffa needs site_no"),
+            ({"site_no": "Big Sandy"}, "site_no is a USGS station number"),
+            ({"site_no": "03606500", "skew": "default"}, "skew must be one of regional, station"),
+            ({"site_no": "03606500", "skew": "generalized"}, "skew='generalized' needs"),
+            (
+                {"site_no": "03606500", "generalized_skew": -0.1, **SKEW},
+                "generalized_skew goes with skew='generalized', not 'regional'",
+            ),
+            (
+                {"site_no": "03606500", "skew": "generalized", "generalized_skew": 0.1, **SKEW},
+                "a regional_skew value goes with skew='regional', not 'generalized'",
+            ),
+            # The section's own checks, before any download.
+            (
+                {"site_no": "03606500", "historic_period": [1950, 1900], **SKEW},
+                "ReportError: b17b_ffa: historic_period ends before it begins: 1950 to 1900",
+            ),
+            (
+                {"site_no": "03606500", "aeps": [0.01, 0.01], **SKEW},
+                "ReportError: b17b_ffa: aeps 0.01 and 0.01 are the same AEP given twice",
+            ),
+        ],
+    )
+    def test_refuses_before_any_download(self, chat, peaks, arguments, said):
+        assert said in chat.refusal("run_b17b_ffa", **arguments)
+        assert peaks == [] and chat.call("report_outline")["sections"] == []
+
+    def test_compare_estimates_takes_it(self, chat, peaks):
+        chat.call("run_ffa", peaks=GAGE["peaks"], stationarity=False, **SKEW)
+        chat.call("run_b17b_ffa", peaks=GAGE["peaks"], **SKEW)
+        added = chat.call(
+            "compare_estimates",
+            section_ids=["s1", "s2"],
+            labels=["Bulletin 17C", "Bulletin 17B"],
+        )
+        assert added["kind"] == "comparison" and added["section_id"] == "s3"
+        assert "Bulletin 17B" in added["result"]
+        assert peaks == []
 
 
 class TestEstimates:

@@ -247,7 +247,7 @@ CI should test the supported Python matrix.
   figures come from the analysis it runs; prose is a labeled draft `narrative` until marked
   reviewed; gaged fits are memoised on their options, so a report fits each gage once
   (`gaged.clear_fit_cache` forgets them). `report.py` (`HydroReport`) is the older single-gage Markdown report
-- **`mcp_server.py`** — `flowfreq-mcp`: `ReportSession` as twenty-seven Model Context Protocol tools
+- **`mcp_server.py`** — `flowfreq-mcp`: `ReportSession` as twenty-eight Model Context Protocol tools
   for a chat client (the `mcp` extra, mcp 2.x; `docs/CHAT_REPORTS.md`). Tool calls take turns
   behind a lock and matplotlib is put on Agg, because mcp runs sync tools on worker threads.
   Tests drive it in process through `mcp.Client`

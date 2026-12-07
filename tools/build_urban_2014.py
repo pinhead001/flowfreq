@@ -7,7 +7,8 @@ Table 7 takes the same equations to 3 mi2 in hydrologic region 1, 459 in region 
 region 4 and 10 in region 5, and has another column for region 1 from 3 to 436 mi2. This tool
 stores all of them as sets used only when named (``named_regions``): the owner's decision of
 2026-11-24. The first four are copies of the stored equations with the report's drainage-area
-range; the fifth is transcribed here from Tables 7, 9, 10 and 11.
+range (and, in region 1, the impervious range of the 62 gages the equations were fitted to);
+the fifth is transcribed here from Tables 7, 9, 10 and 11.
 
 Running it again changes nothing. Run it before or after ``build_urban_2026.py``.
 
@@ -75,12 +76,18 @@ LARGE_TABLE = {
 LARGE_SITES = 235
 LARGE_AREA = (3.0, 436.0)
 IMPERVIOUS = (0.0, 47.9)
+#: stored region -> the most impervious of its gages in Table 8, where the copy stops short
+#: of the stored range. Table 11's 0 to 47.9 is for all of hydrologic region 1, large basins
+#: included; the 62 gages to 3 mi2 reach 35.7 (tests/fixtures/regression/southeast_gages.json).
+#: The stored HR1, to 1 mi2, keeps Table 11's range.
+IMPERVIOUS_MAX = {"HR1": 35.7}
 
 NOTE = (
     " Urban 2014: SIR 2014-5030 again (Table 7), at its whole drainage area range, by the "
     "owner's decision of 2026-11-24, as sets used only when named (named_regions; in no "
     "region_preference tier and not keyed to the urban regions NSS serves): 'Urban 2014 HR1 "
-    "small' (0.10 to 3 mi2), 'Urban 2014 HR1 large' (3 to 436 mi2), 'Urban 2014 HR3' (0.22 to 459), "
+    "small' (0.10 to 3 mi2, to 35.7 percent impervious), 'Urban 2014 HR1 large' (3 to 436 "
+    "mi2), 'Urban 2014 HR3' (0.22 to 459), "
     "'Urban 2014 HR4' (to 53.5){hr5}. All but 'HR1 large' are the equations stored as HR1, HR3"
     ", HR4{hr5_short}, whose numbers they copy, by tools/build_urban_2014.py. 'HR1 large' is "
     "Tables 7, 9, 10 and 11 (235 streamgages, 60 of them urban): Table 5's regression flows "
@@ -117,7 +124,12 @@ CAUTION = (
 )
 RANGES = {
     PREFIX
-    + "HR1 small": "Its 62 gages reach 3 mi2, 21 of them urban, the least 13.2 percent impervious.",
+    + "HR1 small": (
+        "Its 62 gages reach 3 mi2 and at the most 35.7 percent impervious (Table 8), 21 of "
+        "them urban, the least 13.2 percent impervious. The impervious range is theirs, 0 to "
+        "35.7 percent, not Table 11's 0 to 47.9 for all of hydrologic region 1, which the "
+        "stored HR1 keeps."
+    ),
     LARGE: "It starts at 3 mi2. The largest urban basin among its 235 gages (60 urban) is 378 mi2.",
     PREFIX
     + "HR3": (
@@ -181,6 +193,10 @@ def widened(equation: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError(f"unexpected drainage area in {equation['region_code']}: {area}")
     area["maximum"] = maximum
     area["minimum"] = LOWER.get(equation["region_code"], area["minimum"])
+    # The 0.2-percent equation of region 1 has no impervious term, so nothing to limit.
+    for variable in copied["variables"]:
+        if variable["code"] == "LC06IMP" and equation["region_code"] in IMPERVIOUS_MAX:
+            variable["maximum"] = IMPERVIOUS_MAX[equation["region_code"]]
     return copied
 
 
