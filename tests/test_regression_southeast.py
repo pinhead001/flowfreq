@@ -37,6 +37,8 @@ STATES = list(NSS)
 _URBAN = [f"Urban 2014 {r}" for r in ("HR1 large", "HR1 small", "HR3", "HR4")]
 URBAN_2014 = {"GA": [*_URBAN, "Urban 2014 HR5"], "NC": _URBAN, "SC": _URBAN}
 LARGE = "Urban 2014 HR1 large"
+#: The most impervious of the 62 gages (Table 8) Urban 2014 HR1 small was fitted to.
+HR1_SMALL_IMP_MAX = 35.7
 #: Kolb table 3 follows the WREG input (SiteInfo.txt) at these, not Kolb table 1 (DA, pct 1-5).
 SITEINFO = {
     "02103500": (456.0, [0.4, 0.0, 86.2, 13.4, 0.0]),
@@ -428,6 +430,34 @@ def test_urban_2014_is_the_small_rural_set_to_the_reports_area(ga, stored, regio
         assert (b.variables[0].minimum, b.variables[0].maximum) == (low, high)
         assert a.variables[0].maximum == 1.0
         assert [v.code for v in a.variables] == [v.code for v in b.variables]
+        stored_ranges = [(v.minimum, v.maximum) for v in a.variables[1:]]
+        if region == "Urban 2014 HR1 small" and aep != 0.002:  # 0.2 percent: no LC06IMP term
+            # Table 11's impervious range for all of region 1; the set's own gages reach less.
+            assert stored_ranges == [(0.0, 47.9)]
+            stored_ranges = [(0.0, HR1_SMALL_IMP_MAX)]
+        assert [(v.minimum, v.maximum) for v in b.variables[1:]] == stored_ranges
+
+
+def test_urban_2014_hr1_small_impervious_range_is_its_62_gages(state):
+    rows = GAGES["table8"]["HR1"]
+    assert len(rows) == 62 and max(r[0] for r in rows) == 3.0
+    assert max(r[1] for r in rows) == HR1_SMALL_IMP_MAX
+    lib = load_state(state)
+    caution = lib.region_cautions["Urban 2014 HR1 small"]
+    assert "the most 35.7 percent impervious" in caution and "47.9" in caution
+    assert "'Urban 2014 HR1 small' (0.10 to 3 mi2, to 35.7 percent impervious)" in lib.notes
+
+
+@pytest.mark.parametrize("imp, refused", [(35.7, False), (40.0, True), (45.0, True)])
+def test_urban_2014_hr1_small_impervious_over_its_gages_is_out_of_range(ga, imp, refused):
+    eq, values = ga.equation("Urban 2014 HR1 small", 0.01), {"DRNAREA": 2.0, "LC06IMP": imp}
+    if refused:
+        with pytest.raises(OutOfRangeError, match="LC06IMP"):
+            evaluate(eq, values)
+    else:
+        assert evaluate(eq, values).flow_cfs > 0
+    # The stored rural HR1 keeps Table 11's range.
+    assert evaluate(ga.equation("HR1", 0.01), {"DRNAREA": 0.5, "LC06IMP": 40.0}).flow_cfs > 0
 
 
 def test_hr1_large_flows_at_every_gage_of_table_5(ga):

@@ -73,7 +73,8 @@ gage's daily flows, and apply_future_change_factors \
 scales a section's flood quantiles by factors the user supplies. For an ungaged site with \
 several estimates, compare_estimates sets them side by side and add_site_summary puts a \
 summary at the front; extend_gage_record extends a discontinued gage's record from a \
-longer one. The report is kept for \
+longer one. run_b17b_ffa adds a Bulletin 17B fit, superseded by Bulletin 17C, only when \
+the user asks for one to compare with an older study. The report is kept for \
 the life of the server; \
 save_report and load_report carry it between conversations.
 """
@@ -91,6 +92,7 @@ _GAGE_FIELDS = (
     "regulation_class",
 )
 _SKEW_CHOICES = ("regional", "station", "default")
+_B17B_SKEW_CHOICES = ("regional", "station", "generalized")
 
 
 def default_report_dir() -> Path:
@@ -206,6 +208,53 @@ def _gaged_options(
         options["regional_skew_from_site"] = True
         if allow_provisional_skew:
             options["allow_provisional_skew"] = True
+    return options
+
+
+def _b17b_options(
+    site_no: Optional[str],
+    skew: str,
+    regional_skew: Optional[float],
+    regional_skew_se: Optional[float],
+    regional_skew_citation: Optional[str],
+    allow_provisional_skew: bool,
+    regional_skew_state: Optional[str],
+    regional_skew_region: Optional[str],
+    generalized_skew: Optional[float],
+    generalized_skew_mse: Optional[float],
+) -> Dict[str, Any]:
+    """The ``b17b_ffa`` skew options: those of ``gaged_ffa``, or an earlier study's skew."""
+    if skew not in _B17B_SKEW_CHOICES:
+        raise ReportError(f"skew must be one of {', '.join(_B17B_SKEW_CHOICES)}; got {skew!r}")
+    if skew != "generalized":
+        if generalized_skew is not None or generalized_skew_mse is not None:
+            raise ReportError(f"generalized_skew goes with skew='generalized', not {skew!r}")
+        return _gaged_options(
+            site_no,
+            skew,
+            regional_skew,
+            regional_skew_se,
+            regional_skew_citation,
+            allow_provisional_skew,
+            regional_skew_state=regional_skew_state,
+            regional_skew_region=regional_skew_region,
+        )
+    if generalized_skew is None:
+        raise ReportError(
+            "skew='generalized' needs generalized_skew, the earlier study's generalized skew"
+        )
+    if regional_skew is not None or regional_skew_se is not None:
+        raise ReportError("a regional_skew value goes with skew='regional', not 'generalized'")
+    if regional_skew_state or regional_skew_region:
+        raise ReportError(
+            "regional_skew_state and regional_skew_region go with skew='regional', "
+            "not 'generalized'"
+        )
+    options = _gaged_options(site_no, "station", None, None, None, False)
+    del options["station_skew_only"]
+    options["generalized_skew"] = float(generalized_skew)
+    if generalized_skew_mse is not None:
+        options["generalized_skew_mse"] = float(generalized_skew_mse)
     return options
 
 
@@ -386,6 +435,98 @@ def build_server(
         options["stationarity"] = stationarity
         options["peaks_table"] = peaks_table
         return report.add_section("gaged_ffa", options, title=title, position=position)
+
+    def run_b17b_ffa(
+        site_no: Optional[str] = None,
+        skew: str = "regional",
+        regional_skew: Optional[float] = None,
+        regional_skew_se: Optional[float] = None,
+        regional_skew_citation: Optional[str] = None,
+        allow_provisional_skew: bool = False,
+        generalized_skew: Optional[float] = None,
+        generalized_skew_mse: Optional[float] = None,
+        allow_regulated: bool = False,
+        low_outlier_threshold: Optional[float] = None,
+        historic_period: Optional[List[int]] = None,
+        apply_peak_codes: bool = True,
+        aeps: Optional[List[float]] = None,
+        title: Optional[str] = None,
+        position: Optional[int] = None,
+        peaks: Optional[Dict[str, List[Any]]] = None,
+        site_name: Optional[str] = None,
+        drainage_area_sqmi: Optional[float] = None,
+        perception_thresholds: Optional[List[Dict[str, float]]] = None,
+        regional_skew_state: Optional[str] = None,
+        regional_skew_region: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Add a Bulletin 17B flood-frequency section, for comparison with an older study.
+
+        Bulletin 17B (1982) is superseded by Bulletin 17C (2018), which run_ffa computes.
+        Use this only when the user asks for Bulletin 17B, to compare with an older study
+        made by it; it is not a design estimate. The section fits log-Pearson Type III by
+        the method of moments, with the Grubbs-Beck low-outlier test, the historic
+        adjustment of the bulletin's Appendix 6 and its conditional probability
+        adjustment, and is labeled superseded in the report. Downloads the gage's annual
+        peaks from USGS unless peaks are given; they are stored in the report.
+
+        site_no, peaks, site_name, perception_thresholds, allow_regulated, title,
+        position: as run_ffa. drainage_area_sqmi: for the record table, when peaks are
+        given.
+        skew: "regional" (the default) weights the station skew with a regional skew,
+        as run_ffa does (regional_skew_state, regional_skew_region, regional_skew,
+        regional_skew_se, regional_skew_citation, allow_provisional_skew), so a run_ffa
+        section with the same peaks differs from this one in procedure only; "station"
+        uses the station skew alone; "generalized" weights it with generalized_skew, the
+        generalized skew of the earlier study (from its Plate I map, say), with
+        generalized_skew_mse, its mean square error (default 0.302, the Plate I value).
+        low_outlier_threshold: a low-outlier threshold in cfs, in place of the test.
+        historic_period: [first, last] water year of the historic period, in place of the
+        one the peaks' codes and perception thresholds give.
+        apply_peak_codes: false treats every peak as an exact systematic value; true
+        (the default) reads the NWIS codes (7 historic, 4 below the gage base, 6 and C
+        regulated, which are left out). Bulletin 17B takes its historic peaks from code 7.
+        aeps: the AEPs to report, as fractions (default: the bulletin's table and the
+        20- and 4-percent floods).
+
+        Returns the section's id and the quantile table. Call get_section for the rest. A
+        record Bulletin 17B cannot fit gives a section that says why.
+        """
+        if site_no is None and peaks is None:
+            raise ReportError(
+                "run_b17b_ffa needs site_no (a USGS station number, to download its peaks) "
+                "or peaks (annual peaks you supply), or both"
+            )
+        options = _b17b_options(
+            site_no,
+            skew,
+            regional_skew,
+            regional_skew_se,
+            regional_skew_citation,
+            allow_provisional_skew,
+            regional_skew_state,
+            regional_skew_region,
+            generalized_skew,
+            generalized_skew_mse,
+        )
+        if peaks is not None:
+            options["peaks"] = dict(peaks)
+        if site_name:
+            options["site_name"] = site_name
+        if drainage_area_sqmi is not None:
+            options["drainage_area_sqmi"] = float(drainage_area_sqmi)
+        if perception_thresholds is not None:
+            options["perception_thresholds"] = perception_thresholds
+        if allow_regulated:
+            options["allow_regulated"] = True
+        if low_outlier_threshold is not None:
+            options["low_outlier_threshold"] = float(low_outlier_threshold)
+        if historic_period is not None:
+            options["historic_period"] = list(historic_period)
+        if not apply_peak_codes:
+            options["apply_peak_codes"] = False
+        if aeps is not None:
+            options["aeps"] = list(aeps)
+        return report.add_section("b17b_ffa", options, title=title, position=position)
 
     def estimate_ungaged(
         state: str,
@@ -975,7 +1116,8 @@ def build_server(
         a gage upstream, one from a gage downstream, the regional regression. Each
         estimate is a section already in the report (a run_ffa section, a
         transpose_gage_to_site section, a regression estimate, an extend_gage_record
-        section, or a b17b_ffa section if the report already has one); they stay. The new
+        section, or a run_b17b_ffa section, to set Bulletin 17C beside the superseded
+        Bulletin 17B); they stay. The new
         section tabulates the flows by method with the ratio of the largest to the
         smallest, and each method's limits. Nothing is weighted or combined.
 
@@ -1101,6 +1243,7 @@ def build_server(
         report_outline,
         set_report_details,
         run_ffa,
+        run_b17b_ffa,
         estimate_ungaged,
         estimate_from_characteristics,
         weight_gage_with_regression,

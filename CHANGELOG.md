@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`run_b17b_ffa`, a chat tool for the Bulletin 17B section.** `flowfreq-mcp` adds a `b17b_ffa` section (Bulletin
+  17B, superseded by Bulletin 17C, for comparison with an older study) from a station's peaks or peaks given, with
+  `run_ffa`'s regional skew, a station skew, or an earlier study's generalized skew, and the section's
+  perception thresholds, historic period, peak codes, low-outlier threshold and AEPs. `compare_estimates` can then
+  set it beside the Bulletin 17C section. The server has twenty-eight tools.
+
 ### Changed
 
 - **Flow duration uses Weibull's plotting position, i/(n+1).** `flow_duration_curve`, the duration plot and the
@@ -16,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`Urban 2014 HR1 small` stops at 35.7 percent impervious** (GA, NC, SC), the most of the 62 gages to 3 mi2 it
+  was fitted to (SIR 2014-5030 Table 8). It had copied the stored HR1's 0 to 47.9 percent, Table 11's range for
+  all of hydrologic region 1, so a 45-percent basin under 3 mi2 was not flagged as extrapolation. The stored HR1
+  keeps Table 11's range; `tools/build_urban_2014.py` sets it and says so in the set's caution.
 - **Lyne-Hollick leaves a run of 30 days or fewer between missing days without baseflow**, as Ladson and others'
   BFI.R does. Each run starts all baseflow, so one day alone between two gaps was counted as all baseflow and could
   raise the index of a year that still counted as complete.
