@@ -1,8 +1,10 @@
 """A state's `weighting_space`: how its report combines the regions of a basin that spans two.
 
 Sixteen reports average the regions' flows by drainage area, so their files set "linear".
-The rest keep the library's default, an average in log: their reports say nothing on such a
-basin, or were not read (TODO.md).
+The rest say nothing on such a basin, and since the owner's decision of 2026-12-07 they take
+the library's default, which is also an average in flow: SIR 2013-5086 (p. 34) says
+StreamStats itself weights flows by drainage area, citing Ries and others (2008). Until then
+the default was an average of the logarithms (TODO.md item 11). An explicit "log" still works.
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ import pytest
 
 from flowfreq import estimate_from_characteristics
 from flowfreq.regression.library import available_states, load_state
+from flowfreq.ungaged import DEFAULT_WEIGHTING_SPACE, weighting_space_for
 
 #: States whose report says to weight the flows. FL, MD and NJ say so in words only.
 LINEAR = [
@@ -52,6 +55,29 @@ def test_no_other_state_sets_a_weighting_space():
     others = [s for s in available_states() if s not in LINEAR]
     assert others
     assert [s for s in others if load_state(s).weighting_space is not None] == []
+
+
+def test_a_silent_state_weights_in_flow_by_default():
+    """Idaho's report says nothing on a basin in two regions: the default averages the flows."""
+    characteristics = {"DRNAREA": 100.0, "PRECPRIS10": 45.0}
+    regions = {"1_2": 30.0, "3": 70.0}
+    alone = [_flow("ID", characteristics, code, 0.01)[1] for code in regions]
+    assert alone[0] != pytest.approx(alone[1], rel=0.05)
+    estimate, flow = _flow("ID", characteristics, regions, 0.01)
+    assert flow == pytest.approx(0.3 * alone[0] + 0.7 * alone[1])
+    assert estimate.provenance["options"]["weighting_space"] == "linear"
+    logged, in_log = _flow("ID", characteristics, regions, 0.01, weighting_space="log")
+    assert in_log == pytest.approx(alone[0] ** 0.3 * alone[1] ** 0.7)
+    assert logged.provenance["options"]["weighting_space"] == "log"
+
+
+@pytest.mark.parametrize("state", ["AK", "ID", "TX", "WA"])
+def test_every_silent_state_falls_back_to_flow(state):
+    lib = load_state(state)
+    assert lib.weighting_space is None
+    assert weighting_space_for(lib) == "linear"
+    assert weighting_space_for(lib, "log") == "log"
+    assert DEFAULT_WEIGHTING_SPACE == "linear"
 
 
 def test_new_york_example_2_is_the_default():

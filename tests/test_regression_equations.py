@@ -130,7 +130,12 @@ class TestEvaluate:
     def test_weighted(self):
         a = evaluate(_eq(), {"DRNAREA": 10.0, "PRECIP": 0.0})
         b = evaluate(_eq(), {"DRNAREA": 1000.0, "PRECIP": 0.0})
+        # The default averages the flows (the owner's decision of 2026-12-07; it was the
+        # logarithms until then).
         assert evaluate_weighted([(0.5, a), (0.5, b)]) == pytest.approx(
+            (a.flow_cfs + b.flow_cfs) / 2
+        )
+        assert evaluate_weighted([(0.5, a), (0.5, b)], space="log") == pytest.approx(
             math.sqrt(a.flow_cfs * b.flow_cfs)
         )
         assert evaluate_weighted([(0.5, a), (0.5, b)], space="linear") == pytest.approx(

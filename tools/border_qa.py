@@ -62,7 +62,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from flowfreq import streamstats as ss  # noqa: E402
 from flowfreq.catalog import load_catalog  # noqa: E402
 from flowfreq.regression.library import load_state  # noqa: E402
-from flowfreq.ungaged import OverlappingRegionsError, assemble  # noqa: E402
+from flowfreq.ungaged import OverlappingRegionsError, assemble, weighting_space_for  # noqa: E402
 from flowfreq.validation import wave_qa as qa  # noqa: E402
 
 logger = logging.getLogger("border_qa")
@@ -264,7 +264,7 @@ def _assemble(lib: Any, regions: Sequence[Any], values: Mapping[str, float]) -> 
             values,
             aeps=None,
             allow_extrapolation=True,
-            weighting_space=lib.weighting_space or "log",
+            weighting_space=weighting_space_for(lib),
         )
     except OverlappingRegionsError as exc:
         pick = default_pick(exc.candidates)
@@ -274,7 +274,7 @@ def _assemble(lib: Any, regions: Sequence[Any], values: Mapping[str, float]) -> 
             values,
             aeps=None,
             allow_extrapolation=True,
-            weighting_space=lib.weighting_space or "log",
+            weighting_space=weighting_space_for(lib),
             region=pick,
         )
     out: Dict[str, Any] = {
