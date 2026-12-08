@@ -3558,7 +3558,7 @@
      "code": "LC06IMP",
      "transform": "identity",
      "units": "percent",
-     "minimum": 0.0,
+     "minimum": 0.1,
      "maximum": 47.9
     }
    ],
@@ -3611,7 +3611,7 @@
      "code": "LC06IMP",
      "transform": "identity",
      "units": "percent",
-     "minimum": 0.0,
+     "minimum": 0.1,
      "maximum": 47.9
     }
    ],
@@ -3664,7 +3664,7 @@
      "code": "LC06IMP",
      "transform": "identity",
      "units": "percent",
-     "minimum": 0.0,
+     "minimum": 0.1,
      "maximum": 47.9
     }
    ],
@@ -3717,7 +3717,7 @@
      "code": "LC06IMP",
      "transform": "identity",
      "units": "percent",
-     "minimum": 0.0,
+     "minimum": 0.1,
      "maximum": 47.9
     }
    ],
@@ -3770,7 +3770,7 @@
      "code": "LC06IMP",
      "transform": "identity",
      "units": "percent",
-     "minimum": 0.0,
+     "minimum": 0.1,
      "maximum": 47.9
     }
    ],
@@ -3823,7 +3823,7 @@
      "code": "LC06IMP",
      "transform": "identity",
      "units": "percent",
-     "minimum": 0.0,
+     "minimum": 0.1,
      "maximum": 47.9
     }
    ],
@@ -3876,7 +3876,7 @@
      "code": "LC06IMP",
      "transform": "identity",
      "units": "percent",
-     "minimum": 0.0,
+     "minimum": 0.1,
      "maximum": 47.9
     }
    ],
@@ -3929,7 +3929,7 @@
      "code": "LC06IMP",
      "transform": "identity",
      "units": "percent",
-     "minimum": 0.0,
+     "minimum": 0.1,
      "maximum": 47.9
     }
    ],
@@ -5700,7 +5700,7 @@
  "weighting_space": "linear",
  "region_cautions": {
   "Urban 2026": "SIR 2025-5104 (Wagner and Ladd, 2026) is an urban set fitted to gages in six southeastern states; it does not say it applies in place of this state's equations. The USGS also publishes equations for urban basins here by hydrologic region, SIR 2014-5030 (Feaster, Gotvald and Weaver, 2014, Table 7), to 436 mi2 in HR1, 459 in HR3 and 53.5 in HR4, though the largest urban basin it used was 378, 5.67 and 43.9 mi2 (Table 11); flowfreq has them as the 'Urban 2014' regions, so compare with those. It is not valid in the Middle Atlantic or Southern Coastal Plain Level 3 ecoregions or for regulated or tidal streams; its accuracy is not known outside the study area, which is six ecoregions and had no urban gage in the Mississippi Alluvial Plain, Central Appalachians or Blue Ridge (pp. 5, 12). Nothing here checks which ecoregion the basin is in. L3_PIEDMNT and L3_RDGVLY are percent of the basin, 0 to 100, not fractions. At a gage used to develop the equations the report calls weighting them with the at-site estimate inappropriate, because the two are not independent (p. 13).",
-  "Urban 2014 HR1 large": "SIR 2014-5030 (Feaster, Gotvald and Weaver, 2014, Table 7) is for urban and small rural streams, with peaks through water year 2011 at the latest. At 1 mi2 or more and under 10 percent impervious the report says to use the rural equations (pp. 8, 34; it names the 2009 rural reports, and the rural set stored here is HR1-5, SIR 2023-5006). It starts at 3 mi2. The largest urban basin among its 235 gages (60 urban) is 378 mi2. Named, this set is used for the whole basin: the report averages a basin in two hydrologic regions by area (p. 47), and has no equations for urban streams in the Blue Ridge (region 2). Nothing here checks which region the basin is in. Land cover is from NLCD 2006 (a later NLCD by the same methods may give the impervious area), not NLCD 1992. Not for streams substantially affected by regulation, channelization or levees, nor by storm surge or tides.",
+  "Urban 2014 HR1 large": "SIR 2014-5030 (Feaster, Gotvald and Weaver, 2014, Table 7) is for urban and small rural streams, with peaks through water year 2011 at the latest. At 1 mi2 or more and under 10 percent impervious the report says to use the rural equations (pp. 8, 34; it names the 2009 rural reports, and the rural set stored here is HR1-5, SIR 2023-5006). It starts at 3 mi2. The largest urban basin among its 235 gages (60 urban) is 378 mi2. Its gages are 0.1 to 47.9 percent impervious (Table 8). Named, this set is used for the whole basin: the report averages a basin in two hydrologic regions by area (p. 47), and has no equations for urban streams in the Blue Ridge (region 2). Nothing here checks which region the basin is in. Land cover is from NLCD 2006 (a later NLCD by the same methods may give the impervious area), not NLCD 1992. Not for streams substantially affected by regulation, channelization or levees, nor by storm surge or tides.",
   "Urban 2014 HR1 small": "SIR 2014-5030 (Feaster, Gotvald and Weaver, 2014, Table 7) is for urban and small rural streams, with peaks through water year 2011 at the latest. At 1 mi2 or more and under 10 percent impervious the report says to use the rural equations (pp. 8, 34; it names the 2009 rural reports, and the rural set stored here is HR1-5, SIR 2023-5006). Its 62 gages reach 3 mi2 and at the most 35.7 percent impervious (Table 8), 21 of them urban, the least 13.2 percent impervious. The impervious range is theirs, 0 to 35.7 percent, not Table 11's 0 to 47.9 for all of hydrologic region 1, which the stored HR1 keeps. Named, this set is used for the whole basin: the report averages a basin in two hydrologic regions by area (p. 47), and has no equations for urban streams in the Blue Ridge (region 2). Nothing here checks which region the basin is in. Land cover is from NLCD 2006 (a later NLCD by the same methods may give the impervious area), not NLCD 1992. Not for streams substantially affected by regulation, channelization or levees, nor by storm surge or tides.",
   "Urban 2014 HR3": "SIR 2014-5030 (Feaster, Gotvald and Weaver, 2014, Table 7) is for urban and small rural streams, with peaks through water year 2011 at the latest. At 1 mi2 or more and under 10 percent impervious the report says to use the rural equations (pp. 8, 34; it names the 2009 rural reports, and the rural set stored here is HR1-5, SIR 2023-5006). Only 8 of its 34 gages are urban, at 67 to 98.5 percent developed, and the largest of those drains 5.67 mi2; its standard error of prediction is 42 to 73 percent. Named, this set is used for the whole basin: the report averages a basin in two hydrologic regions by area (p. 47), and has no equations for urban streams in the Blue Ridge (region 2). Nothing here checks which region the basin is in. Land cover is from NLCD 2006 (a later NLCD by the same methods may give the impervious area), not NLCD 1992. Not for streams substantially affected by regulation, channelization or levees, nor by storm surge or tides.",
   "Urban 2014 HR4": "SIR 2014-5030 (Feaster, Gotvald and Weaver, 2014, Table 7) is for urban and small rural streams, with peaks through water year 2011 at the latest. At 1 mi2 or more and under 10 percent impervious the report says to use the rural equations (pp. 8, 34; it names the 2009 rural reports, and the rural set stored here is HR1-5, SIR 2023-5006). Of its 157 gages 27 are urban, 16 of them in New Jersey, and the largest urban basin is 43.9 mi2. Named, this set is used for the whole basin: the report averages a basin in two hydrologic regions by area (p. 47), and has no equations for urban streams in the Blue Ridge (region 2). Nothing here checks which region the basin is in. Land cover is from NLCD 2006 (a later NLCD by the same methods may give the impervious area), not NLCD 1992. Not for streams substantially affected by regulation, channelization or levees, nor by storm surge or tides.",
