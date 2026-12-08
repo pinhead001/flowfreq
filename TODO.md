@@ -8,7 +8,7 @@
 Last updated: 2026-12-07. Version **0.30.0** is released (tag `v0.30.0`, the owner's word of 2026-12-07, after
 independent review of every PR since #416). `main` carries **0.31.0.dev0**; 0.30.x patches come from `release/0.30.x`, which the owner pushes
 (CLAUDE.md, Branches and Releases).
-flowfreq-app pins v0.29.0 (app #57).
+flowfreq-app pins v0.30.0 (app #58).
 51 jurisdictions are `verified`, and 5 have no equations.
 
 **StreamStats blocked this machine's address (HTTP 403) from 2026-11-09 14:40 to 2026-11-16, on purpose: issue
@@ -64,7 +64,14 @@ CI cache). CHANGELOG.md, Unreleased, has the detail. Still open from it:
    `comparison` (design `docs/superpowers/specs/2026-11-21-bulletin17b-design.md`, plan
    `docs/superpowers/plans/2026-11-21-bulletin17b.md`, the transcribed bulletin in `tests/fixtures/b17b/`).
    Computed and reported only when requested. What was checked is in CHANGELOG.md. Left:
-   - No PeakFQ 5 output has been compared with it; the checks are the bulletin's own examples.
+   - Compared with PEAKFQ's printed output (`tests/test_bulletin17b_peakfq.py`, fixtures in
+     `tests/fixtures/b17b/peakfq5/` and `peakfq23/`): PeakFq 5.0's sample run (Big Sandy, TM 4-B4 App. D) and
+     the five PEAKFQ 2.3 examples of the 1998 draft manual. Systematic records, the historic adjustment and
+     the outlier tests agree to the printed digit. PEAKFQ's confidence limits and PeakFQ 5's expected
+     probability are matched only with Abramowitz-Stegun approximate deviates (strict xfails). Open: PEAKFQ
+     2.3's conditional probability adjustment (Back Creek, Orestimba, Sugar) and its expected-probability
+     column differ, cause not found (strict xfails). No PeakFQ 5 run with a historic period, low outliers or
+     zero years has been compared.
    - Done 2026-12-07: the chat tool `run_b17b_ffa` adds a `b17b_ffa` section, and `compare_estimates` takes it.
    - Years under an infinite perception threshold are left out of H (the owner's decision, 2026-11-24). A gap
      with no row is counted. A threshold of 1E+20 is read as infinite (peakfq's "not observed"), and an infinite

@@ -363,6 +363,14 @@ one-line `grep "xfail(strict=True"` finds only docstrings):
     Newton iterations without converging and returns that iterate unflagged. Its ADJE
     `as_G_mse` is 2.74 against 0.064 at the true root, giving weighted skew -0.281 (peakfq)
     vs -0.166 (native). The at-site fit agrees to 5e-8.
+- `tests/test_bulletin17b_peakfq.py`: Bulletin 17B against printed PEAKFQ output (PeakFQ 5's
+  Big Sandy run in TM 4-B4, and PEAKFQ 2.3's five examples in its 1998 draft manual; fixtures in
+  `tests/fixtures/b17b/peakfq5/` and `peakfq23/`). Strict xfails where PEAKFQ is not reproduced
+  to the printed digit: confidence limits and PeakFQ 5's expected probability (PEAKFQ's
+  approximate normal and t deviates; the `*_with_approximate_deviates` tests reproduce them),
+  two Big Sandy B17B rows (PeakFQ's map skew carries unprinted digits), PEAKFQ 2.3's
+  conditional probability adjustment and expected-probability column (cause not found), and two
+  high-outlier thresholds off by about one single-precision step.
 
 The B17B switch (#64) closed the last golden-file xfail. Cains Coulee's `skew_weighted`, 0.058
 skew units off for a long time, now matches to 6e-6 (quantiles to 0.0012%). The cause was `emafit.f:707-711`: when MGBT
