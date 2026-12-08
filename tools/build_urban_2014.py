@@ -76,6 +76,9 @@ LARGE_TABLE = {
 LARGE_SITES = 235
 LARGE_AREA = (3.0, 436.0)
 IMPERVIOUS = (0.0, 47.9)
+#: The impervious range of the 235 gages (tests/fixtures/regression/southeast_gages.json,
+#: table8's "HR1 large"): Table 11's 0 is a gage under 3 mi2; over 3 mi2 they start at 0.1.
+LARGE_IMPERVIOUS = (0.1, 47.9)
 #: stored region -> the most impervious of its gages in Table 8, where the copy stops short
 #: of the stored range. Table 11's 0 to 47.9 is for all of hydrologic region 1, large basins
 #: included; the 62 gages to 3 mi2 reach 35.7 (tests/fixtures/regression/southeast_gages.json).
@@ -130,7 +133,10 @@ RANGES = {
         "35.7 percent, not Table 11's 0 to 47.9 for all of hydrologic region 1, which the "
         "stored HR1 keeps."
     ),
-    LARGE: "It starts at 3 mi2. The largest urban basin among its 235 gages (60 urban) is 378 mi2.",
+    LARGE: (
+        "It starts at 3 mi2. The largest urban basin among its 235 gages (60 urban) is 378 mi2. "
+        "Its gages are 0.1 to 47.9 percent impervious (Table 8)."
+    ),
     PREFIX
     + "HR3": (
         "Only 8 of its 34 gages are urban, at 67 to 98.5 percent developed, and the largest of "
@@ -161,7 +167,7 @@ def large_equations(template: Dict[str, Any]) -> List[Dict[str, Any]]:
         constant, exponent, factor, percent, avp, mev, aa, ab, ac, bb, bc, cc = row
         variables = [
             ("DRNAREA", "log10", "mi2", *LARGE_AREA),
-            ("LC06IMP", "identity", "percent", *IMPERVIOUS),
+            ("LC06IMP", "identity", "percent", *LARGE_IMPERVIOUS),
         ]
         keys = ("code", "transform", "units", "minimum", "maximum")
         equations.append(

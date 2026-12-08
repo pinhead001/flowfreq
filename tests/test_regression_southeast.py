@@ -39,6 +39,8 @@ URBAN_2014 = {"GA": [*_URBAN, "Urban 2014 HR5"], "NC": _URBAN, "SC": _URBAN}
 LARGE = "Urban 2014 HR1 large"
 #: The most impervious of the 62 gages (Table 8) Urban 2014 HR1 small was fitted to.
 HR1_SMALL_IMP_MAX = 35.7
+#: The least impervious of the 235 gages (Table 8) Urban 2014 HR1 large was fitted to.
+HR1_LARGE_IMP_MIN = 0.1
 #: Kolb table 3 follows the WREG input (SiteInfo.txt) at these, not Kolb table 1 (DA, pct 1-5).
 SITEINFO = {
     "02103500": (456.0, [0.4, 0.0, 86.2, 13.4, 0.0]),
@@ -460,6 +462,22 @@ def test_urban_2014_hr1_small_impervious_over_its_gages_is_out_of_range(ga, imp,
     assert evaluate(ga.equation("HR1", 0.01), {"DRNAREA": 0.5, "LC06IMP": 40.0}).flow_cfs > 0
 
 
+@pytest.mark.parametrize("imp, refused", [(0.0, True), (0.05, True), (0.1, False), (47.9, False)])
+def test_urban_2014_hr1_large_impervious_range_is_its_235_gages(state, imp, refused):
+    """Table 11's 0 is for all of region 1; the 235 gages over 3 mi2 start at 0.1 percent."""
+    lib = load_state(state)
+    for aep in AEPS:
+        imp_var = lib.equation(LARGE, aep).variables[1]
+        assert (imp_var.code, imp_var.minimum, imp_var.maximum) == ("LC06IMP", 0.1, 47.9)
+    assert "0.1 to 47.9 percent impervious" in lib.region_cautions[LARGE]
+    eq, values = lib.equation(LARGE, 0.01), {"DRNAREA": 30.0, "LC06IMP": imp}
+    if refused:
+        with pytest.raises(OutOfRangeError, match="LC06IMP"):
+            evaluate(eq, values)
+    else:
+        assert evaluate(eq, values).flow_cfs > 0
+
+
 def test_hr1_large_flows_at_every_gage_of_table_5(ga):
     """Table 5's regression flows over 3 mi2: 61 gages at 8 AEPs, to the rounding of both."""
     gages = GAGES["large_2014"]
@@ -476,7 +494,7 @@ def test_hr1_large_covariance_returns_table_9_avp(ga):
     """MEV + mean(xUx) over Table 8's 235 gages, and Table 11's ranges are theirs."""
     rows = GAGES["table8"]["HR1 large"]
     assert len(rows) == 235 and max(r[0] for r in rows) == 436.0
-    assert max(r[1] for r in rows) <= 47.9
+    assert min(r[1] for r in rows) == HR1_LARGE_IMP_MIN and max(r[1] for r in rows) == 47.9
     for aep in AEPS:
         eq = ga.equation(LARGE, aep)
         assert eq.n_sites == 235
