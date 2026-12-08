@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A comparison of `Bulletin17B` with PeakFQ's printed output** (`tests/test_bulletin17b_peakfq.py`). The
+  sample run of PeakFq 5.0 Beta 8 in the PeakFQ manual (TM 4-B4, Appendix D.3, Big Sandy River) and, for the
+  historic, low-outlier and zero-flow cases that run lacks, the five examples of PEAKFQ 2.3 in the 1998 draft
+  manual, transcribed in `tests/fixtures/b17b/peakfq5/` and `peakfq23/` with the page numbers. Agree to the
+  printed digit: outlier thresholds and outliers, moments, weighted skew, the historic adjustment, the
+  frequency curve and plotting positions, once Big Sandy's map skew is given the digits PeakFQ did not print
+  (-0.18948, printed -0.189). PEAKFQ's confidence limits and PeakFQ 5's expected-probability flows differ by
+  up to 0.04 percent and are reproduced with the Abramowitz-Stegun approximations 26.2.23 and 26.7.5 for the
+  normal and t deviates, which flowfreq does not use. PEAKFQ 2.3's conditional probability adjustment and its
+  expected-probability column differ from flowfreq (up to a few percent), cause not found. All of these are
+  strict xfails. No library change.
+
 ## [0.30.0] - 2026-12-07
 
 Every change since 0.28 independently reviewed, and the fixes. Three decisions on method: a basin spanning several

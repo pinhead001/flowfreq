@@ -1,0 +1,587 @@
+{
+ "source": {
+  "document": "Thomas, W.O., Jr., Lumb, A.M., Flynn, K.M., and Kirby, W.H., Users manual for program PEAKFQ, annual flood frequency analysis using Bulletin 17B guidelines: U.S. Geological Survey Water-Resources Investigations Report (number blank), DRAFT - 1/30/98, subject to revision. Copy at https://www.novaregion.org/DocumentCenter/View/236/peakfq",
+  "program": "Program peakfq (Version 2.3, Jan, 1997), run 1997 JAN 7 15:55:09",
+  "pages": "Figure 5, printed pp. 22-26 (PDF 29-33)"
+ },
+ "notes": [
+  "H = 82 is printed as 'Years of historic record'; the period is not. Bulletin 17B Example 2 gives it as 1892-1973."
+ ],
+ "station": "06600500",
+ "station_name": "FLOYD RIVER AT JAMES, IOWA",
+ "summary": {
+  "Number of peaks in record": "39",
+  "Peaks not used in analysis": "0",
+  "Systematic peaks in analysis": "39",
+  "Historic peaks in analysis": "0",
+  "Years of historic record": "82",
+  "Generalized skew": "-0.300",
+  "Standard error of generalized skew": "0.550",
+  "Skew option": "WEIGHTED",
+  "Gage base discharge": "0.0",
+  "User supplied high outlier threshold": "70000.0",
+  "User supplied low outlier criterion": "--",
+  "Plotting position parameter": "0.00"
+ },
+ "messages": [
+  "WCF134I-NO SYSTEMATIC PEAKS WERE BELOW GAGE BASE. 0.0",
+  "WCF195I-NO LOW OUTLIERS WERE DETECTED BELOW CRITERION. 206.8",
+  "*WCF161I-USER HIGH OUTLIER CRITERION REPLACES WRC. 70000.0 62394.9",
+  "WCF165I-HIGH OUTLIERS AND HISTORIC PEAKS ABOVE HHBASE. 1 0 70000.0"
+ ],
+ "parameters": {
+  "systematic_record": {
+   "flood_base_discharge": "0.0",
+   "flood_base_exceedance_probability": "1.0000",
+   "mean": "3.5553",
+   "standard_deviation": "0.4642",
+   "skew": "0.357"
+  },
+  "bull17b_estimate": {
+   "flood_base_discharge": "0.0",
+   "flood_base_exceedance_probability": "1.0000",
+   "mean": "3.5374",
+   "standard_deviation": "0.4377",
+   "skew": "0.075"
+  }
+ },
+ "frequency_table": [
+  {
+   "aep": "0.9950",
+   "bull17b_estimate": "275.9",
+   "systematic_record": "327.3",
+   "expected_probability_estimate": "234.9",
+   "lower_95": "143.1",
+   "upper_95": "441.5"
+  },
+  {
+   "aep": "0.9900",
+   "bull17b_estimate": "349.4",
+   "systematic_record": "396.6",
+   "expected_probability_estimate": "307.8",
+   "lower_95": "190.3",
+   "upper_95": "541.8"
+  },
+  {
+   "aep": "0.9500",
+   "bull17b_estimate": "671.3",
+   "systematic_record": "694.5",
+   "expected_probability_estimate": "631.5",
+   "lower_95": "415.6",
+   "upper_95": "960.9"
+  },
+  {
+   "aep": "0.9000",
+   "bull17b_estimate": "955.3",
+   "systematic_record": "957.2",
+   "expected_probability_estimate": "919.2",
+   "lower_95": "629.9",
+   "upper_95": "1318.0"
+  },
+  {
+   "aep": "0.8000",
+   "bull17b_estimate": "1471.0",
+   "systematic_record": "1442.0",
+   "expected_probability_estimate": "1442.0",
+   "lower_95": "1037.0",
+   "upper_95": "1958.0"
+  },
+  {
+   "aep": "0.5000",
+   "bull17b_estimate": "3404.0",
+   "systematic_record": "3371.0",
+   "expected_probability_estimate": "3404.0",
+   "lower_95": "2596.0",
+   "upper_95": "4458.0"
+  },
+  {
+   "aep": "0.2000",
+   "bull17b_estimate": "8018.0",
+   "systematic_record": "8626.0",
+   "expected_probability_estimate": "8187.0",
+   "lower_95": "6026.0",
+   "upper_95": "11360.0"
+  },
+  {
+   "aep": "0.1000",
+   "bull17b_estimate": "12640.0",
+   "systematic_record": "14630.0",
+   "expected_probability_estimate": "13170.0",
+   "lower_95": "9149.0",
+   "upper_95": "19220.0"
+  },
+  {
+   "aep": "0.0400",
+   "bull17b_estimate": "20640.0",
+   "systematic_record": "26420.0",
+   "expected_probability_estimate": "22270.0",
+   "lower_95": "14170.0",
+   "upper_95": "34330.0"
+  },
+  {
+   "aep": "0.0200",
+   "bull17b_estimate": "28430.0",
+   "systematic_record": "39340.0",
+   "expected_probability_estimate": "31650.0",
+   "lower_95": "18760.0",
+   "upper_95": "50340.0"
+  },
+  {
+   "aep": "0.0100",
+   "bull17b_estimate": "37990.0",
+   "systematic_record": "56890.0",
+   "expected_probability_estimate": "43840.0",
+   "lower_95": "24140.0",
+   "upper_95": "71360.0"
+  },
+  {
+   "aep": "0.0050",
+   "bull17b_estimate": "49610.0",
+   "systematic_record": "80460.0",
+   "expected_probability_estimate": "59640.0",
+   "lower_95": "30410.0",
+   "upper_95": "98530.0"
+  },
+  {
+   "aep": "0.0020",
+   "bull17b_estimate": "68700.0",
+   "systematic_record": "123900.0",
+   "expected_probability_estimate": "87760.0",
+   "lower_95": "40260.0",
+   "upper_95": "146200.0"
+  }
+ ],
+ "input_listing": [
+  {
+   "water_year": "1935",
+   "discharge": "1460.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1955",
+   "discharge": "2260.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1936",
+   "discharge": "4050.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1956",
+   "discharge": "318.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1937",
+   "discharge": "3570.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1957",
+   "discharge": "1330.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1938",
+   "discharge": "2060.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1958",
+   "discharge": "970.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1939",
+   "discharge": "1300.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1959",
+   "discharge": "1920.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1940",
+   "discharge": "1390.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1960",
+   "discharge": "15100.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1941",
+   "discharge": "1720.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1961",
+   "discharge": "2870.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1942",
+   "discharge": "6280.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1962",
+   "discharge": "20600.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1943",
+   "discharge": "1360.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1963",
+   "discharge": "3810.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1944",
+   "discharge": "7440.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1964",
+   "discharge": "726.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1945",
+   "discharge": "5320.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1965",
+   "discharge": "7500.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1946",
+   "discharge": "1400.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1966",
+   "discharge": "7170.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1947",
+   "discharge": "3240.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1967",
+   "discharge": "2000.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1948",
+   "discharge": "2710.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1968",
+   "discharge": "829.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1949",
+   "discharge": "4520.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1969",
+   "discharge": "17300.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1950",
+   "discharge": "4840.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1970",
+   "discharge": "4740.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1951",
+   "discharge": "8320.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1971",
+   "discharge": "13400.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1952",
+   "discharge": "13900.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1972",
+   "discharge": "2940.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1953",
+   "discharge": "71500.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1973",
+   "discharge": "5660.0",
+   "codes": ""
+  },
+  {
+   "water_year": "1954",
+   "discharge": "6250.0",
+   "codes": ""
+  }
+ ],
+ "plotting_positions": [
+  {
+   "water_year": "1953",
+   "ranked_discharge": "71500.0",
+   "systematic_record": "0.0250",
+   "bull17b_estimate": "0.0120"
+  },
+  {
+   "water_year": "1962",
+   "ranked_discharge": "20600.0",
+   "systematic_record": "0.0500",
+   "bull17b_estimate": "0.0309"
+  },
+  {
+   "water_year": "1969",
+   "ranked_discharge": "17300.0",
+   "systematic_record": "0.0750",
+   "bull17b_estimate": "0.0566"
+  },
+  {
+   "water_year": "1960",
+   "ranked_discharge": "15100.0",
+   "systematic_record": "0.1000",
+   "bull17b_estimate": "0.0823"
+  },
+  {
+   "water_year": "1952",
+   "ranked_discharge": "13900.0",
+   "systematic_record": "0.1250",
+   "bull17b_estimate": "0.1080"
+  },
+  {
+   "water_year": "1971",
+   "ranked_discharge": "13400.0",
+   "systematic_record": "0.1500",
+   "bull17b_estimate": "0.1336"
+  },
+  {
+   "water_year": "1951",
+   "ranked_discharge": "8320.0",
+   "systematic_record": "0.1750",
+   "bull17b_estimate": "0.1593"
+  },
+  {
+   "water_year": "1965",
+   "ranked_discharge": "7500.0",
+   "systematic_record": "0.2000",
+   "bull17b_estimate": "0.1850"
+  },
+  {
+   "water_year": "1944",
+   "ranked_discharge": "7440.0",
+   "systematic_record": "0.2250",
+   "bull17b_estimate": "0.2107"
+  },
+  {
+   "water_year": "1966",
+   "ranked_discharge": "7170.0",
+   "systematic_record": "0.2500",
+   "bull17b_estimate": "0.2364"
+  },
+  {
+   "water_year": "1942",
+   "ranked_discharge": "6280.0",
+   "systematic_record": "0.2750",
+   "bull17b_estimate": "0.2620"
+  },
+  {
+   "water_year": "1954",
+   "ranked_discharge": "6250.0",
+   "systematic_record": "0.3000",
+   "bull17b_estimate": "0.2877"
+  },
+  {
+   "water_year": "1973",
+   "ranked_discharge": "5660.0",
+   "systematic_record": "0.3250",
+   "bull17b_estimate": "0.3134"
+  },
+  {
+   "water_year": "1945",
+   "ranked_discharge": "5320.0",
+   "systematic_record": "0.3500",
+   "bull17b_estimate": "0.3391"
+  },
+  {
+   "water_year": "1950",
+   "ranked_discharge": "4840.0",
+   "systematic_record": "0.3750",
+   "bull17b_estimate": "0.3648"
+  },
+  {
+   "water_year": "1970",
+   "ranked_discharge": "4740.0",
+   "systematic_record": "0.4000",
+   "bull17b_estimate": "0.3905"
+  },
+  {
+   "water_year": "1949",
+   "ranked_discharge": "4520.0",
+   "systematic_record": "0.4250",
+   "bull17b_estimate": "0.4161"
+  },
+  {
+   "water_year": "1936",
+   "ranked_discharge": "4050.0",
+   "systematic_record": "0.4500",
+   "bull17b_estimate": "0.4418"
+  },
+  {
+   "water_year": "1963",
+   "ranked_discharge": "3810.0",
+   "systematic_record": "0.4750",
+   "bull17b_estimate": "0.4675"
+  },
+  {
+   "water_year": "1937",
+   "ranked_discharge": "3570.0",
+   "systematic_record": "0.5000",
+   "bull17b_estimate": "0.4932"
+  },
+  {
+   "water_year": "1947",
+   "ranked_discharge": "3240.0",
+   "systematic_record": "0.5250",
+   "bull17b_estimate": "0.5189"
+  },
+  {
+   "water_year": "1972",
+   "ranked_discharge": "2940.0",
+   "systematic_record": "0.5500",
+   "bull17b_estimate": "0.5445"
+  },
+  {
+   "water_year": "1961",
+   "ranked_discharge": "2870.0",
+   "systematic_record": "0.5750",
+   "bull17b_estimate": "0.5702"
+  },
+  {
+   "water_year": "1948",
+   "ranked_discharge": "2710.0",
+   "systematic_record": "0.6000",
+   "bull17b_estimate": "0.5959"
+  },
+  {
+   "water_year": "1955",
+   "ranked_discharge": "2260.0",
+   "systematic_record": "0.6250",
+   "bull17b_estimate": "0.6216"
+  },
+  {
+   "water_year": "1938",
+   "ranked_discharge": "2060.0",
+   "systematic_record": "0.6500",
+   "bull17b_estimate": "0.6473"
+  },
+  {
+   "water_year": "1967",
+   "ranked_discharge": "2000.0",
+   "systematic_record": "0.6750",
+   "bull17b_estimate": "0.6730"
+  },
+  {
+   "water_year": "1959",
+   "ranked_discharge": "1920.0",
+   "systematic_record": "0.7000",
+   "bull17b_estimate": "0.6986"
+  },
+  {
+   "water_year": "1941",
+   "ranked_discharge": "1720.0",
+   "systematic_record": "0.7250",
+   "bull17b_estimate": "0.7243"
+  },
+  {
+   "water_year": "1935",
+   "ranked_discharge": "1460.0",
+   "systematic_record": "0.7500",
+   "bull17b_estimate": "0.7500"
+  },
+  {
+   "water_year": "1946",
+   "ranked_discharge": "1400.0",
+   "systematic_record": "0.7750",
+   "bull17b_estimate": "0.7757"
+  },
+  {
+   "water_year": "1940",
+   "ranked_discharge": "1390.0",
+   "systematic_record": "0.8000",
+   "bull17b_estimate": "0.8014"
+  },
+  {
+   "water_year": "1943",
+   "ranked_discharge": "1360.0",
+   "systematic_record": "0.8250",
+   "bull17b_estimate": "0.8270"
+  },
+  {
+   "water_year": "1957",
+   "ranked_discharge": "1330.0",
+   "systematic_record": "0.8500",
+   "bull17b_estimate": "0.8527"
+  },
+  {
+   "water_year": "1939",
+   "ranked_discharge": "1300.0",
+   "systematic_record": "0.8750",
+   "bull17b_estimate": "0.8784"
+  },
+  {
+   "water_year": "1958",
+   "ranked_discharge": "970.0",
+   "systematic_record": "0.9000",
+   "bull17b_estimate": "0.9041"
+  },
+  {
+   "water_year": "1968",
+   "ranked_discharge": "829.0",
+   "systematic_record": "0.9250",
+   "bull17b_estimate": "0.9298"
+  },
+  {
+   "water_year": "1964",
+   "ranked_discharge": "726.0",
+   "systematic_record": "0.9500",
+   "bull17b_estimate": "0.9555"
+  },
+  {
+   "water_year": "1956",
+   "ranked_discharge": "318.0",
+   "systematic_record": "0.9750",
+   "bull17b_estimate": "0.9811"
+  }
+ ]
+}

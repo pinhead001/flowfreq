@@ -136,3 +136,5 @@ The grid:
 Values are as printed in Bulletin 17B (1982); do not correct them.
 
 The files sit directly in this folder (the `examples/` prefix above is the transcriber's); `__init__.py` is the test loader: `load(name)` and `record(name)`.
+
+PEAKFQ's printed output for these and other stations is in `peakfq5/` (PeakFq 5.0, the 2006 manual) and `peakfq23/` (PEAKFQ 2.3, the 1998 draft manual), each with its own README.
