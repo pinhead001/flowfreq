@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   expected-probability column differ from flowfreq (up to a few percent), cause not found. All of these are
   strict xfails. No library change.
 
+### Fixed
+
+- **`Urban 2014 HR1 large` starts at 0.1 percent impervious** (GA, NC, SC), the least of the 235 gages over 3 mi2
+  it was fitted to (SIR 2014-5030 Table 8). It had Table 11's 0 to 47.9 percent, which is for all of hydrologic
+  region 1, gages under 3 mi2 included, so a basin under 0.1 percent impervious was not flagged as extrapolation.
+  The set's caution gives the range.
+
 ## [0.30.0] - 2026-12-07
 
 Every change since 0.28 independently reviewed, and the fixes. Three decisions on method: a basin spanning several
