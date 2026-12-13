@@ -59,6 +59,11 @@ tokens_per_pct = 12000
 # acceptance tests import the card's code. UTF-8 mode for the non-ASCII files (CLAUDE.md).
 child_env = { PYTHONPATH = "{worktree}", PYTHONUTF8 = "1" }
 
+[review]
+# How `run.bat cards merge ID` lands a done card/<id> on its base in the repo checkout, then
+# accepts it: "ff" (fast-forward only) or "squash" (one commit "<id>: <title>").
+merge = "squash"
+
 [hooks]
 # Lead-session guards (PreToolUse). Branch pushes are allowed: cloud sessions push branches.
 # Each regex is searched in the whole command line, so every pattern is bounded with
