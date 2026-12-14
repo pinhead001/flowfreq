@@ -72,6 +72,49 @@ class TestKfactorIsExact:
         assert type(kfactor(0.5, 0.01)) is float
 
 
+class TestKfactorDomain:
+    """``kfactor`` refuses an AEP it cannot compute instead of returning nonsense.
+
+    ``emafit.f``'s ``FP_G1_ICDF`` returns 9e99 above a non-exceedance
+    probability of 0.999999999 and 0 below 1e-9, so ``qP3`` gives a frequency
+    factor of about 1e99, or pins it at the bound ``2/|skew|``, in either tail
+    past 1e-9 (skew 0.5 at AEP 1e-10 gave 2.25e99; skew -0.5 at 1e-9 gave 4.0
+    where the quantile is 3.47). ``kfactor`` is exact to 3e-5 down to 1e-8 in
+    both tails at every skew, so it computes AEPs in ``[1e-8, 1 - 1e-8]``.
+    """
+
+    @pytest.mark.parametrize("skew", [-3.0, -0.5, -0.002, 0.0, 0.002, 0.5, 3.0])
+    @pytest.mark.parametrize("aep", [1e-8, 1 - 1e-8])
+    def test_edges_of_the_domain_are_exact(self, skew, aep):
+        expected = float(stats.pearson3.ppf(1 - aep, skew))
+        assert kfactor(skew, aep) == pytest.approx(expected, rel=5e-5)
+
+    @pytest.mark.parametrize("skew", [-0.0005, 0.0005])
+    @pytest.mark.parametrize("aep", [1e-8, 1 - 1e-8])
+    def test_edges_inside_the_blend_band_are_peakfqs_blend(self, skew, aep):
+        """For ``|skew| < 0.001`` ``qP3`` blends in Wilson-Hilferty, 0.16% off here."""
+        expected = float(stats.pearson3.ppf(1 - aep, skew))
+        assert kfactor(skew, aep) == pytest.approx(expected, rel=5e-3)
+
+    @pytest.mark.parametrize("skew", [-0.5, 0.0, 0.5])
+    @pytest.mark.parametrize("aep", [0.0, 1e-9, 1e-10, 1 - 1e-9, 1.0, -0.1, 1.5])
+    def test_refuses_an_aep_outside_the_domain(self, skew, aep):
+        with pytest.raises(ValueError, match="AEP"):
+            kfactor(skew, aep)
+
+    def test_refusal_names_the_domain(self):
+        with pytest.raises(ValueError, match="1e-08"):
+            kfactor(0.5, 1e-10)
+
+    def test_nan_stays_nan(self):
+        """``Bulletin17C._conditional_aep`` passes NaN for an AEP under the threshold."""
+        assert np.isnan(kfactor(0.3, float("nan")))
+
+    def test_array_form_refuses_too(self):
+        with pytest.raises(ValueError):
+            kfactor_array(0.5, np.array([0.01, 1e-12]))
+
+
 # peakfq 8.1.0's yp for USGS 06185500.11 (Missouri River near Culbertson, MT,
 # 1937-2022, station skew): a live emafitpr call on the vendored Fortran, via
 # flowfreq.fortran_engine.run_fortran_reference with the station's peaks from

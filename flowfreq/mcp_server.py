@@ -387,6 +387,8 @@ def build_server(
         perception_thresholds: historical periods, each an object with start_year,
         end_year (water years) and threshold_cfs (the flow a flood had to exceed to be
         recorded then); a year in the period without a peak is treated as below it.
+        They go with code-7 (historic) peaks as in PeakFQ, and run_b17b_ffa takes the
+        same ones.
         skew: "regional" (the default) weights the station skew with the regional skew
         flowfreq has on file for the gage's location, or for regional_skew_state, or
         with regional_skew and regional_skew_se (its standard error) when you give them,

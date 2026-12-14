@@ -628,6 +628,22 @@ def test_codes_can_be_turned_off():
     assert "codes were not applied" in said and "emoved" not in said
 
 
+def test_one_set_of_options_builds_both_sections():
+    """Code-7 peaks with perception thresholds, codes applied, in gaged_ffa and b17b_ffa."""
+    options = {
+        "peaks": peaks_spec("appendix6_big_sandy"),
+        "regional_skew": -0.2,
+        "regional_skew_se": 0.55,
+        "perception_thresholds": SANDY_ROWS,
+    }
+    content, res = _b17b_ffa(options)
+    assert res is not None and res.historic is not None
+    gaged = build_section("gaged_ffa", options)
+    assert "failed" not in all_text(gaged)
+    said = all_text(gaged)
+    assert "perception threshold" in said.lower()
+
+
 def test_a_threshold_over_a_historic_peak_refuses_without_codes():
     content, res = _b17b_ffa(
         {**SANDY, "apply_peak_codes": False, "perception_thresholds": SANDY_ROWS}
