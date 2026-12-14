@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Sequence, Tuple
 
@@ -414,6 +415,24 @@ SC_CAUTION = (
 SOUTHEAST = {"GA": 32, "NC": 38, "SC": 16}
 
 
+#: Where a named set's note begins in a state file's notes, as " Urban 2014: " does.
+NOTE_START = re.compile(r" Urban \d{4}: ")
+
+
+def splice_note(notes: str, note: str) -> str:
+    """``notes`` with this set's note replaced by ``note``, or ``note`` added at the end.
+
+    The old note runs from its " Urban 2026: " to the next named set's note (another
+    :data:`NOTE_START`) or the end, so a note after it is kept.
+    """
+    marker = f" {REGION}: "
+    head, found, rest = notes.partition(marker)
+    if not found:
+        return notes + note
+    after = NOTE_START.search(rest)
+    return head + note + (rest[after.start() :] if after else "")
+
+
 def _store(
     state: str,
     equations: List[Dict[str, Any]],
@@ -427,9 +446,7 @@ def _store(
     data["equations"] = [e for e in data["equations"] if e["region_code"] != REGION] + equations
     reports = [r for r in data["source_reports"] if r.get("doi") != source["doi"]]
     data["source_reports"] = reports + [source]
-    marker = f" {REGION}: "
-    base = data.get("notes", "")
-    data["notes"] = (base.split(marker)[0] if marker in base else base) + note
+    data["notes"] = splice_note(data.get("notes", ""), note)
     if cautions:
         data["region_cautions"] = {**data.get("region_cautions", {}), **cautions}
     others = [r for r in data.get("named_regions") or [] if r != REGION]

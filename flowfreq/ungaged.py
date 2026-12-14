@@ -1917,6 +1917,60 @@ def stand_in_caution(covered_percent: float, region: str) -> str:
     )
 
 
+def _gate_refusals(
+    lib: StateLibrary, assembly: Assembly, characteristics: Mapping[str, float]
+) -> List[Tuple[str, Dict[str, Any]]]:
+    """Each set used that its own region gate refuses, while a set the gate admits was skipped.
+
+    Maryland's Piedmont sets (GC1480 rural, GC1481 urban) are told apart by impervious
+    area. When StreamStats returns no LIME or FOREST_MD, GC1480 is skipped before the gates
+    are read, and GC1481 alone is located; under 10 percent impervious it is used only with
+    ``allow_extrapolation``, and is marked extrapolated. The report puts the basin in the
+    other set, so the caution names it and the characteristics it needs.
+
+    Returns
+    -------
+    list of (str, dict)
+        The caution and its provenance record, one per set so refused.
+    """
+    out: List[Tuple[str, Dict[str, Any]]] = []
+    for loc in assembly.used:
+        lib_code = assembly.region_codes.get(loc.code, loc.code)
+        gate = lib.region_gates.get(lib_code)
+        if gate is None:
+            continue
+        value = characteristics.get(gate.variable)
+        if value is None or not np.isfinite(value) or gate.admits(float(value)):
+            continue
+        admitted = [
+            code
+            for code in assembly.missing
+            if (other := lib.region_gates.get(assembly.region_codes.get(code, code))) is not None
+            and other.variable == gate.variable
+            and other.admits(float(value))
+        ]
+        if not admitted:
+            continue
+        units = f" {gate.units}" if gate.units else ""
+        needs = "; ".join(f"{code} needs {', '.join(assembly.missing[code])}" for code in admitted)
+        caution = (
+            f"{gate.variable} {float(value):g}{units} puts the basin in "
+            f"{' or '.join(admitted)}, not {loc.code} ({lib_code}: {gate.describe()}), "
+            f"but {' and '.join(admitted)} could not be used ({needs}), so {loc.code} "
+            "stands in for it. Give those characteristics to use the set the report assigns."
+            + (f" {gate.source}" if gate.source else "")
+        )
+        record = {
+            "region": loc.code,
+            "variable": gate.variable,
+            "value": float(value),
+            "admitted_by": admitted,
+            "missing": {code: list(assembly.missing[code]) for code in admitted},
+        }
+        out.append((caution, record))
+    return out
+
+
 def _site_estimate(
     lib: StateLibrary,
     code: str,
@@ -2009,6 +2063,9 @@ def _site_estimate(
     ]
     if nearby:
         provenance["known_misses"] = [asdict(m) for m in nearby]
+    gate_refusals = _gate_refusals(lib, assembly, characteristics)
+    if gate_refusals:
+        provenance["gate_refused"] = [record for _, record in gate_refusals]
     weighting_cautions: List[str] = []
     if len(assembly.used) > 1:
         for wc in lib.weighting_cautions:
@@ -2034,6 +2091,7 @@ def _site_estimate(
                 [
                     lib.advisory,
                     coverage_caution,
+                    *(caution for caution, _ in gate_refusals),
                     *region_cautions,
                     *share_cautions,
                     *weighting_cautions,

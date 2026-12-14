@@ -33,6 +33,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A caution when a region gate refuses the set used.** In Maryland's Piedmont, with LIME or FOREST_MD missing,
+  the rural set (GC1480) is skipped and the urban set (GC1481) stands in below 10 percent impervious when
+  extrapolation is allowed. The estimate was marked extrapolated on IMPERV and said no more; it now says that
+  the report's gate puts the basin in GC1480 and which characteristics that set needs, and records it as
+  `provenance["gate_refused"]`. Nothing else changes.
+- **`tools/build_urban_2026.py` keeps a note written after its own** in a state file; it dropped everything
+  after " Urban 2026: ". No stored file was affected.
 - **`core.kfactor` refuses an AEP it cannot compute.** Outside `[1e-8, 1 - 1e-8]` (`KFACTOR_MIN_AEP`) it raised
   nothing and returned nonsense: `emafit.f`'s inverse incomplete gamma is clamped past 1e-9, so skew 0.5 at AEP
   1e-10 gave a frequency factor of 2.25e99, and skew -0.5 at 1e-9 gave 4.0 where the quantile is 3.47. It now
