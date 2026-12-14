@@ -45,7 +45,7 @@ import logging
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -927,6 +927,7 @@ def convert_peak_frame(
     regional_skew_mse: Optional[float] = None,
     low_outlier_threshold: Optional[float] = None,
     include_urban_regulated: bool = False,
+    perception_thresholds: Optional[Mapping[Tuple[int, int], PerceptionBound]] = None,
 ) -> StationInputs:
     """Analysis inputs for a bare peak frame, with its qualification codes applied.
 
@@ -953,6 +954,13 @@ def convert_peak_frame(
         A fixed PILF threshold in cfs; ``None`` runs MGBT.
     include_urban_regulated : bool, default False
         Keep code 6/C peaks.
+    perception_thresholds : dict of (int, int) to float or (float, float), optional
+        The caller's own thresholds, as ``Bulletin17C`` takes them: written
+        after the default line as further ``PCPT_Thresh`` lines, in the
+        mapping's order, so each wins over the default (and over those before
+        it) for its years, as ``siteQT`` reads a ``.psf``. A period may reach
+        outside the peaks' years; the analysis period is the span of every
+        line. A bound of infinity is ``1E+20``, peakfq's "not observed".
 
     Returns
     -------
@@ -989,11 +997,15 @@ def convert_peak_frame(
         fields["LoThresh"] = repr(float(low_outlier_threshold))
     if include_urban_regulated:
         fields["Urb/Reg"] = "Yes"
-    spec = StationSpec(
-        station_id=station_id,
-        thresholds=[PerceptionThreshold(int(years.min()), int(years.max()), 0.0, Q_MAX)],
-        fields=fields,
-    )
+    thresholds = [PerceptionThreshold(int(years.min()), int(years.max()), 0.0, Q_MAX)]
+    for (start, end), bound in (perception_thresholds or {}).items():
+        lower, upper = bound if isinstance(bound, tuple) else (bound, Q_MAX)
+        thresholds.append(
+            PerceptionThreshold(
+                int(start), int(end), min(float(lower), Q_MAX), min(float(upper), Q_MAX)
+            )
+        )
+    spec = StationSpec(station_id=station_id, thresholds=thresholds, fields=fields)
     frame = peaks.drop(columns="site_no") if "site_no" in peaks.columns else peaks
     inputs = convert_station(spec, frame)
     if regional_skew is not None and regional_skew_mse is not None:

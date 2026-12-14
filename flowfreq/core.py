@@ -4,6 +4,7 @@ flowfreq.core - Core data structures and utility functions
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from functools import cached_property, lru_cache
@@ -379,6 +380,14 @@ def assign_year_label(dates: pd.DatetimeIndex, year_type: str) -> np.ndarray:
 #: station skew this extreme.
 MAX_ABS_SKEW: float = 3.0
 
+#: Smallest AEP, and complement of the largest, that :func:`kfactor` computes.
+#: ``emafit.f``'s ``FP_G1_ICDF`` (ported as ``_p3_moments._fp_g1_icdf``)
+#: returns 9e99 above a non-exceedance probability of 0.999999999 and 0 below
+#: 1e-9, so past 1e-9 in either tail the frequency factor is about 1e99 or is
+#: pinned at the bound ``2/|skew|``. Down to 1e-8 it is exact to 3e-5 at every
+#: skew in ``[-MAX_ABS_SKEW, MAX_ABS_SKEW]``.
+KFACTOR_MIN_AEP: float = 1e-8
+
 
 @lru_cache(maxsize=1024)
 def kfactor(skew: float, aep: float) -> float:
@@ -404,17 +413,32 @@ def kfactor(skew: float, aep: float) -> float:
     skew : float
         Skew coefficient, clipped to ``[-MAX_ABS_SKEW, MAX_ABS_SKEW]``.
     aep : float
-        Annual exceedance probability.
+        Annual exceedance probability, in
+        ``[KFACTOR_MIN_AEP, 1 - KFACTOR_MIN_AEP]``. NaN gives NaN, which
+        ``Bulletin17C`` relies on for an AEP under the low-outlier threshold.
 
     Returns
     -------
     float
         Frequency factor ``K``.
+
+    Raises
+    ------
+    ValueError
+        If ``aep`` is outside ``[KFACTOR_MIN_AEP, 1 - KFACTOR_MIN_AEP]``,
+        where the inverse incomplete gamma is clamped and ``K`` is meaningless.
     """
     from ._p3_moments import q_p3
 
+    aep = float(aep)
+    if not (KFACTOR_MIN_AEP <= aep <= 1.0 - KFACTOR_MIN_AEP) and not math.isnan(aep):
+        raise ValueError(
+            f"AEP {aep!r} is outside [{KFACTOR_MIN_AEP!r}, 1 - {KFACTOR_MIN_AEP!r}], "
+            "where the Pearson III frequency factor cannot be computed: the inverse "
+            "incomplete gamma of emafit.f's qP3 is clamped past 1e-9 in either tail."
+        )
     skew = max(-MAX_ABS_SKEW, min(MAX_ABS_SKEW, float(skew)))
-    return float(q_p3(1.0 - float(aep), np.array([0.0, 1.0, skew])))
+    return float(q_p3(1.0 - aep, np.array([0.0, 1.0, skew])))
 
 
 def kfactor_skew_derivative(skew: float, aep: float, h: float = 1e-4) -> float:

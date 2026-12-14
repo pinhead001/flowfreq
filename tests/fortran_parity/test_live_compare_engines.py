@@ -94,6 +94,40 @@ class TestBigSandy:
         # regression an order of magnitude off.
         assert report.max_quantile_deviation_pct < 0.15
 
+    def test_code_7_peaks_with_thresholds_fit_as_the_hand_record(self):
+        """The historic peaks as code 7, the thresholds the caller's: one record, both engines.
+
+        ``peak_code_kwargs`` writes the thresholds after PeakFQ's default line, as a
+        ``.psf`` lists them, so both engines fit what the hand-built record gives them.
+        """
+        from flowfreq.workflow import compare_engines
+        from tests.fixtures.big_sandy import (
+            HISTORICAL_PEAKS,
+            REGIONAL_SKEW,
+            REGIONAL_SKEW_SD,
+            SYSTEMATIC_PEAKS,
+            THRESHOLDS,
+        )
+
+        flows = list(SYSTEMATIC_PEAKS.values()) + list(HISTORICAL_PEAKS.values())
+        years = list(SYSTEMATIC_PEAKS.keys()) + list(HISTORICAL_PEAKS.keys())
+        codes = [None] * len(SYSTEMATIC_PEAKS) + ["7"] * len(HISTORICAL_PEAKS)
+        coded = compare_engines(
+            peak_flows=flows,
+            water_years=years,
+            peak_codes=codes,
+            regional_skew=REGIONAL_SKEW,
+            regional_skew_se=REGIONAL_SKEW_SD,
+            perception_thresholds={(t["start"], t["end"]): t["lower"] for t in THRESHOLDS},
+            site_name="Big Sandy, coded",
+        )
+        by_hand = _big_sandy_report()
+        assert coded.comparison.passed
+        assert coded.max_quantile_deviation_pct < 0.15
+        got = coded.native.quantiles["flow_cfs"].to_numpy()
+        want = by_hand.native.quantiles["flow_cfs"].to_numpy()
+        assert got == pytest.approx(want, rel=1e-10)
+
     def test_markdown_renders(self):
         report = _big_sandy_report()
         md = report.to_markdown()

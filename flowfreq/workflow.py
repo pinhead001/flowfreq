@@ -159,11 +159,17 @@ def peak_code_kwargs(
         logged as ignored.
     regional_skew, regional_skew_mse, user_low_outlier_threshold
         As for ``Bulletin17C``; carried into the returned arguments.
-    historical_peaks, perception_thresholds
-        The caller's own historic information. With acted-on codes present
-        they are refused rather than merged: the codes already say which
-        peaks are historic, and merging a second account of the historic
-        period into ``siteQT``'s rows is not something this reproduces.
+    historical_peaks : sequence of (int, float), optional
+        The caller's own historic peaks. With acted-on codes present they are
+        refused rather than merged: the code 7 peaks already say which peaks
+        are historic, and a second account of them is not something
+        ``siteQT`` takes.
+    perception_thresholds : dict of (int, int) to float or (float, float), optional
+        The caller's own thresholds. With acted-on codes present they are
+        written after PeakFQ's default line, as a ``.psf``'s ``PCPT_Thresh``
+        lines are, so each wins for its years
+        (:func:`flowfreq.psf_convert.convert_peak_frame`). This is how a
+        record with code 7 peaks gets its historic period.
     engines : sequence of {"native", "fortran"}
         Every engine that will fit the record. Each must build exactly
         ``siteQT``'s rows from the returned arguments
@@ -189,8 +195,7 @@ def peak_code_kwargs(
     ------
     ValueError
         ``peak_codes`` not aligned with the record, acted-on codes together
-        with ``historical_peaks``/``perception_thresholds``, or codes that
-        remove every systematic peak.
+        with ``historical_peaks``, or codes that remove every systematic peak.
     flowfreq.psf_convert.UnsupportedSpecError
         A record an engine would not fit as ``siteQT`` does (the message
         names the years). Every peak-code combination ``siteQT`` acts on,
@@ -228,20 +233,12 @@ def peak_code_kwargs(
             summary,
         )
         return None
-    extra = [
-        name
-        for name, value in (
-            ("historical_peaks", historical_peaks),
-            ("perception_thresholds", perception_thresholds),
-        )
-        if value
-    ]
-    if extra:
+    if historical_peaks:
         raise ValueError(
             f"{site_name}: the peaks carry qualification codes ({summary}), which say "
-            f"themselves which peaks are historic or removed; do not also pass "
-            f"{' or '.join(extra)}. Turn peak codes off to use your own historic "
-            "information with the peaks fitted as exact values."
+            "themselves which peaks are historic or removed; do not also pass "
+            "historical_peaks. Give a historic peak as a code 7 peak, or turn peak codes "
+            "off to use your own historic peaks with every peak fitted as an exact value."
         )
 
     from .psf_convert import convert_peak_frame
@@ -255,6 +252,7 @@ def peak_code_kwargs(
         regional_skew=regional_skew,
         regional_skew_mse=regional_skew_mse,
         low_outlier_threshold=user_low_outlier_threshold,
+        perception_thresholds=perception_thresholds,
     )
     if not inputs.peak_flows:
         # Every peak removed (e.g. code C on all of them). Without this the fit
@@ -409,9 +407,10 @@ def run_ffa(
     Raises
     ------
     ValueError
-        When no skew source, or more than one, is chosen; when
-        ``peak_codes`` is not aligned with ``peak_flows``; or when codes
-        peakfq acts on are combined with ``perception_thresholds``.
+        When no skew source, or more than one, is chosen; or when
+        ``peak_codes`` is not aligned with ``peak_flows``. Codes peakfq acts
+        on combine with ``perception_thresholds`` as in a ``.psf``
+        (:func:`peak_code_kwargs`).
     flowfreq.regulation.RegulatedRecordError
         A ``ValueError`` subclass: ``site_no`` is classified regulated and
         ``allow_regulated`` is False.
@@ -434,17 +433,6 @@ def run_ffa(
                 f"peak_codes has {len(peak_codes)} entries for {len(peak_flows)} peak(s); "
                 "they must be aligned"
             )
-        if apply_peak_codes and perception_thresholds:
-            from .peak_codes import count_acted_on_codes
-
-            acted_on = count_acted_on_codes(peak_codes)
-            if acted_on:
-                raise ValueError(
-                    "peak_codes carrying codes peakfq acts on "
-                    f"({', '.join(f'code {c}: {n}' for c, n in acted_on.items())}) cannot be "
-                    "combined with perception_thresholds; pass apply_peak_codes=False to "
-                    "use your thresholds with every peak fitted as an exact value."
-                )
     site_classification: Optional[Dict[str, Any]] = None
     if site_no is not None:
         from .regulation import classify_site, require_unregulated
