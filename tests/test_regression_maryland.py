@@ -279,3 +279,68 @@ def test_a_piedmont_basin_crossing_a_boundary_must_name_its_regions(lib):
         _assemble(lib, across, 5.0)
     done = _assemble(lib, across, 5.0, region=["GC1480", "GC1479"])
     assert np.isfinite(done.quantiles.iloc[0].flow_cfs)
+
+
+# -- a region gate that refuses the set used (review of #419) ------------------------------
+
+
+@pytest.fixture
+def piedmont(monkeypatch):
+    """NSS locates both Piedmont sets; StreamStats returns no LIME or FOREST_MD."""
+    import flowfreq.ungaged as ungaged
+
+    from .test_ungaged import Fakes, _wa_site
+
+    site = {
+        **_wa_site(),
+        "streamstats_region": "MD",
+        "characteristics": {"DRNAREA": 21.2, "IMPERV": 5.0},
+    }
+    f = Fakes(site)
+    f.regions = _located(("GC1480", 100.0), ("GC1481", 100.0))
+    monkeypatch.setattr(ungaged, "delineate_and_get_characteristics", f.delineate)
+    monkeypatch.setattr(ungaged, "locate_regression_regions", f.locate)
+    return f
+
+
+def _piedmont_estimate(**kwargs):
+    from flowfreq import estimate_at_site
+
+    return estimate_at_site(39.4, -77.0, state="MD", aeps=[0.01], **kwargs)
+
+
+def test_the_set_its_gate_refuses_is_named_when_extrapolating(piedmont):
+    """Under 10 percent impervious the basin is rural (p. A3-35), but GC1480 lacks inputs.
+
+    The urban set stands in, marked extrapolated as before; the caution says the report puts
+    the basin in the rural set and what it needs.
+    """
+    est = _piedmont_estimate(allow_extrapolation=True)
+    assert [r.code for r in est.regions] == ["GC1481"]
+    assert bool(est.quantiles.iloc[0].extrapolated)
+    said = est.advisory
+    assert "GC1481" in said and "GC1480" in said
+    assert "IMPERV 5 percent" in said
+    assert "LIME" in said and "FOREST_MD" in said
+    (gate,) = est.provenance["gate_refused"]
+    assert gate == {
+        "region": "GC1481",
+        "variable": "IMPERV",
+        "value": 5.0,
+        "admitted_by": ["GC1480"],
+        "missing": {"GC1480": ["LIME", "FOREST_MD"]},
+    }
+
+
+def test_a_gate_that_admits_the_set_used_says_nothing(piedmont):
+    piedmont.site["characteristics"]["IMPERV"] = 20.0
+    est = _piedmont_estimate()
+    assert "gate_refused" not in est.provenance
+    assert "admits" not in est.advisory
+
+
+def test_without_extrapolation_the_set_is_still_refused(piedmont):
+    from flowfreq.regression.equations import OutOfRangeError
+
+    with pytest.raises(OutOfRangeError, match="IMPERV"):
+        _piedmont_estimate()

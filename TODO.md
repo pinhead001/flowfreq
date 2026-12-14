@@ -47,10 +47,13 @@ refused both sets wherever NSS located a region; Texas took total drainage area;
 report sections dropped them; half the AEPs of `Urban 2026` had no test. #416, #418, #422 and the last commit of #424 were reviewed
 on 2026-11-24; the fixes are #426. Left:
 
-- MD: with GC1480's inputs missing and `allow_extrapolation`, the Piedmont urban set (GC1481) is averaged in below its
-  10 percent impervious limit. The estimate is marked extrapolated and names IMPERV, so this was left; without
-  `allow_extrapolation` it is refused. Same before #419.
-- `tools/build_urban_2026.py` drops any note written after its own " Urban 2026: " text in a state file.
+- Done 2026-12-13: MD, with GC1480's inputs missing and `allow_extrapolation`, still uses the Piedmont urban set
+  (GC1481) below its 10 percent impervious limit, marked extrapolated, as GA/NC/SC's rural sets are used above 10
+  percent (the owner's decision on `allow_extrapolation`). The estimate now says why: a caution, and
+  `provenance["gate_refused"]`, that the region gate puts the basin in GC1480 and that GC1480 needs LIME and
+  FOREST_MD. Without `allow_extrapolation` it is refused, as before.
+- Done 2026-12-13: `tools/build_urban_2026.py` keeps a note written after its own (`splice_note`: its note runs to
+  the next " Urban NNNN: " note or the end). No stored file had one.
 
 ### Review of 2026-11-19
 

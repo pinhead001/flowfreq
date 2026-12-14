@@ -23,6 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A caution when a region gate refuses the set used.** In Maryland's Piedmont, with LIME or FOREST_MD missing,
+  the rural set (GC1480) is skipped and the urban set (GC1481) stands in below 10 percent impervious when
+  extrapolation is allowed. The estimate was marked extrapolated on IMPERV and said no more; it now says that
+  the report's gate puts the basin in GC1480 and which characteristics that set needs, and records it as
+  `provenance["gate_refused"]`. Nothing else changes.
+- **`tools/build_urban_2026.py` keeps a note written after its own** in a state file; it dropped everything
+  after " Urban 2026: ". No stored file was affected.
+
 - **`Urban 2014 HR1 large` starts at 0.1 percent impervious** (GA, NC, SC), the least of the 235 gages over 3 mi2
   it was fitted to (SIR 2014-5030 Table 8). It had Table 11's 0 to 47.9 percent, which is for all of hydrologic
   region 1, gages under 3 mi2 included, so a basin under 0.1 percent impervious was not flagged as extrapolation.

@@ -335,3 +335,23 @@ def test_the_share_limits_are_100_percent_and_1():
     with pytest.raises(ValueError, match="102 percent"):
         _shares(60.0, 42.0)
     assert "given as fractions" not in _shares(1.5, 0.0).advisory
+
+
+def _build_tool():
+    import importlib.util
+
+    path = Path(__file__).resolve().parents[1] / "tools" / "build_urban_2026.py"
+    spec = importlib.util.spec_from_file_location("build_urban_2026", path)
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    return tool
+
+
+def test_the_tool_keeps_a_note_written_after_its_own():
+    """It replaced everything after " Urban 2026: " (review of #426)."""
+    splice = _build_tool().splice_note
+    new = " Urban 2026: the new note."
+    assert splice("Head.", new) == "Head." + new
+    assert splice("Head. Urban 2026: the old one.", new) == "Head." + new
+    kept = " Urban 2014: written later."
+    assert splice("Head. Urban 2026: the old one." + kept, new) == "Head." + new + kept
