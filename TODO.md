@@ -5,11 +5,30 @@
 > in progress are tracked under "Roadmap Phase A, Wave 1 and Wave 2" in Open Items below.
 
 ## Status
-Last updated: 2026-12-07. Version **0.30.0** is released (tag `v0.30.0`, the owner's word of 2026-12-07, after
+Last updated: 2026-12-13. Version **0.30.0** is released (tag `v0.30.0`, the owner's word of 2026-12-07, after
 independent review of every PR since #416). `main` carries **0.31.0.dev0**; 0.30.x patches come from `release/0.30.x`, which the owner pushes
-(CLAUDE.md, Branches and Releases).
+(CLAUDE.md, Branches and Releases); it is not on `origin` yet.
 flowfreq-app pins v0.30.0 (app #58).
 51 jurisdictions are `verified`, and 5 have no equations.
+
+Since 0.30.0 on `main`: `Urban 2014 HR1 large` starts at 0.1 percent impervious (#447); `Bulletin17B` compared
+with PEAKFQ's printed output (#448, item 7 below).
+
+**Waiting on the owner:** push `release/0.30.x`; delete the merged remote branches (298 on 2026-12-07, every one an
+ancestor of `main`, none with an open PR; a hook blocks agents from deleting them):
+`git branch -r --merged origin/main` less `main` and `release/*`.
+
+**0.31 options** (listed 2026-12-07, none chosen yet; recommended first):
+
+1. New Mexico regional skew from Tillery and others (2026), which supersedes Waltemeyer 2008 (Wave 2 below).
+   CO, UT, WY, NV and MT wait for published B-WLS/B-GLS studies.
+2. Bulletin 17B follow-ups (item 7): one set of options for a record with code-7 peaks and perception thresholds;
+   `core.kfactor` refusing AEPs it cannot compute (item 9) instead of returning nonsense.
+3. The review leftovers below: MD's Piedmont urban set averaged in under its impervious limit with
+   `allow_extrapolation`; `tools/build_urban_2026.py` dropping notes written after its own.
+4. Live recheck of the 2026-10-30 nationwide failures (WY and MN fixed since; OR GC729-731). Needs the owner's
+   word; one request at a time.
+5. Future flow (#36), a design question, and the sub-daily follow-ups.
 
 **StreamStats blocked this machine's address (HTTP 403) from 2026-11-09 14:40 to 2026-11-16, on purpose: issue
 #365, now closed.** A StreamStats developer traced an NSS `bylocation` slowdown to `tools/border_qa.py` with three
