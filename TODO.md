@@ -5,30 +5,35 @@
 > in progress are tracked under "Roadmap Phase A, Wave 1 and Wave 2" in Open Items below.
 
 ## Status
-Last updated: 2026-12-13. Version **0.30.0** is released (tag `v0.30.0`, the owner's word of 2026-12-07, after
+Last updated: 2026-12-14. Version **0.30.0** is released (tag `v0.30.0`, the owner's word of 2026-12-07, after
 independent review of every PR since #416). `main` carries **0.31.0.dev0**; 0.30.x patches come from `release/0.30.x`, which the owner pushes
 (CLAUDE.md, Branches and Releases); it is not on `origin` yet.
 flowfreq-app pins v0.30.0 (app #58).
 51 jurisdictions are `verified`, and 5 have no equations.
 
 Since 0.30.0 on `main`: `Urban 2014 HR1 large` starts at 0.1 percent impervious (#447); `Bulletin17B` compared
-with PEAKFQ's printed output (#448, item 7 below).
+with PEAKFQ's printed output (#448, item 7 below); `kfactor` refuses AEPs past 1e-8 and code-7 peaks take
+perception thresholds (#450); a caution names the set a region gate puts the basin in, and
+`build_urban_2026.py` keeps later notes (#451).
 
 **Waiting on the owner:** push `release/0.30.x`; delete the merged remote branches (298 on 2026-12-07, every one an
 ancestor of `main`, none with an open PR; a hook blocks agents from deleting them):
 `git branch -r --merged origin/main` less `main` and `release/*`.
 
-**0.31 options** (listed 2026-12-07, none chosen yet; recommended first):
+**0.31 options** (listed 2026-12-07; the owner chose all five, in order, on 2026-12-13):
 
 1. New Mexico regional skew from Tillery and others (2026), which supersedes Waltemeyer 2008 (Wave 2 below).
    Still blocked on 2026-12-13 (not in the Publications Warehouse; the data release is still "Under Revision"
    with no files). CO, UT, WY, NV and MT wait for published B-WLS/B-GLS studies.
 2. Done 2026-12-13: Bulletin 17B follow-ups (items 7 and 9).
-3. The review leftovers below: MD's Piedmont urban set averaged in under its impervious limit with
-   `allow_extrapolation`; `tools/build_urban_2026.py` dropping notes written after its own.
-4. Live recheck of the 2026-10-30 nationwide failures (WY and MN fixed since; OR GC729-731). Needs the owner's
-   word; one request at a time.
-5. Future flow (#36), a design question, and the sub-daily follow-ups.
+3. Done 2026-12-13 (#451): the review leftovers below.
+4. Live recheck of the 2026-10-30 nationwide failures (WY and MN fixed since; OR GC729-731). The owner gave the
+   word on 2026-12-13. Tried twice that night, WY first: its gaged fit ran, but StreamStats' snap service
+   (`pourpoint/v1/snap`) returned 503 three times each time, so the run stopped there. MN and OR not run. Retry
+   one state at a time when StreamStats is up.
+5. Nothing to build (checked 2026-12-13). #36 was closed by the owner on 2026-10-31; NOAA Atlas 15 Volume 2 is
+   still unpublished (its published estimates for the contiguous US are expected no earlier than September 2027).
+   The four sub-daily follow-ups are done (#85, #87, #89, #152).
 
 **StreamStats blocked this machine's address (HTTP 403) from 2026-11-09 14:40 to 2026-11-16, on purpose: issue
 #365, now closed.** A StreamStats developer traced an NSS `bylocation` slowdown to `tools/border_qa.py` with three
@@ -643,7 +648,7 @@ Phase A / Wave entries below.
       Revision)", is marked temporarily unavailable and lists no files (ScienceBase, last
       updated 2026-11-09).
       Re-checked 2026-11-24: still not in the Warehouse.
-- [ ] **Future flow (#36), kept open** (decided 2026-10-11). No state tabulates per-AEP
+- [ ] **Future flow (#36)**: closed by the owner on 2026-10-31; was kept open (decided 2026-10-11). No state tabulates per-AEP
       factors. The issue stays open for WDFW-style per-site tools rather than closing on
       the survey.
 
@@ -801,8 +806,7 @@ Earlier items, all closed; each verified in the code on 2026-10-03.
 ### Sub-daily metrics follow-ups
 
 `flowfreq/subdaily.py` landed in 0.9.0 (see `docs/SUBDAILY_METRICS_DESIGN.md`). Of the
-four follow-ups below, three are done (#85, #87, #89); the fixed-window ramp metric
-is open.
+four follow-ups below, all are done (#85, #87, #89, #152).
 
 - [x] **`diel_variation`'s `expected_obs` is a fixed 1440 minutes / median step,
       so it mismarks the two daylight-saving transition days of every year.**
