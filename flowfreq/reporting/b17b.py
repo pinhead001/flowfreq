@@ -498,11 +498,11 @@ def _figure_caption(res: Bulletin17BResults) -> str:
 def _build_b17b_ffa(given: Dict[str, Any]) -> SectionContent:
     """Build the section.
 
-    The options are those of ``gaged_ffa`` where they apply, with one difference. A record
-    with code-7 (historic) peaks and ``perception_thresholds`` needs
-    ``apply_peak_codes=False`` in ``gaged_ffa``, which does not take the two together. Here
-    it needs the codes applied, because Bulletin 17B gets its historic peaks from them, so
-    such a record takes two sets of options.
+    The options are those of ``gaged_ffa`` where they apply, so one set of options builds
+    both sections. A record with code-7 (historic) peaks and ``perception_thresholds`` keeps
+    its codes applied in both: Bulletin 17B gets its historic peaks from them, and
+    ``gaged_ffa`` writes the thresholds after PeakFQ's default line, as a ``.psf`` does
+    (:func:`flowfreq.workflow.peak_code_kwargs`).
 
     Downloaded peaks carry no year without a flow (``download_peaks`` drops them), so a
     code-4 year whose flow is blank never reaches L or the 25 percent limit. Give such a

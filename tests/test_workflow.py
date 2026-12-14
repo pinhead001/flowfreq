@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from flowfreq.bulletin17c import Bulletin17C
 from flowfreq.workflow import (
     B17C_DEFAULT_SKEW,
     B17C_DEFAULT_SKEW_SE,
@@ -381,13 +382,27 @@ class TestPeakCodeKwargs:
         "kwargs, match",
         [
             ({"historical_peaks": [(1990, 5.0)]}, "historical_peaks"),
-            ({"perception_thresholds": {(1990, 2000): 50.0}}, "perception_thresholds"),
             ({"engines": ()}, "at least one"),
         ],
     )
     def test_calling_errors(self, kwargs, match):
         with pytest.raises(ValueError, match=match):
             peak_code_kwargs(_CODE_FLOWS, _CODE_YEARS, _codes({0: "7"}), **kwargs)
+
+    def test_thresholds_follow_the_default_line(self):
+        """The caller's thresholds are ``PCPT_Thresh`` lines after PeakFQ's default."""
+        kw = peak_code_kwargs(
+            _CODE_FLOWS,
+            _CODE_YEARS,
+            _codes({0: "7"}),
+            perception_thresholds={(1990, 2001): 50.0, (2005, 2006): (10.0, float("inf"))},
+        )
+        assert kw["historical_peaks"] == [(2001, _CODE_FLOWS[0])]
+        assert list(kw["perception_thresholds"].items()) == [
+            ((2001, 2015), 0.0),
+            ((1990, 2001), 50.0),
+            ((2005, 2006), 10.0),
+        ]
 
     def test_misaligned_codes_raise(self):
         with pytest.raises(ValueError, match="aligned"):
@@ -466,17 +481,33 @@ class TestRunFFAPeakCodes:
         with pytest.raises(ValueError, match="aligned"):
             run_ffa(_CODE_FLOWS, _CODE_YEARS, station_skew_only=True, peak_codes=["7"])
 
-    def test_codes_and_thresholds_together_raise(self):
-        with pytest.raises(ValueError, match="perception_thresholds"):
-            run_ffa(
-                _CODE_FLOWS,
-                _CODE_YEARS,
-                station_skew_only=True,
-                peak_codes=_codes({0: "7"}),
-                perception_thresholds=[
-                    {"start_year": 1990, "end_year": 2000, "threshold_cfs": 50.0}
-                ],
-            )
+    def test_codes_and_thresholds_together_fit_as_a_psf_does(self):
+        """Code-7 peaks with the caller's thresholds: PeakFQ's ``.psf`` takes both.
+
+        The thresholds follow the default whole-record line, later winning, as
+        ``siteQT`` reads a ``.psf``'s ``PCPT_Thresh`` lines. That is the fit the
+        codes turned off would give with the historic peak passed by hand.
+        """
+        flows = list(_CODE_FLOWS) + [900.0]
+        years = list(_CODE_YEARS) + [1985]
+        codes = [""] * len(_CODE_YEARS) + ["7"]
+        rows = [{"start_year": 1980, "end_year": 2000, "threshold_cfs": 600.0}]
+        coded = run_ffa(
+            flows, years, station_skew_only=True, peak_codes=codes, perception_thresholds=rows
+        )
+        by_hand = Bulletin17C(
+            peak_flows=_CODE_FLOWS,
+            water_years=_CODE_YEARS,
+            historical_peaks=[(1985, 900.0)],
+            perception_thresholds={(1980, 2000): 600.0},
+        )
+        by_hand.run_analysis(method="ema")
+        assert coded["error"] is None
+        got, want = coded["b17c"].results, by_hand.results
+        assert got.n_historical == want.n_historical == 1
+        assert got.n_peaks == want.n_peaks
+        for name in ("mean_log", "std_log", "skew_station"):
+            assert getattr(got, name) == pytest.approx(getattr(want, name), rel=1e-10)
 
     @pytest.mark.skipif(not TESTDATA_AVAILABLE, reason=SKIP_REASON)
     def test_real_regulated_record(self):

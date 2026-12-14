@@ -21,9 +21,9 @@ ancestor of `main`, none with an open PR; a hook blocks agents from deleting the
 **0.31 options** (listed 2026-12-07, none chosen yet; recommended first):
 
 1. New Mexico regional skew from Tillery and others (2026), which supersedes Waltemeyer 2008 (Wave 2 below).
-   CO, UT, WY, NV and MT wait for published B-WLS/B-GLS studies.
-2. Bulletin 17B follow-ups (item 7): one set of options for a record with code-7 peaks and perception thresholds;
-   `core.kfactor` refusing AEPs it cannot compute (item 9) instead of returning nonsense.
+   Still blocked on 2026-12-13 (not in the Publications Warehouse; the data release is still "Under Revision"
+   with no files). CO, UT, WY, NV and MT wait for published B-WLS/B-GLS studies.
+2. Done 2026-12-13: Bulletin 17B follow-ups (items 7 and 9).
 3. The review leftovers below: MD's Piedmont urban set averaged in under its impervious limit with
    `allow_extrapolation`; `tools/build_urban_2026.py` dropping notes written after its own.
 4. Live recheck of the 2026-10-30 nationwide failures (WY and MN fixed since; OR GC729-731). Needs the owner's
@@ -95,17 +95,19 @@ CI cache). CHANGELOG.md, Unreleased, has the detail. Still open from it:
    - Years under an infinite perception threshold are left out of H (the owner's decision, 2026-11-24). A gap
      with no row is counted. A threshold of 1E+20 is read as infinite (peakfq's "not observed"), and an infinite
      row between a historic row and the record joins them (both from the review of #432, 2026-12-07).
-   - A record with code-7 peaks and `perception_thresholds` needs two sets of options, one for `gaged_ffa`
-     (`apply_peak_codes: false`) and one for `b17b_ffa` (codes applied).
+   - Done 2026-12-13: a record with code-7 peaks and `perception_thresholds` takes one set of options for
+     `gaged_ffa` and `b17b_ffa`, codes applied in both. `peak_code_kwargs` writes the caller's thresholds
+     after PeakFQ's default line, as a `.psf` lists them (later wins), where it used to refuse them; live
+     `emafitpr` agrees on Big Sandy with its historic peaks given as code 7.
      Without thresholds the two do not count the same years: live at 03606500 (2026-11-24) the 1-percent flow is
      27,265 cfs by 17C and 24,374 by 17B, which counts 1897 to 2025. The section says so.
 8. Done 2026-11-21 (#407): agent ops run on the shared `agentops` package (`D:/a/agentops`, `pip install -e` into
    `.venv`); `tools/agentops/` is gone, the config is `config/agents.toml`, `run.bat` runs it, the push guards
    are tighter. The features it needs came from pinhead001/agentops#6 (merged 2026-11-21). All 12 finished
    cards are archived.
-9. `core.kfactor` returns nonsense without an error at very rare AEPs (checked 2026-11-24: skew 0.5 at 1e-10 gives
-   2e99; a positive skew fails past 1e-9, a negative one at 1e-9 already, -0.5 giving 4.0 where scipy has 3.47). It
-   holds at 1e-8. Not changed; `Bulletin17B` takes AEPs from 1e-6.
+9. Done 2026-12-13: `core.kfactor` refuses an AEP outside `[1e-8, 1 - 1e-8]` (`KFACTOR_MIN_AEP`) with a
+   `ValueError`. Past 1e-9 `emafit.f`'s `FP_G1_ICDF` is clamped (9e99 or 0), so it gave 2e99 at skew 0.5 and AEP
+   1e-10, and 4.0 where the quantile is 3.47 at skew -0.5 and 1e-9. NaN still gives NaN.
 
 ### Next steps (2026-11-15)
 
@@ -629,7 +631,7 @@ Phase A / Wave entries below.
       WY2020, and a regional skew of -0.145 (SE 0.454). Data release:
       https://doi.org/10.5066/P9QWEXCY. Blocked as of 2026-10-12: the report is not in the
       USGS Publications Warehouse, NM StreamStats still cites Waltemeyer (2008), and the data
-      release was withdrawn for revision on 2026-09-29 (its files are no longer public). The
+      release was withdrawn for revision on 2026-09-29 (its files are no longer public; still so on 2026-12-13). The
       NM skew row is `pending` with both values in its notes (Waltemeyer 2008 p. 5: zero, MSE
       0.31, B17B-era). Re-check the Publications Warehouse and the data release; transcribe
       the skew, its region and the nine regions' equations from the published report.

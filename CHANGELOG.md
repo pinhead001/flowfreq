@@ -21,7 +21,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   expected-probability column differ from flowfreq (up to a few percent), cause not found. All of these are
   strict xfails. No library change.
 
+### Changed
+
+- **Code-7 peaks combine with perception thresholds**, as in a PeakFQ `.psf`. `run_ffa`, `compare_engines`,
+  `analyze_gage`'s route and the `gaged_ffa` section refused the caller's `perception_thresholds` whenever
+  the codes were applied; `peak_code_kwargs` now writes them after PeakFQ's default line
+  (`convert_peak_frame(perception_thresholds=...)`), later lines winning, as `siteQT` reads `PCPT_Thresh`.
+  One set of options now builds both `gaged_ffa` and `b17b_ffa` for a record with historic peaks. Big
+  Sandy with its historic peaks as code 7 gives the same fit as the hand-built record (to 1e-10) and agrees
+  with live `emafitpr`. `historical_peaks` with applied codes is still refused.
+
 ### Fixed
+
+- **`core.kfactor` refuses an AEP it cannot compute.** Outside `[1e-8, 1 - 1e-8]` (`KFACTOR_MIN_AEP`) it raised
+  nothing and returned nonsense: `emafit.f`'s inverse incomplete gamma is clamped past 1e-9, so skew 0.5 at AEP
+  1e-10 gave a frequency factor of 2.25e99, and skew -0.5 at 1e-9 gave 4.0 where the quantile is 3.47. It now
+  raises `ValueError`. NaN still gives NaN (`Bulletin17C`'s AEPs under the low-outlier threshold).
 
 - **`Urban 2014 HR1 large` starts at 0.1 percent impervious** (GA, NC, SC), the least of the 235 gages over 3 mi2
   it was fitted to (SIR 2014-5030 Table 8). It had Table 11's 0 to 47.9 percent, which is for all of hydrologic
