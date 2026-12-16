@@ -8,7 +8,7 @@
 Last updated: 2026-12-15. Release **0.31.0** is merged (#454, f188e09, the owner's word of 2026-12-15); `main`
 carries **0.32.0.dev0**. Tag `v0.31.0` (annotated, on f188e09) and its GitHub release were made on the owner's word of
 2026-12-15. `release.yml` published 0.31.0 to PyPI; its own release step then failed because the release had
-already been made by hand (as for v0.30.0), so the release has no dists attached. Next time, push the tag and let
+already been made by hand (as for v0.30.0); its wheel and sdist were attached afterwards from PyPI. Next time, push the tag and let
 the workflow make the release.
 0.31.x patches will come from `release/0.31.x`, cut from `v0.31.0` and pushed by the owner (CLAUDE.md, Branches and
 Releases); 0.30.x patches from `release/0.30.x`, pushed 2026-12-14.
