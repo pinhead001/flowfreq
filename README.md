@@ -75,7 +75,7 @@ pip install -e ".[dev]"
 Or install a released version straight from GitHub:
 
 ```bash
-pip install git+https://github.com/pinhead001/flowfreq@v0.30.0
+pip install git+https://github.com/pinhead001/flowfreq@v0.31.0
 ```
 
 **Dependencies:** `numpy`, `pandas`, `matplotlib`, `scipy`, `requests`, `click`, `pyarrow`.
@@ -612,6 +612,7 @@ England, J.F., Jr., et al., 2019, Guidelines for determining flood flow frequenc
 
 | Version | Changes |
 |---------|---------|
+| **v0.31.0** | `Bulletin17B` compared with PeakFQ's printed output (PeakFq 5.0, PEAKFQ 2.3); code-7 peaks take perception thresholds; `kfactor` refuses AEPs past 1e-8; `Urban 2014 HR1 large` starts at 0.1 percent impervious; a caution when a region gate refuses the set used. See CHANGELOG.md. |
 | **v0.30.0** | A multi-region basin averaged in flow in every state; flow duration by Weibull's plotting position; an urban basin's refusal names the urban sets; Montana refuses mixed channel-width methods; `run_b17b_ffa` chat tool; fixes from an independent review of every change since 0.28 (Bulletin 17B thresholds of 1E+20, Lyne-Hollick short runs, the report fit cache, `$` in figure titles). See CHANGELOG.md. |
 | **v0.29.0** | Bulletin 17B (superseded) on request; report sections `monthly_statistics`, `summary_hydrograph` and `baseflow` (baseflow methods `ih_smoothed_minima_log` and `ih_smoothed_minima_log_wy`); ice events (`flowfreq ice-events`); TX OmegaEM, 2026 urban (GA, NC, SC) and SIR 2014-5030 urban sets used only when named; `supplied_characteristics`; low-flow windows inside the year; Maryland averages in flow; `B17CEngine`, `flowfreq.batch` and `flowfreq.plots` removed. See CHANGELOG.md. |
 | **v0.28.1** | Baseflow: the HYSEP windows are 2N* days wide (they were about twice that), and baseflow is not interpolated across more than 15 missing days |

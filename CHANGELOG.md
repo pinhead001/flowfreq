@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-15
+
+A small release of checks and fixes. `Bulletin17B` compared with PeakFQ's printed output (PeakFq 5.0's Big Sandy
+run and PEAKFQ 2.3's five examples): agreement to the printed digit except where PEAKFQ used approximate normal
+and t deviates. Code-7 peaks take the caller's perception thresholds, as in a PeakFQ `.psf`.
+
+**Read before upgrading:**
+
+- `core.kfactor` raises `ValueError` for an AEP outside `[1e-8, 1 - 1e-8]` (`KFACTOR_MIN_AEP`), where it used to
+  return a meaningless frequency factor. NaN still gives NaN.
+- `Urban 2014 HR1 large` (GA, NC, SC) flags a basin under 0.1 percent impervious as extrapolation, and refuses it
+  unless extrapolation is allowed.
+- `run_ffa`, `compare_engines` and the `gaged_ffa` section no longer refuse `perception_thresholds` with peak codes
+  applied; they are written after PeakFQ's default threshold line.
+
 ### Added
 
 - **A comparison of `Bulletin17B` with PeakFQ's printed output** (`tests/test_bulletin17b_peakfq.py`). The
@@ -44,7 +59,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nothing and returned nonsense: `emafit.f`'s inverse incomplete gamma is clamped past 1e-9, so skew 0.5 at AEP
   1e-10 gave a frequency factor of 2.25e99, and skew -0.5 at 1e-9 gave 4.0 where the quantile is 3.47. It now
   raises `ValueError`. NaN still gives NaN (`Bulletin17C`'s AEPs under the low-outlier threshold).
-
 - **`Urban 2014 HR1 large` starts at 0.1 percent impervious** (GA, NC, SC), the least of the 235 gages over 3 mi2
   it was fitted to (SIR 2014-5030 Table 8). It had Table 11's 0 to 47.9 percent, which is for all of hydrologic
   region 1, gages under 3 mi2 included, so a basin under 0.1 percent impervious was not flagged as extrapolation.

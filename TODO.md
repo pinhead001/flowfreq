@@ -5,20 +5,19 @@
 > in progress are tracked under "Roadmap Phase A, Wave 1 and Wave 2" in Open Items below.
 
 ## Status
-Last updated: 2026-12-15. Version **0.30.0** is released (tag `v0.30.0`, the owner's word of 2026-12-07, after
-independent review of every PR since #416). `main` carries **0.31.0.dev0**; 0.30.x patches come from `release/0.30.x`, cut from `v0.30.0`
-and pushed by the owner on 2026-12-14 (CLAUDE.md, Branches and Releases).
+Last updated: 2026-12-15. Version **0.31.0** is released (tag `v0.31.0`, the owner's word of 2026-12-15).
+0.30.x patches come from `release/0.30.x`, cut from `v0.30.0` and pushed by the owner on 2026-12-14; `release/0.31.x`
+is the owner's to push, from `v0.31.0` (CLAUDE.md, Branches and Releases).
 flowfreq-app pins v0.30.0 (app #58).
 51 jurisdictions are `verified`, and 5 have no equations.
 
-Since 0.30.0 on `main`: `Urban 2014 HR1 large` starts at 0.1 percent impervious (#447); `Bulletin17B` compared
+In 0.31.0: `Urban 2014 HR1 large` starts at 0.1 percent impervious (#447); `Bulletin17B` compared
 with PEAKFQ's printed output (#448, item 7 below); `kfactor` refuses AEPs past 1e-8 and code-7 peaks take
 perception thresholds (#450); a caution names the set a region gate puts the basin in, and
 `build_urban_2026.py` keeps later notes (#451).
 
-**Waiting on the owner:** delete the merged remote branches (303 on 2026-12-14, every one an
-ancestor of `main`, none with an open PR; a hook blocks agents from deleting them):
-`git branch -r --merged origin/main` less `main` and `release/*`.
+**Waiting on the owner:** push `release/0.31.x` from `v0.31.0`. The merged remote branches were deleted by the
+owner on 2026-12-15 (308); `origin` now has `main` and `release/*` only.
 
 **0.31 options** (listed 2026-12-07; the owner chose all five, in order, on 2026-12-13):
 
