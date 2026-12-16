@@ -70,3 +70,34 @@ def test_write_report(tmp_path):
     assert "Ungaged estimates succeeded: 1 of 3" in text
     assert "ungaged EquationsUnavailable" in text
     assert "ungaged UnsupportedRegionError" in text
+
+
+def test_a_streamstats_refusal_stops_the_run(tmp_path, monkeypatch):
+    """A 403 on one state's ungaged estimate stops the run: no later state is asked,
+    nothing is cached for the refused state, and no partial report is written (#365)."""
+    from unittest.mock import patch
+
+    import flowfreq
+    from flowfreq.streamstats import StreamStatsResponseError
+
+    calls = []
+
+    def refuse(*args, **kwargs):
+        calls.append(kwargs.get("state"))
+        raise StreamStatsResponseError("NSS bylocation was rejected (403): no", status_code=403)
+
+    sites = pd.DataFrame(
+        {"site_no": ["01"], "state": ["XX"], "latitude": [45.0], "longitude": [-110.0]}
+    ).iloc[0]
+    out = tmp_path / "report.md"
+    with (
+        patch.object(flowfreq, "estimate_at_site", side_effect=refuse),
+        patch("flowfreq.usgs.USGSgage", side_effect=RuntimeError("no network")),
+        patch("flowfreq.catalog.load_catalog", return_value=pd.DataFrame()),
+        patch.object(ns, "select_site", return_value=sites),
+    ):
+        code = ns.main(["--cache", str(tmp_path / "cache"), "--out", str(out)])
+    assert code == 1
+    assert len(calls) == 1
+    assert not out.exists()
+    assert list((tmp_path / "cache").glob("*.json")) == []
