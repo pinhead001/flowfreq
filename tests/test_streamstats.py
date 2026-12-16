@@ -21,6 +21,7 @@ from flowfreq.streamstats import (
     MAX_CONCURRENCY,
     POLYGON_AREA_RTOL,
     SQ_M_PER_SQ_MI,
+    BatchBreaker,
     Characteristic,
     DegenerateDelineationError,
     FlowStatisticEstimate,
@@ -1049,6 +1050,39 @@ class TestBatchGetCharacteristics:
             results, errors = batch_get_characteristics(points, validate_regions=False)
         assert get.call_count == 6 and not any("not attempted" in e for e in errors.values())
 
+    def test_one_breaker_stops_a_run_made_of_several_batches(self) -> None:
+        """A tool that batches in chunks passes one breaker; a refusal stops every chunk."""
+        forbidden = _mock_response(status_code=403, text="Forbidden")
+        breaker = BatchBreaker()
+        with patch("flowfreq.streamstats.requests.get", return_value=forbidden) as get:
+            for chunk in range(3):
+                points = [(f"c{chunk}n{i}", "WA", 48.5 + i / 100, -120.3) for i in range(4)]
+                _, errors = batch_get_characteristics(
+                    points, validate_regions=False, breaker=breaker
+                )
+        assert get.call_count == 1
+        assert breaker.stopped and "403" in (breaker.reason or "")
+        assert all(e.startswith("not attempted") for e in errors.values())
+
+    def test_cache_hits_do_not_reset_the_failure_streak(self) -> None:
+        """Points answered from the cache sent nothing, so they say nothing of the service."""
+        from flowfreq import streamstats as ss
+
+        calls = []
+
+        def delineate(region, lat, lon, **kwargs):
+            calls.append(lat)
+            if len(calls) % 2:  # a failure at the service
+                ss._SENT.count = ss._requests_sent() + 1
+                raise StreamStatsTransportError("timed out")
+            return Mock()  # a cache hit: nothing sent
+
+        points = [(f"n{i}", "WA", 48.5 + i / 100, -120.3) for i in range(12)]
+        with patch("flowfreq.streamstats.delineate_and_get_characteristics", side_effect=delineate):
+            _, errors = batch_get_characteristics(points, validate_regions=False)
+        assert len(calls) == 5  # fail, hit, fail, hit, fail: three failures at the service
+        assert sum(e.startswith("not attempted") for e in errors.values()) == 7
+
     def test_empty_batch_returns_empty_results(self) -> None:
         results, errors = batch_get_characteristics([], validate_regions=False)
         assert results == {}
@@ -1947,6 +1981,55 @@ class TestBatchEstimateFlowStatistics:
         assert errors == {}
         assert "goat_creek" in estimates
         assert estimates["goat_creek"][0]["PK50AEP"].value == pytest.approx(4370.0)
+
+    def test_a_refused_estimate_stops_the_batch(self) -> None:
+        """NSS answering 403 to an estimate stops the rest of the batch (issue #365)."""
+
+        def get(url, **kwargs):
+            if url.endswith("/pourpoint/v1/snap/str900"):
+                return _mock_response(SNAP_GOOD)
+            if "/ss-delineate/" in url:
+                return _mock_response(DELINEATE_SSHYDRO_GOOD)
+            return _nss_get_dispatch(url, **kwargs)
+
+        estimate_posts = []
+
+        def post(url, **kwargs):
+            if "/ss-hydro/" in url:
+                return _mock_response(HYDRO_CHARACTERISTICS_GOOD)
+            estimate_posts.append(url)
+            return _mock_response(status_code=403, text="Forbidden")
+
+        points = [(f"n{i}", "WA", 48.57430, -120.37890) for i in range(25)]
+        with (
+            patch("flowfreq.streamstats.requests.get", side_effect=get),
+            patch("flowfreq.streamstats.requests.post", side_effect=post),
+        ):
+            estimates, _, errors = batch_estimate_flow_statistics(
+                points,
+                statistic_group_codes=["PFS"],
+                validate_regions=False,
+                select_by_location=False,
+            )
+        assert estimates == {} and len(estimate_posts) == 1
+        assert sum(e.startswith("not attempted") for e in errors.values()) == 24
+
+    def test_a_refused_delineation_stops_the_estimate_stage_too(self) -> None:
+        forbidden = _mock_response(status_code=403, text="Forbidden")
+        points = [(f"n{i}", "WA", 48.5 + i / 100, -120.3) for i in range(5)]
+        with (
+            patch("flowfreq.streamstats.requests.get", return_value=forbidden) as get,
+            patch("flowfreq.streamstats.estimate_flow_statistics") as estimate,
+        ):
+            batch_estimate_flow_statistics(points, validate_regions=False)
+        assert get.call_count == 1
+        estimate.assert_not_called()
+
+    def test_rejected_request_carries_its_status(self) -> None:
+        breaker = BatchBreaker()
+        breaker.record(StreamStatsResponseError("rejected (429): slow down", status_code=429))
+        assert breaker.stopped
+        assert StreamStatsResponseError("bad shape").status_code is None
 
 
 @pytest.mark.requires_network

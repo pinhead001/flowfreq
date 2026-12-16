@@ -172,7 +172,7 @@ def streamstats_basins(
     cache: Path, gages: pd.DataFrame, concurrency: int
 ) -> Dict[str, Dict[str, Any]]:
     """Per gage: centroid, ELEV, PRECIP, DRNAREA from StreamStats (cached JSON per gage)."""
-    from flowfreq.streamstats import StreamStatsCache, batch_get_characteristics
+    from flowfreq.streamstats import BatchBreaker, StreamStatsCache, batch_get_characteristics
 
     d = cache / "streamstats"
     d.mkdir(parents=True, exist_ok=True)
@@ -186,10 +186,13 @@ def streamstats_basins(
             todo.append((r.site_no, r.state, float(r.lat), float(r.lon)))
     log.info("StreamStats: %d cached, %d to delineate", len(out), len(todo))
     ss_cache = StreamStatsCache(cache / "streamstats_raw")
+    # One breaker for the whole run: a refusal in one chunk stops every later chunk (#365).
+    breaker = BatchBreaker()
     for i in range(0, len(todo), 12):
         chunk = todo[i : i + 12]
         res, errs = batch_get_characteristics(
             chunk,
+            breaker=breaker,
             concurrency=concurrency,
             cache=ss_cache,
             characteristic_codes=list(SS_CODES),
@@ -205,11 +208,16 @@ def streamstats_basins(
                 for code in SS_CODES:
                     c = w.characteristics.get(code)
                     rec[code] = None if c is None else float(c.value)
+            elif errs.get(site, "").startswith("not attempted"):
+                continue  # never asked: no file, so the next run asks
             else:
                 rec = {"error": errs.get(site, "unknown")[:300]}
             (d / f"{site}.json").write_text(json.dumps(rec), encoding="utf-8")
             out[site] = rec
         log.info("StreamStats %d/%d", min(i + 12, len(todo)), len(todo))
+        if breaker.stopped:
+            # Exit rather than go on with the sites never asked left out of the results.
+            raise SystemExit(f"StreamStats stopped the run: {breaker.reason}. Resume later.")
     return out
 
 

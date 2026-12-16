@@ -34,14 +34,22 @@ import time
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence
 
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+if TYPE_CHECKING:
+    from flowfreq.streamstats import BatchBreaker
+
 logger = logging.getLogger("nationwide_smoke")
+
+
+class _Stopped(Exception):
+    """StreamStats refused or kept failing: the run stops (issue #365)."""
+
 
 KNOWN_GAPS = (
     "DC, VI, GU, MP and AS have no regression-equation library, so their ungaged "
@@ -134,8 +142,12 @@ def smoke_one(
     *,
     allow_nss_snapshot: bool = True,
     point: Optional[Dict[str, Any]] = None,
+    breaker: Optional[BatchBreaker] = None,
 ) -> Dict[str, Any]:
     """Run the gaged fit and the ungaged estimate for one catalog gage.
+
+    With ``breaker``, the ungaged estimate (the StreamStats part) is not asked once the
+    breaker has stopped, and a refusal raises ``_Stopped`` instead of being recorded.
 
     With ``point`` (``{"lat", "lon", "note"}``) the ungaged estimate uses that pour
     point instead of the gage coordinates; the gaged fit is unchanged. A ``"region"``
@@ -145,6 +157,7 @@ def smoke_one(
     ``"ungaged: Type: message"`` under ``error``.
     """
     from flowfreq import estimate_at_site
+    from flowfreq.streamstats import _requests_sent
     from flowfreq.usgs import USGSgage
     from flowfreq.workflow import run_ffa
 
@@ -185,6 +198,9 @@ def smoke_one(
     except Exception as exc:  # noqa: BLE001 - a smoke run records every failure
         logger.warning("%s gaged %s: %s", row["state"], row["site_no"], _err(exc))
         errors.append("gaged: " + _err(exc))
+    if breaker is not None and breaker.stopped:
+        raise _Stopped(breaker.reason or "")
+    sent = _requests_sent()
     try:
         est = estimate_at_site(
             float(point["lat"]) if moved and point else float(row["latitude"]),
@@ -197,7 +213,13 @@ def smoke_one(
         out["ungaged_q1pct"] = float(qd.loc[(qd["aep"] - 0.01).abs().idxmin(), "flow_cfs"])
         out["library_status"] = est.library_status
         out["ungaged_ok"] = True
+        if breaker is not None:
+            breaker.record(None, contacted=_requests_sent() > sent)
     except Exception as exc:  # noqa: BLE001
+        if breaker is not None:
+            breaker.record(exc, contacted=_requests_sent() > sent)
+            if breaker.stopped:
+                raise _Stopped(breaker.reason or "") from exc
         logger.warning("%s ungaged %s: %s", row["state"], row["site_no"], _err(exc))
         errors.append("ungaged: " + _err(exc))
     out["error"] = "; ".join(errors) or None
@@ -292,10 +314,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     from flowfreq.catalog import load_catalog
     from flowfreq.regression.jurisdictions import JURISDICTIONS
+    from flowfreq.streamstats import BatchBreaker
 
     catalog = load_catalog()
     args.cache.mkdir(parents=True, exist_ok=True)
     rows: List[Dict[str, Any]] = []
+    # Stop at the first 403 or 429, or after three service failures in a row (#365).
+    breaker = BatchBreaker()
     for j in JURISDICTIONS:
         if args.states and j.code not in args.states:
             continue
@@ -319,7 +344,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 "ungaged: NoSite: no gage coordinates",
             }
         else:
-            row = smoke_one(site, point=points.get(j.code))
+            try:
+                row = smoke_one(site, point=points.get(j.code), breaker=breaker)
+            except _Stopped as stop:
+                # No cache file for this state: --resume asks for it next time.
+                # No report either: a partial one would overwrite the full national report.
+                logger.error("stopping: StreamStats %s. Resume with --resume later.", stop)
+                return 1
         logger.info("%s done in %.0f s: %s", j.code, time.time() - t0, row["error"] or "ok")
         cache.write_text(json.dumps(row), encoding="utf-8")
         rows.append(row)
