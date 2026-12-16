@@ -5,9 +5,10 @@
 > in progress are tracked under "Roadmap Phase A, Wave 1 and Wave 2" in Open Items below.
 
 ## Status
-Last updated: 2026-12-15. Version **0.31.0** is released (tag `v0.31.0`, the owner's word of 2026-12-15).
-0.30.x patches come from `release/0.30.x`, cut from `v0.30.0` and pushed by the owner on 2026-12-14; `release/0.31.x`
-is the owner's to push, from `v0.31.0` (CLAUDE.md, Branches and Releases).
+Last updated: 2026-12-15. Release **0.31.0** is merged (#454, f188e09, the owner's word of 2026-12-15); `main`
+carries **0.32.0.dev0**. The annotated tag `v0.31.0` and its GitHub release go on f188e09 on the owner's word.
+0.31.x patches will come from `release/0.31.x`, cut from `v0.31.0` and pushed by the owner (CLAUDE.md, Branches and
+Releases); 0.30.x patches from `release/0.30.x`, pushed 2026-12-14.
 flowfreq-app pins v0.30.0 (app #58).
 51 jurisdictions are `verified`, and 5 have no equations.
 
@@ -16,10 +17,11 @@ with PEAKFQ's printed output (#448, item 7 below); `kfactor` refuses AEPs past 1
 perception thresholds (#450); a caution names the set a region gate puts the basin in, and
 `build_urban_2026.py` keeps later notes (#451).
 
-**Waiting on the owner:** push `release/0.31.x` from `v0.31.0`. The merged remote branches were deleted by the
+**Waiting on the owner:** the word to tag `v0.31.0`; then push `release/0.31.x` from it. The merged remote branches were deleted by the
 owner on 2026-12-15 (308); `origin` now has `main` and `release/*` only.
 
-**0.31 options** (listed 2026-12-07; the owner chose all five, in order, on 2026-12-13):
+**0.31 options** (listed 2026-12-07; the owner chose all five, in order, on 2026-12-13). 2 and 3 shipped in 0.31.0;
+1 and 4 carry into 0.32, still blocked as below; 5 has nothing to build:
 
 1. New Mexico regional skew from Tillery and others (2026), which supersedes Waltemeyer 2008 (Wave 2 below).
    Still blocked on 2026-12-13 (not in the Publications Warehouse; the data release is still "Under Revision"
