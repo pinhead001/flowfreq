@@ -5,9 +5,9 @@
 > in progress are tracked under "Roadmap Phase A, Wave 1 and Wave 2" in Open Items below.
 
 ## Status
-Last updated: 2026-12-14. Version **0.30.0** is released (tag `v0.30.0`, the owner's word of 2026-12-07, after
-independent review of every PR since #416). `main` carries **0.31.0.dev0**; 0.30.x patches come from `release/0.30.x`, which the owner pushes
-(CLAUDE.md, Branches and Releases); it is not on `origin` yet.
+Last updated: 2026-12-15. Version **0.30.0** is released (tag `v0.30.0`, the owner's word of 2026-12-07, after
+independent review of every PR since #416). `main` carries **0.31.0.dev0**; 0.30.x patches come from `release/0.30.x`, cut from `v0.30.0`
+and pushed by the owner on 2026-12-14 (CLAUDE.md, Branches and Releases).
 flowfreq-app pins v0.30.0 (app #58).
 51 jurisdictions are `verified`, and 5 have no equations.
 
@@ -16,7 +16,7 @@ with PEAKFQ's printed output (#448, item 7 below); `kfactor` refuses AEPs past 1
 perception thresholds (#450); a caution names the set a region gate puts the basin in, and
 `build_urban_2026.py` keeps later notes (#451).
 
-**Waiting on the owner:** push `release/0.30.x`; delete the merged remote branches (298 on 2026-12-07, every one an
+**Waiting on the owner:** delete the merged remote branches (303 on 2026-12-14, every one an
 ancestor of `main`, none with an open PR; a hook blocks agents from deleting them):
 `git branch -r --merged origin/main` less `main` and `release/*`.
 
@@ -648,7 +648,7 @@ Phase A / Wave entries below.
       Revision)", is marked temporarily unavailable and lists no files (ScienceBase, last
       updated 2026-11-09).
       Re-checked 2026-11-24: still not in the Warehouse.
-- [ ] **Future flow (#36)**: closed by the owner on 2026-10-31; was kept open (decided 2026-10-11). No state tabulates per-AEP
+- [x] **Future flow (#36)**: closed by the owner on 2026-10-31; was kept open (decided 2026-10-11). No state tabulates per-AEP
       factors. The issue stays open for WDFW-style per-site tools rather than closing on
       the survey.
 
@@ -714,7 +714,7 @@ Audited 2026-10-03 against `git log v0.9.0..origin/main`, `CHANGELOG.md` and
       and the exact NSS equation parser (#47), `Variable.scale`/`offset` (#58, #60).
       NSS's `sep` is kept verbatim as `nss_sep` and never mapped to `sep_log`, because it
       does not behave like a log10 SEP.
-- [ ] **#36 Future-flow `ChangeFactorSet`** (open). Framework, `data/future/*.factors.json`
+- [x] **#36 Future-flow `ChangeFactorSet`** (closed by the owner on 2026-10-31). Framework, `data/future/*.factors.json`
       loader and the national source review are done (#92). HEC-17 (2016) and NCHRP 15-61
       (2019), checked against the primary documents, give methods and single-site worked
       examples but **no tabulated national factors**, so no national set ships
@@ -722,7 +722,7 @@ Audited 2026-10-03 against `git log v0.9.0..origin/main`, `CHANGELOG.md` and
       that tabulates per-AEP factors either (WA requires one, read per site from WDFW's
       tool), so no state set ships. NCHRP 15-61's Ch. 6/7/8 procedures are implemented and
       reproduce its Tables 6.8-6.9, 7.1 and 8.1; `apply_with_precedence` reports the
-      national result alongside a state override. Open: NOAA Atlas 15 Volume 2 once
+      national result alongside a state override. Left for later, should #36 reopen: NOAA Atlas 15 Volume 2 once
       published (plus a cited precipitation-to-flow elasticity), and the unretrieved NMDOT
       (2018) and NDOT (2006) drainage manuals.
 - [x] **#37 WA (pilot)**, `verified` since the Region 4 refit (Northwest studies task 4;
@@ -735,11 +735,12 @@ Audited 2026-10-03 against `git log v0.9.0..origin/main`, `CHANGELOG.md` and
 - [x] **#39 ID**, `verified` (#48, #59).
 - [x] **#40 MT**, `verified`: SIR 2015-5019-F (#56) and the SIR 2020-5142 channel-width
       equations with eqs. 5-12 weighting (#73).
-- [ ] **Montana regional skew.** `regional_skew.csv` keeps MT `pending`. No published
+- **Montana regional skew**, tracked as one item with the rest of Wave 2 under **Regional skew** in
+      Carried into 0.11.0. `regional_skew.csv` keeps MT `pending`. No published
       B-WLS/B-GLS study covers the state, and USGS Montana does not adopt the PNW study in
       HUC 1701. #91 built a **provisional, non-USGS** statewide study
       (`docs/MONTANA_REGIONAL_SKEW_PROVISIONAL.md`), which is deliberately not in the
-      table. This stays open for a published USGS study (roadmap §1.3).
+      table. It waits for a published USGS study (roadmap §1.3).
 
 **Wave 2: Colorado River basin (#93–#104)**
 
