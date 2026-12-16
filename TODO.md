@@ -948,6 +948,8 @@ it is the oracle for `detrat`.
         ADJE's bias adjustment partially undo the cap; flowfreq applies the cap alone. On a
         record longer than 150 years that over-weights the regional skew. No parity case is
         that long, so only the oracle test detects it, and fixing it needs `mse_ema`.
+        *(Fixed in 0.31.1: `mse_ema` was ported, but its uncensored reference record used
+        the full n; `emafit.f:1600` uses `min(n, 150)`. `test_long_record_live.py`.)*
 
       **Phase 1 done: the leaf layer.** `flowfreq/_p3_moments.py` now carries `m2p`, `m2mn`,
       `mn2m`, `p_p3`, `q_p3` and `m_p3` — everything `var_mom` calls directly except `varb`,

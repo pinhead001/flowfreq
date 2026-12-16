@@ -1100,3 +1100,16 @@ class TestP3estEmaFixedPoint:
         params = self._ema()._ema_params
         assert params.max_iterations == 20000
         assert params.tolerance == 1e-10
+
+
+def test_adje_skew_mse_caps_the_reference_record_at_150_years():
+    """``mseg_all`` (ADJE) on 200 uncensored years is ``mseg(150)`` times a bias
+    adjustment whose reference record is also 150 years: 0.03648, the Fortran's value
+    (``tests/fortran_parity/test_fortran_oracles.py``). Using 200 in the reference
+    record gave 0.04789, which over-weighted the regional skew on long records."""
+    from flowfreq._var_emab import _mseg_all
+
+    mse = _mseg_all(
+        np.array([200.0]), np.array([-99.0]), np.array([99.0]), np.array([0.0, 0.09, 0.3])
+    )
+    assert mse == pytest.approx(0.03648, abs=1e-5)
