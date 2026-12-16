@@ -167,21 +167,21 @@ def _b17b_skew_mse(n: int, skew: float) -> float:
     adjustment computed from ``var_mom``; that adjustment is not implemented
     here, so on a censored record this underestimates the MSE. See TODO.md P3.
 
-    Two consequences of that, both measured against the ``mseg_all_sub``
-    oracle in ``tests/fortran_parity/test_fortran_oracles.py``. Up to n = 150
-    and with nothing censored this is exact -- the bias adjustment is 1 there,
-    so ``mseg_all`` reduces to this formula. Above n = 150 it is not: the
-    Fortran evaluates ``mseg()`` at ``min(n, 150)`` and then lets the bias
-    adjustment partially undo the cap, while this applies the cap alone. At
-    n = 200 that makes this 31% high (0.0479 against 0.0365), which
-    over-weights the regional skew on a long record. No parity case reaches
-    150 years, so only that oracle test detects it.
+    Measured against the ``mseg_all_sub`` oracle in
+    ``tests/fortran_parity/test_fortran_oracles.py``: up to n = 150 and with
+    nothing censored this is exact -- the bias adjustment is 1 there, so
+    ``mseg_all`` reduces to this formula. Above n = 150 it is not the whole
+    of ``mseg_all``: the Fortran evaluates ``mseg()`` at ``min(n, 150)`` and
+    multiplies by a bias adjustment whose reference record is also
+    ``min(n, 150)`` years, which partially undoes the cap. At n = 200 this
+    alone is 31% high (0.0479 against 0.0365); ``_var_emab._mseg_all`` and
+    ``ExpectedMomentsAlgorithm._adje_skew_mse`` apply the adjustment and match.
 
     Parameters
     ----------
     n : int
         Record length. Capped at 150, as ``mseg_all`` caps it -- see the note
-        above on why the cap alone is not the whole story.
+        above on why the cap alone is not the whole of ``mseg_all``.
     skew : float
         At-site skew coefficient.
 
@@ -1417,8 +1417,11 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
 
         mc = np.array([mean_log, var_log, at_site_skew])
         mse_censored = mse_ema(np.array(nobs), np.array(tl), np.array(tu), mc, kmom=3)
+        # emafit.f:1600-1609: the uncensored reference record is n_adj = min(n, 150) years,
+        # the same length mseg() is evaluated at. Using n here made the ratio, and with it
+        # the at-site skew MSE, too large by about n/150 on a longer record.
         mse_uncensored = mse_ema(
-            np.array([float(n)]),
+            np.array([float(min(n, 150))]),
             np.array([np.log10(_PERCEPTION_QMIN)]),
             np.array([np.log10(_PERCEPTION_QMAX)]),
             mc,
