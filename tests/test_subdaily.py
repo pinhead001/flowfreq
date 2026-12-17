@@ -494,6 +494,60 @@ class TestRampingRatesWindow:
             ramping_rates(self._stage_drop(), tz="UTC", value_col="gage_height_ft", window_hours=0)
 
 
+class TestNegativeStage:
+    """Gage height is read from an arbitrary datum, so a negative reading is a
+    real water surface below that datum, not an artifact. Masking it hid a
+    2.4 ft/h fall as 0.60 ft/h. The same water surface read against a datum
+    10 ft lower must give the same rates, timing and counts."""
+
+    TZ = "America/New_York"
+
+    def _stage(self, shift: float) -> pd.DataFrame:
+        idx = pd.date_range("2024-07-01", periods=96 * 3, freq="15min", tz=self.TZ)
+        hour = np.arange(len(idx)) / 4.0 % 24
+        # 1.0 ft, falls 2.4 ft from 06:00 to 07:00 to -1.4 ft, back up by 10:00.
+        stage = np.interp(hour, [0, 6, 7, 8, 10, 24], [1.0, 1.0, -1.4, -1.4, 1.0, 1.0])
+        return pd.DataFrame({"gage_height_ft": stage + shift}, index=idx)
+
+    def test_ramping_rates_do_not_depend_on_the_datum(self) -> None:
+        tables = [
+            ramping_rates(self._stage(s), tz=self.TZ, value_col="gage_height_ft", window_hours=1.0)
+            for s in (0.0, 10.0)
+        ]
+        low, high = tables
+        row = low.iloc[1]
+        assert row["n_obs"] == 96 and bool(row["complete"])
+        assert row["max_fall_ft_in_1h"] == pytest.approx(-2.4)
+        for col in ("max_fall_ft_in_1h", "max_down_ramp_ft_per_hr", "max_up_ramp_ft_per_hr"):
+            np.testing.assert_allclose(low[col], high[col], atol=1e-9)
+        limits = {"max_fall_ft_in_1h": -2.0}
+        summary = ramping_rate_summary(low, limits=limits)
+        assert summary["n_days_exceeding_max_fall_ft_in_1h"] == 3
+
+    def test_extreme_timing_does_not_depend_on_the_datum(self) -> None:
+        low, high = (
+            daily_extreme_timing(self._stage(s), tz=self.TZ, value_col="gage_height_ft")
+            for s in (0.0, 10.0)
+        )
+        assert low["min_value"].iloc[1] == pytest.approx(-1.4)
+        assert low["n_obs"].iloc[1] == 96
+        np.testing.assert_allclose(low["hour_of_min"], high["hour_of_min"])
+        np.testing.assert_allclose(low["min_value"] + 10.0, high["min_value"])
+
+    def test_explicit_non_true_zero_units_keep_negatives(self) -> None:
+        stage = self._stage(0.0).rename(columns={"gage_height_ft": "stage_m"})
+        ramps = ramping_rates(stage, tz=self.TZ, value_col="stage_m", units="m")
+        assert ramps["n_obs"].iloc[1] == 96
+
+    def test_negative_discharge_is_still_masked(self) -> None:
+        """Discharge keeps the documented treatment: a negative reading is
+        missing, in both functions."""
+        idx = pd.date_range("2021-06-01", periods=6, freq="1h", tz="UTC")
+        iv = pd.DataFrame({"flow_cfs": [100.0, 110.0, -5.0, 130.0, 140.0, 150.0]}, index=idx)
+        assert ramping_rates(iv, tz="UTC")["n_obs"].iloc[0] == 5
+        assert daily_extreme_timing(iv, tz="UTC")["min_value"].iloc[0] == 100.0
+
+
 class TestRampingRateSummary:
     """Tests for ramping_rate_summary."""
 
