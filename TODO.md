@@ -10,8 +10,10 @@ carries **0.32.0.dev0**. Tag `v0.31.0` (annotated, on f188e09) and its GitHub re
 2026-12-15. `release.yml` published 0.31.0 to PyPI; its own release step then failed because the release had
 already been made by hand (as for v0.30.0); its wheel and sdist were attached afterwards from PyPI. Next time, push the tag and let
 the workflow make the release.
-0.31.x patches will come from `release/0.31.x`, cut from `v0.31.0` and pushed by the owner (CLAUDE.md, Branches and
-Releases); 0.30.x patches from `release/0.30.x`, pushed 2026-12-14.
+0.31.x patches come from `release/0.31.x`, cut from `v0.31.0` (CLAUDE.md, Branches and Releases); 0.30.x
+patches from `release/0.30.x`, pushed 2026-12-14. **0.31.1** (2026-12-17, the owner's word) has the thirteen
+priority-1 findings of the 2026-12-16 review (#457, release #458), ported here; tag `v0.31.1` is pushed for
+`release.yml` to publish.
 flowfreq-app pins v0.30.0 (app #58).
 51 jurisdictions are `verified`, and 5 have no equations.
 
