@@ -1165,3 +1165,27 @@ class TestBlankInputsRefused:
         years[5] = bad
         with pytest.raises(ValueError, match="water_years"):
             Bulletin17C(self.FLOWS, years)
+
+
+def test_return_period_axis_lines_up_with_the_aep_axis():
+    """The twin axis copied the x limits before they were set: 100 years sat at 1.7 % AEP."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from scipy.stats import norm
+
+    flows = np.round(10 ** np.random.default_rng(3).normal(3.5, 0.25, 40))
+    b = Bulletin17C(flows, np.arange(1970, 2010), regional_skew=-0.1, regional_skew_mse=0.12)
+    b.run_analysis()
+    fig = b.plot_frequency_curve()
+    try:
+        ax, ax2 = fig.axes[0], fig.axes[1]
+        assert ax2.get_xlim() == pytest.approx(ax.get_xlim())
+        for years in (2, 100, 500):
+            shown = ax2.transData.transform((norm.ppf(1 - 1 / years), 0))[0]
+            x = ax.transData.inverted().transform((shown, 0))[0]
+            assert 1 - norm.cdf(x) == pytest.approx(1 / years, rel=1e-9)
+        assert [t.get_text() for t in ax2.get_xticklabels()][0] == "1.01"
+    finally:
+        plt.close(fig)
