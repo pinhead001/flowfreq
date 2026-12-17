@@ -5,9 +5,10 @@
 > in progress are tracked under "Roadmap Phase A, Wave 1 and Wave 2" in Open Items below.
 
 ## Status
-Last updated: 2026-12-15. Version **0.31.0** is released (tag `v0.31.0`, the owner's word of 2026-12-15).
-0.30.x patches come from `release/0.30.x`, cut from `v0.30.0` and pushed by the owner on 2026-12-14; `release/0.31.x`
-is the owner's to push, from `v0.31.0` (CLAUDE.md, Branches and Releases).
+Last updated: 2026-12-17. Version **0.31.1** is released (tag `v0.31.1`, the owner's word of 2026-12-17): the
+thirteen priority-1 findings of the 2026-12-16 review (#457). Version 0.31.0 was tagged on 2026-12-15.
+0.31.x patches come from `release/0.31.x`, cut from `v0.31.0`; 0.30.x patches from `release/0.30.x`
+(CLAUDE.md, Branches and Releases).
 flowfreq-app pins v0.30.0 (app #58).
 51 jurisdictions are `verified`, and 5 have no equations.
 
@@ -16,8 +17,8 @@ with PEAKFQ's printed output (#448, item 7 below); `kfactor` refuses AEPs past 1
 perception thresholds (#450); a caution names the set a region gate puts the basin in, and
 `build_urban_2026.py` keeps later notes (#451).
 
-**Waiting on the owner:** push `release/0.31.x` from `v0.31.0`. The merged remote branches were deleted by the
-owner on 2026-12-15 (308); `origin` now has `main` and `release/*` only.
+The merged remote branches were deleted by the owner on 2026-12-15 (308); `origin` has `main` and `release/*`
+only, plus branches merged since.
 
 **0.31 options** (listed 2026-12-07; the owner chose all five, in order, on 2026-12-13):
 
