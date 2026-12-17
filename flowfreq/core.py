@@ -21,6 +21,25 @@ FLOW_QMAX = 1e20
 #: peakfq's ``Qmin``: the flow standing for "no lower bound" (and for zero).
 FLOW_QMIN = 1e-20
 
+def normalize_site_no(site_no: object) -> str:
+    """A USGS station number as USGS writes it: at least eight digits, leading zeros kept.
+
+    A number that lost its leading zero on the way in -- an integer, a spreadsheet
+    column, ``"1019000"`` -- gets it back, so it matches the tables keyed by the
+    canonical number (the regulation screen, the gage catalog, NWIS). A ``USGS-``
+    prefix (the Water Data API's form) is dropped. Anything that is not a station
+    number is returned stripped and otherwise unchanged.
+    """
+    if isinstance(site_no, float) and site_no.is_integer():
+        site_no = int(site_no)
+    text = str(site_no).strip()
+    if text.upper().startswith("USGS-"):
+        text = text[5:]
+    if text.isdigit() and len(text) < 8:
+        return text.zfill(8)
+    return text
+
+
 #: A ``perception_thresholds`` value: the lower bound alone (upper ``Qmax``), or
 #: a ``(lower, upper)`` pair.
 PerceptionBound = Union[float, Tuple[float, float]]
