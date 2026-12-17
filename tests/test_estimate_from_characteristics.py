@@ -90,3 +90,24 @@ def test_cli_ungaged_chars():
     assert "# Regression estimate at 30.4000, -84.3000 (FL)" in out.output
     bad = CliRunner().invoke(cli, args[:-2] + ["--char", "DRNAREA"])
     assert bad.exit_code != 0 and "CODE=VALUE" in bad.output
+
+
+#: Inside every Indiana region's ranges; HIGHREG 1008 is the selector's value for region 4.
+IN_INPUTS = {"CONTDA": 100.0, "CSL10_85": 5.0, "URBAN": 1.0, "WETLAND": 1.0}
+
+
+def test_the_region_named_is_used_over_a_library_selector():
+    """Indiana's HIGHREG selector used to replace region 1 with region 4 (4,056 -> 5,451 cfs)."""
+    kw = dict(lat=40.0, lon=-86.0, aeps=[0.01])
+    plain = estimate_from_characteristics("IN", IN_INPUTS, region="1", **kw)
+    est = estimate_from_characteristics("IN", {**IN_INPUTS, "HIGHREG": 1008.0}, region="1", **kw)
+    assert est.quantiles.loc[0, "regions"] == "1"
+    assert est.quantiles.loc[0, "flow_cfs"] == pytest.approx(plain.quantiles.loc[0, "flow_cfs"])
+    choice = est.provenance["region_choice_source"]
+    assert choice.startswith("caller") and "HIGHREG" in choice and "region 4" in choice
+    assert "region_choice_source" not in plain.provenance  # nothing was overruled
+    both = estimate_from_characteristics(
+        "IN", {**IN_INPUTS, "HIGHREG": 1008.0}, region={"3": 85.0, "4": 15.0}, **kw
+    )
+    assert both.quantiles.loc[0, "regions"] == "3, 4"
+    assert [r.percent_weight for r in both.regions] == [85.0, 15.0]

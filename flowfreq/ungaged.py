@@ -2217,7 +2217,10 @@ def estimate_from_characteristics(
         ``load_state(state).equations``). An equation needing one not given is refused.
     region : str or mapping of str to float
         The region: a library ``region_code`` or an NSS code. For a basin spanning regions,
-        a mapping of region to its percent of the basin, summing to 100.
+        a mapping of region to its percent of the basin, summing to 100. The regions are
+        used as named: a library rule that would choose otherwise (Indiana's ``HIGHREG``
+        selector, a region limit) does not replace them, and
+        ``provenance["region_choice_source"]`` records the caller's choice.
     lat, lon : float
         The site, decimal degrees: recorded, used for outlet-coordinate characteristics an
         equation needs (``LAT_OUT``, ``LONG_OUT``) and for known-miss cautions.
@@ -2236,7 +2239,8 @@ def estimate_from_characteristics(
         If the jurisdiction has no library, or a region named is not one of its regions
         (the message lists them).
     ValueError
-        If the percent weights don't sum to 100 (within 1), or are not positive.
+        If the percent weights don't sum to 100 (within 1), or are not positive, or two
+        names reach the same region.
     OutOfRangeError
         An input outside its calibrated range without ``allow_extrapolation``.
     """
@@ -2283,9 +2287,18 @@ def estimate_from_characteristics(
                 area_sq_mi=0.0,
             )
         )
+    named = [r.code for r in located]
+    repeated = sorted({c for c in named if named.count(c) > 1})
+    if repeated:
+        raise ValueError(
+            f"{code}: region {', '.join(repeated)} is named more than once (by its NSS and "
+            "library codes?): give each region once"
+        )
     values = {k: float(v) for k, v in characteristics.items()}
     derived = outlet_coordinates(lib, lat, lon, values)
     values.update(derived)
+    # The caller's regions are passed as region=, so no library rule (Indiana's HIGHREG
+    # selector, a region limit, a drainage-area class) can replace them.
     assembly = assemble(
         lib,
         located,
@@ -2293,7 +2306,22 @@ def estimate_from_characteristics(
         aeps=aeps,
         allow_extrapolation=allow_extrapolation,
         weighting_space=weighting_space,
+        region=named[0] if len(named) == 1 else named,
     )
+    # Recorded where the caller's choice decided something a library rule would otherwise
+    # have: a selector naming another region, or a set (a companion) left as an alternative.
+    selector = lib.region_selector
+    wanted = None if selector is None else selector.region(values)
+    overruled = selector is not None and wanted is not None and wanted not in named
+    if assembly.region_choice_source is None and (overruled or assembly.alternatives):
+        source = "caller; named with the basin characteristics"
+        if selector is not None and overruled:
+            source += (
+                f"; the library's region selector ({selector.variable} "
+                f"{values[selector.variable]:g}) names region {wanted}, which was not used"
+            )
+            logger.warning("%s: %s", code, source)
+        assembly = replace(assembly, region_choice_source=source)
     return _site_estimate(
         lib,
         code,
