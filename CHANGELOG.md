@@ -75,6 +75,9 @@ fails without its fix.
   with missing days incomplete; `rank_donors` gives thin overlaps NaN and returns an empty ranking for no
   candidates.
 - **`transfer_variance.leave_one_out`**: one gage without a value no longer breaks the other folds.
+- **`report.HydroReport`** builds its figures after a fit with `engine="fortran"`. It plotted through the
+  facade's native analyzer, which a Fortran fit leaves unset, and stopped on an assert; it now draws through
+  `Bulletin17C.plot_frequency_curve`, which plots either engine's fit.
 
 ## [0.31.1] - 2026-12-17
 

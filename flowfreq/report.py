@@ -41,12 +41,10 @@ class HydroReport:
     def __init__(self, gage: USGSGage, analysis: Union[Bulletin17C, FloodFrequencyAnalysis]):
         self._gage = gage
 
-        if isinstance(analysis, Bulletin17C):
-            self._analysis = analysis._analyzer
-            self._results = analysis.results
-        else:
-            self._analysis = analysis
-            self._results = analysis.results
+        # A Bulletin17C facade is kept as it is, not unwrapped to its native analyzer: a
+        # fit with engine="fortran" has none, and the facade plots either engine's fit.
+        self._analysis: Union[Bulletin17C, FloodFrequencyAnalysis] = analysis
+        self._results = analysis.results
 
         self._figures: Dict[str, str] = {}
 
@@ -86,8 +84,7 @@ class HydroReport:
             self._figures["annual_peaks"] = path
 
         path = os.path.join(output_dir, "fig4_frequency_curve.png")
-        # A Bulletin17C facade has no analyzer until run_analysis() is called.
-        assert self._analysis is not None, "run the analysis before generating figures"
+        assert self._results is not None, "run the analysis before generating figures"
         self._analysis.plot_frequency_curve(site_name, site_no, save_path=path)
         plt.close()
         self._figures["frequency_curve"] = path

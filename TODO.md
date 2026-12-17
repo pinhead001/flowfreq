@@ -340,7 +340,7 @@ Finished work that used to fill the rest of this file is in `docs/HISTORY.md`: t
 
 ### Left over from the 2026-12-16 review (noticed while fixing items 14-39, #460)
 
-- [ ] **`report.HydroReport` fails after a Fortran fit.** It plots through `analysis._analyzer`, which a fit with
+- [x] **`report.HydroReport` fails after a Fortran fit.** It plots through `analysis._analyzer`, which a fit with
       `engine="fortran"` leaves `None`, so it hits an assert. `Bulletin17C.plot_frequency_curve` now draws a
       Fortran fit through `_draw_frequency_curve` (#460, item 18); give `HydroReport` the same route.
 - [ ] **`transfer_variance.build_pairs` keeps rows for a gage without a value.** A NaN `log_q` stays in the pair
