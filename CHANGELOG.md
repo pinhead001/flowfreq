@@ -68,6 +68,9 @@ fails without its fix.
   **`parse_codes`** reads integer peak codes.
 - **Station skew** periods come from the peaks the fit kept, not the regulated peaks it dropped.
 - **Ungaged AEPs** written 0.67 or 0.43 find the published 0.667 or 0.429 (library, Montana, future-flow section).
+- **`transfer_variance.build_pairs`** leaves out the pairs of a gage without an at-site value or variance, and
+  logs them (one NaN row failed `fit_dissimilarity` and `bootstrap_band`); `combine` refuses a NaN or infinite
+  transfer, donor variance, `log_ar` or regression value instead of returning a NaN blend.
 - **Report sections** take a deep copy of their options; Markdown figure links are URL-encoded (names with a
   space or `#`); `.docx` text is stripped of XML-invalid characters and the title and author properties cut to
   255 characters; the byline no longer ends "P.E..".

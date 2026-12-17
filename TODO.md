@@ -343,7 +343,7 @@ Finished work that used to fill the rest of this file is in `docs/HISTORY.md`: t
 - [ ] **`report.HydroReport` fails after a Fortran fit.** It plots through `analysis._analyzer`, which a fit with
       `engine="fortran"` leaves `None`, so it hits an assert. `Bulletin17C.plot_frequency_curve` now draws a
       Fortran fit through `_draw_frequency_curve` (#460, item 18); give `HydroReport` the same route.
-- [ ] **`transfer_variance.build_pairs` keeps rows for a gage without a value.** A NaN `log_q` stays in the pair
+- [x] **`transfer_variance.build_pairs` keeps rows for a gage without a value.** A NaN `log_q` stays in the pair
       table, so `fit_dissimilarity` and `bootstrap_band` then fail with "array must not contain infs or NaNs";
       `combine` returns NaN without an error when the regression value or its variance is NaN. `leave_one_out`
       already leaves such gages out (#460, item 38).

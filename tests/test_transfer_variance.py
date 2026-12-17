@@ -216,6 +216,38 @@ class TestBuildPairs:
             build_pairs(gages, [("a", "b")], duration, 0.01)
 
 
+class TestBuildPairsWithoutAValue:
+    """A gage whose at-site value or variance is NaN has no transfer error.
+
+    Its rows used to stay in the pair table, so ``fit_dissimilarity`` failed with
+    "array must not contain infs or NaNs". They are left out, as ``leave_one_out``
+    leaves them out, and the gages are named in the log.
+    """
+
+    def test_pairs_with_a_gage_without_log_q_are_left_out(self, caplog):
+        gages, conns, cov = make_network(30, 3, s0=0.005, s1=0.05, seed=4)
+        gages.loc[gages["site_no"] == "c000g0", "log_q"] = np.nan
+        with caplog.at_level("WARNING", logger="flowfreq.transfer_variance"):
+            pairs = build_pairs(gages, conns, EXPONENTS, 0.01, sampling_cov=cov)
+        assert len(pairs) == len(conns) - 2
+        assert not ({"c000g0"} & (set(pairs["donor"]) | set(pairs["receiver"])))
+        assert pairs[["error", "known_variance"]].notna().all().all()
+        assert "c000g0" in caplog.text
+        fit_dissimilarity(pairs, terms=["log_ar"])
+
+    def test_pairs_with_a_gage_without_a_variance_are_left_out(self):
+        gages = pd.DataFrame(
+            {
+                "site_no": ["a", "b", "c"],
+                "drainage_area_sqmi": [100.0, 200.0, 400.0],
+                "log_q": [3.0, 3.2, 3.5],
+                "variance": [0.01, np.nan, 0.02],
+            }
+        )
+        pairs = build_pairs(gages, [("a", "b"), ("a", "c"), ("b", "c")], EXPONENTS, 0.01)
+        assert list(zip(pairs["donor"], pairs["receiver"])) == [("a", "c")]
+
+
 class TestSamplingCovarianceFrame:
     def test_labels_and_values_match_gls(self):
         from flowfreq.regression.gls import sampling_covariance
@@ -379,6 +411,26 @@ def _model(s0: float, s1: float) -> DissimilarityModel:
         residuals=pd.DataFrame(),
         by_ratio=pd.DataFrame(),
     )
+
+
+class TestCombineRefusesNaN:
+    """``combine`` returned a NaN blend, without an error, for a NaN input."""
+
+    TRANSFERS = pd.DataFrame(
+        {"donor": ["a"], "transfer": [3.0], "donor_variance": [0.01], "log_ar": [0.5]}
+    )
+
+    @pytest.mark.parametrize("regression", [(np.nan, 0.06), (3.3, np.nan), (3.3, np.inf)])
+    def test_a_regression_without_a_value(self, regression):
+        with pytest.raises(ValueError, match="regression"):
+            combine(_model(0.02, 0.04), self.TRANSFERS, regression=regression)
+
+    @pytest.mark.parametrize("column", ["transfer", "donor_variance", "log_ar"])
+    def test_a_transfer_without_a_value(self, column):
+        transfers = self.TRANSFERS.copy()
+        transfers[column] = np.nan
+        with pytest.raises(ValueError, match=r"donor\(s\) 'a'"):
+            combine(_model(0.02, 0.04), transfers, regression=(3.3, 0.06))
 
 
 class TestCombine:

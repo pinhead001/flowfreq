@@ -260,7 +260,9 @@ def build_pairs(
     Returns
     -------
     pd.DataFrame
-        One row per connection: ``donor``, ``receiver``, ``area_ratio``,
+        One row per connection between gages that both have a finite ``log_q``
+        and variance (the others are left out, and logged): ``donor``,
+        ``receiver``, ``area_ratio``,
         ``log_ar``, ``exponent``, ``transfer``, ``observed``, ``error``,
         ``known_variance`` (``V_i + V_j - 2 C_ij + L^2 Var(b)``), and the
         ``d_`` columns.
@@ -278,7 +280,23 @@ def build_pairs(
         raise ValueError(f"exponent_variance must be >= 0, got {exponent_variance}")
     b = _exponent(exponents, aep, "build_pairs")
     net = _Network(gages, sampling_cov, attributes)
-    return _pairs(net, _check_connections(connections, net.sites), b, exponent_variance)
+    conns = _check_connections(connections, net.sites)
+    # A gage with no at-site value has no transfer error: one NaN row would fail
+    # fit_dissimilarity and bootstrap_band. leave_one_out leaves such gages out too.
+    no_value = sorted(
+        s for s in net.sites if not (np.isfinite(net.log_q[s]) and np.isfinite(net.cov(s, s)))
+    )
+    if no_value:
+        kept = [(a, c) for a, c in conns if a not in no_value and c not in no_value]
+        logger.warning(
+            "build_pairs: %d gage(s) without an at-site value or variance left out, "
+            "with their %d pair(s): %s",
+            len(no_value),
+            len(conns) - len(kept),
+            ", ".join(no_value),
+        )
+        conns = kept
+    return _pairs(net, conns, b, exponent_variance)
 
 
 def _pairs(
@@ -908,7 +926,8 @@ def combine(
     Raises
     ------
     ValueError
-        Nothing to combine, a correlation outside ``[-1, 1]``, a donor
+        Nothing to combine, a donor or regression value or variance that is NaN
+        or infinite, a correlation outside ``[-1, 1]``, a donor
         correlation at or below ``-1/(k - 1)``, or a covariance matrix that is
         not positive definite.
     """
@@ -927,6 +946,20 @@ def combine(
             if donors
             else np.zeros((0, 0))
         )
+    if donors:
+        est_t = transfers["transfer"].to_numpy(dtype=float)
+        bad = [
+            d
+            for d, t, ell, v in zip(donors, est_t, L, np.diag(dc))
+            if not (np.isfinite(t) and np.isfinite(ell) and np.isfinite(v))
+        ]
+        if bad:
+            raise ValueError(
+                "no finite transfer, log_ar and variance for donor(s) "
+                + ", ".join(f"'{d}'" for d in bad)
+            )
+    if regression is not None and not (np.isfinite(regression[0]) and np.isfinite(regression[1])):
+        raise ValueError(f"the regression has no finite value and variance: {regression}")
     s = np.array(
         [
             model.variance(**{t: float(row[t]) for t in model.terms})
