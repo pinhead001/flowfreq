@@ -555,3 +555,37 @@ def test_current_classification_live(tmp_path):
     )
     assert c.current["nid_n_dams"] >= 2 and c.current["imperv_year"] == 2011
     assert c.site_class is SiteClass.REGULATED
+
+
+class TestSiteNumberWithoutLeadingZero:
+    """``"1019000"`` is USGS 01019000. Without its leading zero it missed the screen table,
+    so the regulated-record refusal never ran; 1,590 of the table's 2,050 regulated
+    gages start with a zero."""
+
+    def test_the_same_gage_either_way(self):
+        from flowfreq.regulation import SiteClass, classify_site
+
+        padded = classify_site("01019000")
+        assert padded.site_class == SiteClass.REGULATED
+        for given in ("1019000", 1019000, 1019000.0, " 1019000 ", "USGS-01019000"):
+            assert classify_site(given).site_class == SiteClass.REGULATED, given
+
+    def test_run_ffa_refuses_it(self):
+        import numpy as np
+
+        from flowfreq.regulation import RegulatedRecordError
+        from flowfreq.workflow import run_ffa
+
+        flows = np.round(10 ** np.random.default_rng(1).normal(3, 0.3, 30))
+        with pytest.raises(RegulatedRecordError):
+            run_ffa(flows, np.arange(1980, 2010), station_skew_only=True, site_no="1019000")
+
+
+def test_normalize_site_no():
+    from flowfreq.core import normalize_site_no
+
+    assert normalize_site_no("1019000") == "01019000"
+    assert normalize_site_no(3606500) == "03606500"
+    assert normalize_site_no("03606500") == "03606500"
+    assert normalize_site_no("394220106431500") == "394220106431500"
+    assert normalize_site_no("site") == "site"
