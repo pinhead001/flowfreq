@@ -627,10 +627,11 @@ def ice_events(
     per_gauge: Dict[str, Dict[str, int]] = {}
     for site, daily in dailies.items():
         flagged = ice.ice_days_from_qualifiers(daily)
-        day_ice = pd.Series(flagged["ice"].to_numpy(), index=pd.DatetimeIndex(flagged["date"]))
-        day_ice = day_ice[~day_ice.index.duplicated(keep="last")]
-        has_record = pd.Series(True, index=day_ice.index).reindex(air.index, fill_value=False)
-        day_ice = day_ice.reindex(air.index).fillna(False).astype(bool)
+        gauge_ice = pd.Series(flagged["ice"].to_numpy(), index=pd.DatetimeIndex(flagged["date"]))
+        gauge_ice = gauge_ice[~gauge_ice.index.duplicated(keep="last")]
+        has_record = pd.Series(True, index=gauge_ice.index).reindex(air.index, fill_value=False)
+        # A new name for the boolean series: pandas-stubs 3.1.2 types the one above as float.
+        day_ice = gauge_ice.reindex(air.index).fillna(False).astype(bool)
         recorded = in_months & has_record.to_numpy(dtype=bool)
 
         flow = daily[["flow_cfs", "qualification_code"]].copy()
