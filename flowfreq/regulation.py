@@ -457,7 +457,8 @@ def load_nid(
     Raises
     ------
     NIDUnavailableError
-        The download failed and there is no cached copy. A stale cache is used,
+        The download failed, or returned something that is not the GeoPackage
+        (an HTTP 200 error page), and there is no cached copy. A stale cache is used,
         with a warning, rather than raising.
     """
     folder = Path(cache_dir) if cache_dir is not None else nid_cache_dir()
@@ -473,12 +474,19 @@ def load_nid(
     try:
         try:
             _download_nid(timeout, retries, download)
+            try:
+                dams, updated = parse_nid_gpkg(download)
+            except ValueError as exc:
+                # An HTTP 200 carrying an error page, or a cut-short file: a service
+                # failure like any other, and never a replacement for a good cache.
+                raise NIDUnavailableError(
+                    f"{NID_GPKG_URL} did not return a usable GeoPackage: {exc}"
+                ) from exc
         except NIDUnavailableError:
             if meta:
                 logger.warning("Using the stale NID cache retrieved %s", meta["retrieved"])
                 return _read_nid_cache(data_path, meta)
             raise
-        dams, updated = parse_nid_gpkg(download)
     finally:
         download.unlink(missing_ok=True)
     with gzip.GzipFile(data_path, "wb", mtime=0) as fh:
