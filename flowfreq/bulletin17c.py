@@ -962,7 +962,10 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
     ema_params : EMAParameters, optional
         Record configuration; derived from the data when omitted.
     historical_peaks : list of (int, float), optional
-        Exactly known historic peaks, ``(water_year, flow_cfs)``.
+        Exactly known historic peaks, ``(water_year, flow_cfs)``. Give
+        ``perception_thresholds`` for their period. Without one this engine derives a
+        historic period whose threshold is the largest historic peak and logs a
+        warning naming it; peakfq has no such rule, and ``engine="fortran"`` refuses.
     perception_thresholds : dict of (int, int) to float or (float, float), optional
         Perception-threshold periods, later entries winning for the years
         they share, as in ``siteQT``. A float is the lower bound, with no
@@ -1073,7 +1076,12 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
         # caller supplied it, or when _auto_configure_ema_params derived it from the
         # historical peaks alone. Set by _auto_configure_ema_params otherwise.
         self._historical_period_is_perception = ema_params is not None
+        # Whether that period was derived from historical peaks given with no
+        # threshold, a rule peakfq does not have (see _warn_undeclared_thresholds).
+        self._historical_period_derived = False
         self._ema_params = ema_params or self._auto_configure_ema_params()
+        # Years given a perception threshold nobody declared; logged as a warning.
+        self._undeclared_threshold_years = self._warn_undeclared_thresholds()
         self._intervals: List[FlowInterval] = []
         # emafit.f:707-711: 'B17B' when MGBT computed the threshold and found low
         # outliers, else 'ADJE'. Set by run_analysis; read by every at-site skew
@@ -1135,6 +1143,7 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
             # No threshold was declared for these years, so this derived period is
             # the only perception information the builder has for them.
             self._historical_period_is_perception = True
+            self._historical_period_derived = True
         elif gaps and hist_threshold is None:
             first_gap = gaps[0]
             pre_gap_mask = self._water_years < first_gap
@@ -1151,6 +1160,78 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
             historical_end=hist_end,
             historical_threshold=hist_threshold,
         )
+
+    def _warn_undeclared_thresholds(self) -> List[int]:
+        """Log the perception thresholds this fit gives years nobody declared one for.
+
+        Two cases, neither a peakfq rule (``siteQT`` stops on a year with no
+        threshold, ``vendor/peakfqr/R/readInputs.R``), and both kept as they were:
+
+        * historical peaks with no historic threshold: :meth:`_auto_configure_ema_params`
+          derives a historic period whose threshold is the largest historic peak, and
+          the years of it without a peak are censored below that;
+        * a historical peak outside every period: :meth:`_build_flow_intervals` gives it
+          the historic period's threshold or, without one, its own flow.
+
+        ``engine="fortran"`` refuses both (``fortran_engine.require_historic_thresholds``).
+
+        Returns
+        -------
+        list of int
+            The years concerned, sorted; empty when every threshold was declared.
+        """
+        params = self._ema_params
+        declared = {y for start, end in self._threshold_pairs for y in range(start, end + 1)}
+        out: List[int] = []
+        if (
+            self._historical_period_derived
+            and params.historical_start is not None
+            and params.historical_end is not None
+            and params.historical_threshold
+        ):
+            systematic = set(self._systematic_years.astype(int))
+            years = [
+                y
+                for y in range(int(params.historical_start), int(params.historical_end) + 1)
+                if y not in systematic and y not in declared
+            ]
+            if years:
+                threshold = float(params.historical_threshold)
+                peaks = {int(y): float(q) for y, q in self._historical_peaks}
+                observed = set(peaks) | {int(y) for y, _, _ in self._historical_interval_peaks}
+                logger.warning(
+                    "Historical peaks given with no perception threshold: the native engine "
+                    "takes WY %d-%d as a historic period with a threshold of %s cfs, the "
+                    "largest historic peak, and censors its %d year(s) without a peak below "
+                    "it; %d of the %d historic peaks lie below that threshold. peakfq has no "
+                    "such rule (siteQT needs a threshold for every year), and "
+                    "engine='fortran' refuses this record. Pass perception_thresholds for "
+                    "the historic period.",
+                    int(params.historical_start),
+                    int(params.historical_end),
+                    f"{threshold:,.0f}",
+                    sum(1 for y in years if y not in observed),
+                    sum(1 for q in peaks.values() if q < threshold),
+                    len(peaks),
+                )
+                out += years
+        by_year = self._threshold_by_year()
+        uncovered = sorted({int(y) for y, _ in self._historical_peaks if int(y) not in by_year})
+        if uncovered:
+            logger.warning(
+                "Historical peak(s) in WY %s fall in no perception-threshold period: the "
+                "native engine gives each the historic period's threshold (%s) or, without "
+                "one, its own flow. peakfq has no such rule, and engine='fortran' refuses "
+                "this record. Pass perception_thresholds covering them.",
+                uncovered,
+                (
+                    f"{float(params.historical_threshold):,.0f} cfs"
+                    if params.historical_threshold
+                    else "none"
+                ),
+            )
+            out += uncovered
+        return sorted(set(out))
 
     def _threshold_by_year(self) -> Dict[int, Tuple[float, float]]:
         """Perception thresholds ``(tl, tu)`` for every water year a period covers.

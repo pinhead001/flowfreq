@@ -1419,3 +1419,66 @@ class TestSilentDropsReported:
         assert plain.n_zeros == 0
         np.testing.assert_allclose(zeros.quantiles.flow_cfs, plain.quantiles.flow_cfs)
         assert any("15 zero-flow" in rec.getMessage() for rec in caplog.records)
+
+
+class TestHistoricPeaksWithoutAThreshold:
+    """Historic peaks given with no perception threshold.
+
+    The native engine derives a historic period whose threshold is the largest
+    historic peak -- above two of Big Sandy's three historic peaks themselves -- and
+    censors the empty years below it; the Fortran engine got only the peaks. The two
+    fitted different records (1 % flood 26,380 against 28,849 cfs). peakfq has no
+    such rule: ``siteQT`` stops on a year with no threshold. So the Fortran paths
+    refuse, and the native engine, whose results are unchanged, says what it derived.
+    """
+
+    @staticmethod
+    def _record():
+        from tests.fixtures.big_sandy import HISTORICAL_PEAKS, SYSTEMATIC_PEAKS
+
+        flows = np.array(list(SYSTEMATIC_PEAKS.values()))
+        years = np.array(list(SYSTEMATIC_PEAKS))
+        return flows, years, list(HISTORICAL_PEAKS.items())
+
+    def test_the_native_engine_names_the_period_and_threshold_it_derives(self, caplog):
+        flows, years, hist = self._record()
+        with caplog.at_level(logging.WARNING, logger="flowfreq.bulletin17c"):
+            b = Bulletin17C(
+                flows, years, historical_peaks=hist, regional_skew=-0.3, regional_skew_mse=0.3
+            )
+            r = b.run_analysis()
+        text = " ".join(rec.getMessage() for rec in caplog.records)
+        assert "1897-1929" in text and "25,000 cfs" in text
+        assert "2 of the 3 historic peaks" in text
+        assert r.n_censored == 30  # the derivation itself is unchanged
+
+    def test_declared_thresholds_draw_no_warning(self, caplog):
+        flows, years, hist = self._record()
+        with caplog.at_level(logging.WARNING, logger="flowfreq.bulletin17c"):
+            Bulletin17C(
+                flows, years, historical_peaks=hist, perception_thresholds={(1897, 1929): 18000.0}
+            )
+        assert not [r for r in caplog.records if "perception threshold" in r.getMessage()]
+
+    def test_the_fortran_engine_refuses(self):
+        flows, years, hist = self._record()
+        b = Bulletin17C(flows, years, historical_peaks=hist)
+        with pytest.raises(ValueError, match=r"1897, 1919, 1927.*perception threshold"):
+            b.run_analysis(engine="fortran")
+        assert b.results is None
+
+    def test_compare_engines_refuses_before_fitting(self):
+        from flowfreq.workflow import compare_engines
+
+        flows, years, hist = self._record()
+        with pytest.raises(ValueError, match="perception threshold"):
+            compare_engines(flows, years, historical_peaks=hist, station_skew_only=True)
+
+    def test_a_historic_peak_outside_every_declared_period_is_refused_too(self):
+        from flowfreq.fortran_engine import build_emafit_arrays
+
+        flows, years, hist = self._record()
+        with pytest.raises(ValueError, match=r"\[1897\]"):
+            build_emafit_arrays(
+                flows, years, historical_peaks=hist, perception_thresholds={(1900, 1929): 18000.0}
+            )
