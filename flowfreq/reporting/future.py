@@ -97,7 +97,8 @@ def _build_future_flow(given: Dict[str, Any]) -> SectionContent:
                 wanted = float(value)
             except (TypeError, ValueError) as exc:
                 raise ReportError("future_flow: aeps must be a list of numbers") from exc
-            match = [a for a in have if abs(a - wanted) < 1e-9]
+            nearest = match_aep(have, wanted)
+            match = [] if nearest is None else [nearest]
             if not match:
                 raise ReportError(
                     f"future_flow: the present-condition analysis has no quantile at AEP "

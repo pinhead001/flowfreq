@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -111,3 +112,41 @@ def test_the_region_named_is_used_over_a_library_selector():
     )
     assert both.quantiles.loc[0, "regions"] == "3, 4"
     assert [r.percent_weight for r in both.regions] == [85.0, 15.0]
+
+
+#: Georgia's HR1-5 set: PCTREG1 enters the equation, LC19IMP only limits it.
+GA_INPUTS = {
+    "DRNAREA": 100.0,
+    "PCTREG1": 40.0,
+    "PCTREG2": 0.0,
+    "PCTREG3": 30.0,
+    "PCTREG5": 30.0,
+    "LC19IMP": 2.0,
+}
+
+
+@pytest.mark.parametrize("code", ["PCTREG1", "LC19IMP"])
+@pytest.mark.parametrize("bad", [math.nan, math.inf])
+def test_a_non_finite_characteristic_is_refused(code, bad):
+    """A NaN gave a NaN flow, or skipped the imperviousness limit, without a word."""
+    kw = dict(region="HR1-5", lat=33.0, lon=-84.0, aeps=[0.01])
+    ok = estimate_from_characteristics("GA", GA_INPUTS, **kw)
+    assert math.isfinite(ok.quantiles.loc[0, "flow_cfs"])
+    with pytest.raises(ValueError, match=f"{code} must be a finite number"):
+        estimate_from_characteristics("GA", {**GA_INPUTS, code: bad}, **kw)
+
+
+@pytest.mark.parametrize("written, published", [(0.67, 0.667), (0.43, 0.429)])
+def test_an_aep_written_to_fewer_digits_finds_the_published_equation(written, published):
+    lib = load_state("ID")
+    assert lib.equation("3", written) is lib.equation("3", published)
+    chars = {}
+    for e in lib.equations:
+        if e.region_code == "3":
+            for v in (*e.variables, *e.applicability):
+                chars[v.code] = math.sqrt(v.minimum * v.maximum) if v.minimum else v.maximum / 2
+    kw = dict(region="3", lat=44.0, lon=-115.0)
+    asked = estimate_from_characteristics("ID", chars, aeps=[written, 0.01], **kw)
+    exact = estimate_from_characteristics("ID", chars, aeps=[published, 0.01], **kw)
+    assert list(asked.quantiles["flow_cfs"]) == pytest.approx(list(exact.quantiles["flow_cfs"]))
+    assert asked.quantiles.loc[0, "aep"] == written

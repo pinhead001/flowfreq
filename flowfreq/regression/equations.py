@@ -603,6 +603,19 @@ class RegressionEstimate:
 
 
 def _check_range(eq: RegressionEquation, values: Mapping[str, float]) -> List[str]:
+    """Each input outside its limits, as text.
+
+    Raises
+    ------
+    ValueError
+        If an input is not a finite number: NaN compares False with both limits, so it would
+        pass unflagged, and an applicability limit would be skipped without a word.
+    """
+    for code, x in values.items():
+        if not math.isfinite(x):
+            raise ValueError(
+                f"{eq.region_code} AEP {eq.aep}: {code} must be a finite number, got {x!r}"
+            )
     problems: List[str] = []
     for v in (*eq.variables, *eq.applicability):
         x = values[v.code]
@@ -704,7 +717,8 @@ def evaluate(
     OutOfRangeError
         If an input is outside its limits and ``allow_extrapolation`` is False.
     ValueError
-        If a transform's argument, ``scale * x + offset``, is outside its domain
+        If an input is NaN or infinite, whatever ``allow_extrapolation`` says; or if a
+        transform's argument, ``scale * x + offset``, is outside its domain
         (``<= 0`` for ``log10`` and ``power``), whatever ``allow_extrapolation`` says.
     """
     needed = input_codes(eq)

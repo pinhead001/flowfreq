@@ -58,6 +58,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Uni
 import numpy as np
 import pandas as pd
 
+from flowfreq.aep import match_aep
 from flowfreq.core import FrequencyResults
 from flowfreq.gage_weighting import require_variance_log, weight_with_regression
 from flowfreq.regression.equations import (
@@ -1196,10 +1197,8 @@ def assemble(
         # unpublished requested AEP could be raised for it.
         published = list(lib.aeps(lib_code))
         check = published
-        # The same 1e-12 match lib.equation uses.
-        if aeps is not None and all(
-            any(abs(p - float(a)) < 1e-12 for p in published) for a in aeps
-        ):
+        # The same match lib.equation uses (flowfreq.aep: 0.67 is a published 0.667).
+        if aeps is not None and all(match_aep(published, float(a)) is not None for a in aeps):
             check = [float(a) for a in aeps]
         absent = [
             c
@@ -1393,8 +1392,13 @@ def assemble(
             )
 
     if aeps is None:
-        common = set.intersection(*(set(lib.aeps(lib_code)) for _, lib_code in used))
-        aep_list = sorted(common, reverse=True)
+        # Paired through flowfreq.aep, so one set's 0.667 meets another's 0.67; the first
+        # region's value is listed, and lib.equation finds each region's own.
+        aep_list = [
+            a
+            for a in lib.aeps(used[0][1])
+            if all(match_aep(lib.aeps(lib_code), a) is not None for _, lib_code in used[1:])
+        ]
         if not aep_list:
             raise EquationsUnavailable(
                 f"{lib.state}: the regions used publish no AEP in common: "
@@ -2240,7 +2244,7 @@ def estimate_from_characteristics(
         (the message lists them).
     ValueError
         If the percent weights don't sum to 100 (within 1), or are not positive, or two
-        names reach the same region.
+        names reach the same region; or if a characteristic is NaN or infinite.
     OutOfRangeError
         An input outside its calibrated range without ``allow_extrapolation``.
     """
@@ -2295,6 +2299,15 @@ def estimate_from_characteristics(
             "library codes?): give each region once"
         )
     values = {k: float(v) for k, v in characteristics.items()}
+    # A NaN (a blank cell of a table row) passes every range check, so it is refused here as
+    # _supplied refuses it; a characteristic not measured is left out, not given as NaN.
+    bad = {k: v for k, v in values.items() if not math.isfinite(v)}
+    if bad:
+        raise ValueError(
+            f"{code}: characteristic "
+            + ", ".join(f"{k} must be a finite number, got {v!r}" for k, v in bad.items())
+            + "; leave out a characteristic that was not measured"
+        )
     derived = outlet_coordinates(lib, lat, lon, values)
     values.update(derived)
     # The caller's regions are passed as region=, so no library rule (Indiana's HIGHREG

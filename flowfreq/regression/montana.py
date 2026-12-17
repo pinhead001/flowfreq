@@ -50,6 +50,7 @@ from typing import Dict, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
+from flowfreq.aep import match_aep
 from flowfreq.regression.equations import RegressionEquation, RegressionEstimate, evaluate
 from flowfreq.regression.library import DATA_DIR, StateLibrary, load_state
 
@@ -109,7 +110,8 @@ def cross_correlation(region: str, aep: float, method1: str, method2: str) -> fl
     if region not in table:
         raise KeyError(f"no cross-correlations for region {region!r}")
     by_aep = table[region]
-    key = next((k for k in by_aep if abs(float(k) - aep) < 1e-9), None)
+    wanted = match_aep([float(k) for k in by_aep], aep)
+    key = next((k for k in by_aep if float(k) == wanted), None)
     if key is None:
         raise KeyError(f"no cross-correlations for region {region!r} at AEP {aep}")
     row = by_aep[key]
