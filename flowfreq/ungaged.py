@@ -804,18 +804,30 @@ def _library_region(lib: StateLibrary, code: str) -> Optional[str]:
     equation's ``region_name`` (the token rule of :func:`region_for_nss_code`). A set of
     ``lib.named_regions`` is reached by its code (or an NSS code its name carries), not by a
     word of its name.
+
+    Raises
+    ------
+    EquationsUnavailable
+        The words are in more than one region's name ("Coastal Plain" in Maryland's Eastern
+        and Western Coastal Plain, "2" in Tennessee's). The first match used to be taken.
     """
     wanted = code.upper()
     for lib_code in lib.regions:
         if lib_code.upper() == wanted:
             return lib_code
     token = re.compile(rf"(?<![A-Za-z0-9]){re.escape(code)}(?![A-Za-z0-9])", re.IGNORECASE)
+    found: Dict[str, str] = {}
     for e in lib.equations:
         if e.region_code in lib.named_regions and not NSS_CODE.fullmatch(code):
             continue
         if e.region_name and token.search(e.region_name):
-            return e.region_code
-    return None
+            found.setdefault(e.region_code, e.region_name)
+    if len(found) > 1:
+        raise EquationsUnavailable(
+            f"{lib.state}: region {code!r} matches more than one region's name; choose one by "
+            "its code: " + "; ".join(f"{c} ({name})" for c, name in found.items())
+        )
+    return next(iter(found), None)
 
 
 def _named_region(lib: StateLibrary, choices: Sequence[str]) -> Optional[str]:
@@ -2262,7 +2274,11 @@ def estimate_from_characteristics(
         )
     located = []
     for i, (name, weight) in enumerate(weights.items()):
-        lib_code = region_for_nss_code(lib, name) or _library_region(lib, name)
+        # region_for_nss_code takes the first name a word appears in, which is right for an
+        # NSS code (one region carries it) and wrong for a caller's words ("2" is in three
+        # Tennessee names); _library_region refuses those.
+        nss = region_for_nss_code(lib, name) if NSS_CODE.fullmatch(name.strip()) else None
+        lib_code = nss or _library_region(lib, name)
         if lib_code is None:
             raise EquationsUnavailable(
                 f"{code}: {name!r} is not one of its regions; choose from "
