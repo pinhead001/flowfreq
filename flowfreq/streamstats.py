@@ -1979,7 +1979,7 @@ def locate_regression_regions(
                 ),
             )
         except (KeyError, TypeError, ValueError) as exc:
-            raise StreamStatsResponseError(
+            raise StreamStatsBadReplyError(
                 f"NSS bylocation entry missing id/code/percentWeight/area: {item!r}"
             ) from exc
         if loc.area_sq_mi < 0 or loc.area_sq_mi > basin_sq_mi * (1.0 + POLYGON_AREA_RTOL):
@@ -2438,7 +2438,15 @@ def estimate_flow_statistics(
     if region_ids:
         try:
             citations_by_id = _fetch_citations(region_ids, timeout=timeout)
-        except (StreamStatsResponseError, StreamStatsTransportError, requests.RequestException):
+        except (
+            StreamStatsResponseError,
+            StreamStatsTransportError,
+            requests.RequestException,
+        ) as exc:
+            # Citations are decoration, but a 403 or 429 is the service refusing this client:
+            # raise it for the batch stop to see (issue #365), as for an NSS extra region.
+            if _is_refusal(exc):
+                raise
             logger.warning(
                 "Could not resolve NSS citations for regions %s", region_ids, exc_info=True
             )
