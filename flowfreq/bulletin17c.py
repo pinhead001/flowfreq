@@ -12,6 +12,7 @@ from datetime import datetime
 from functools import cached_property, lru_cache
 from typing import (
     TYPE_CHECKING,
+    Callable,
     ClassVar,
     Dict,
     List,
@@ -216,6 +217,46 @@ def _require_whole_years(years: np.ndarray) -> None:
     ok[ok] = numeric[ok] == np.round(numeric[ok])
     if not np.all(ok):
         raise ValueError(f"water_years must be whole numbers, got {numeric[~ok][:5].tolist()}")
+
+
+def _emafit_monotone_step(values: np.ndarray, aep: np.ndarray) -> np.ndarray:
+    """``emafit.f:485-491``: keep confidence limits from reversing toward either tail.
+
+    ``emafitpr`` ends with this step (its comment: "correction to adjust for small
+    sample sizes"). On the AEPs sorted as it has them, falling (non-exceedance
+    probability rising), and 1-based index ``i`` of ``nq``, it works outward from the
+    middle: for ``i`` from ``(nq-1)/2`` down to 1 a limit becomes the smaller of itself
+    and the next one, and for ``i`` from ``(nq+3)/2`` up to ``nq`` the larger of itself
+    and the previous one. Repeated AEPs count once, as ``emafitpr`` gets them once
+    (``ReferenceResult.from_emafit`` passes ``np.unique`` of the list).
+
+    Parameters
+    ----------
+    values : numpy.ndarray
+        One limit per AEP, in any order (log10 or cfs: the step only compares them).
+    aep : numpy.ndarray
+        The AEPs, in the same order as *values*.
+
+    Returns
+    -------
+    numpy.ndarray
+        The limits after the step, in the order given. A NaN is left where it is and
+        does not spread to its neighbours.
+    """
+    values = np.asarray(values, dtype=float)
+    aep = np.asarray(aep, dtype=float)
+    _, first, inverse = np.unique(aep, return_index=True, return_inverse=True)
+    x = values[first][::-1].copy()  # AEP falling, as emafitpr has them
+    nq = len(x)
+
+    def pick(func: Callable[[float, float], float], a: float, b: float) -> float:
+        return func(a, b) if np.isfinite(a) and np.isfinite(b) else a
+
+    for i in range((nq - 1) // 2, 0, -1):  # 1-based i, as the Fortran
+        x[i - 1] = pick(min, x[i - 1], x[i])
+    for i in range((nq + 3) // 2, nq + 1):
+        x[i - 1] = pick(max, x[i - 1], x[i - 2])
+    return np.asarray(x[::-1][inverse.reshape(-1)], dtype=float)
 
 
 #: How a fit's confidence limits were computed (``FrequencyResults.ci_method``, and the
@@ -2116,6 +2157,12 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
         on their own ADJE/``detrat`` calls -- if ``var_emab`` raises for any
         reason, rather than let an ancillary correction fail the whole
         analysis.
+
+        Last comes ``emafitpr``'s monotone step (``emafit.f:485-491``,
+        :func:`_emafit_monotone_step`), applied with the AEPs sorted as
+        ``emafitpr`` has them, so the limits do not depend on the order *aep* is
+        given in. The step depends on which AEPs are asked for, as peakfq's does:
+        it works outward from the middle of the list.
         """
         base = super().compute_confidence_limits(aep, confidence)
         assert self._results is not None  # the base class ran the analysis
@@ -2172,8 +2219,10 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
             base.attrs["ci_method"] = CI_SYMMETRIC_FALLBACK
             return base
 
-        base["lower_5pct"] = 10.0**cil
-        base["upper_5pct"] = 10.0**cih
+        # emafit.f:485-491, emafitpr's last step on the limits.
+        aep_arr = np.asarray(aep, dtype=float)
+        base["lower_5pct"] = 10.0 ** _emafit_monotone_step(cil, aep_arr)
+        base["upper_5pct"] = 10.0 ** _emafit_monotone_step(cih, aep_arr)
         base["variance_log"] = var
         base.attrs["ci_method"] = method
         return base

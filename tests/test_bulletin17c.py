@@ -1189,3 +1189,55 @@ def test_return_period_axis_lines_up_with_the_aep_axis():
         assert [t.get_text() for t in ax2.get_xticklabels()][0] == "1.01"
     finally:
         plt.close(fig)
+
+
+class TestMonotoneConfidenceLimits:
+    """``emafit.f:485-491``: peakfq's last step on the limits keeps them from reversing.
+
+    Working outward from the middle of the AEP list (sorted as ``emafitpr`` has it,
+    rare floods last), each limit at a more frequent AEP is held at or below its
+    neighbour's, and each at a rarer AEP at or above it. Without it the native upper
+    limit on this record rose again toward frequent floods -- 295.2, 286.0, 282.1 cfs at
+    AEP 0.995, 0.99, 0.95 -- where ``emafitpr`` gives 282.1 throughout
+    (``tests/fortran_parity/test_monotone_limits_live.py``).
+    """
+
+    # Seed 14 of the review's random records: 26 years, one zero, at-site skew 1.336.
+    FLOWS = np.array(
+        [488.0, 710.0, 2300.0, 34300.0, 1030.0, 612.0, 423.0, 145.0, 6190.0, 542.0, 1080.0,
+         1300.0, 1320.0, 1690.0, 286.0, 284.0, 667.0, 263.0, 512.0, 1840.0, 970.0, 1070.0,
+         1490.0, 253.0, 0.0, 386.0]
+    )  # fmt: skip
+    YEARS = np.arange(1949, 1975)
+
+    def test_the_upper_limit_does_not_rise_toward_frequent_floods(self):
+        b = Bulletin17C(self.FLOWS, self.YEARS)
+        b.run_analysis()
+        cl = b.confidence_limits.set_index("aep")
+        for aep in (0.995, 0.99, 0.95):
+            assert cl.upper_5pct[aep] == pytest.approx(282.1, abs=0.1)
+        ordered = b.confidence_limits.sort_values("aep", ascending=False)
+        assert np.all(np.diff(ordered.lower_5pct) >= 0)
+        assert np.all(np.diff(ordered.upper_5pct) >= 0)
+
+    def test_the_step_does_not_depend_on_the_order_aeps_are_given_in(self):
+        b = Bulletin17C(self.FLOWS, self.YEARS)
+        b.run_analysis()
+        aeps = b.confidence_limits.aep.to_numpy()
+        want = b.compute_confidence_limits(aeps).set_index("aep")
+        shuffled = np.random.default_rng(1).permutation(aeps)
+        got = b.compute_confidence_limits(shuffled)
+        assert list(got.aep) == list(shuffled)  # rows in the order asked for
+        got = got.set_index("aep")
+        for col in ("lower_5pct", "upper_5pct"):
+            assert got[col][aeps].to_numpy() == pytest.approx(want[col][aeps].to_numpy())
+
+    def test_the_step_works_outward_from_the_middle_index(self):
+        from flowfreq.bulletin17c import _emafit_monotone_step
+
+        # AEPs falling = emafitpr's order. Middle of five is index 2, left alone.
+        aep = np.array([0.9, 0.7, 0.5, 0.1, 0.01])
+        values = np.array([3.0, 2.0, 2.5, 2.4, 4.0])
+        assert _emafit_monotone_step(values, aep).tolist() == [2.0, 2.0, 2.5, 2.5, 4.0]
+        # The same values given rare-first come back the same, in that order.
+        assert _emafit_monotone_step(values[::-1], aep[::-1]).tolist() == [4.0, 2.5, 2.5, 2.0, 2.0]
