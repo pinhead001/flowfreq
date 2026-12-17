@@ -6,6 +6,7 @@ import datetime as _dt
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Dict, List, Tuple, Union
+from urllib.parse import quote
 
 from .blocks import (
     DRAFT_LABEL,
@@ -42,7 +43,8 @@ def render_markdown(blocks: List[Block], image_dir: str = "figures") -> str:
     blocks : list of Block
     image_dir : str
         The directory figure links point into, relative to the Markdown file. Figures are
-        named ``figure_1.png``, ``figure_2.png`` in order.
+        named ``figure_1.png``, ``figure_2.png`` in order. The link is percent-encoded, so a
+        folder named after a report with a space or a ``#`` in its name still resolves.
 
     Returns
     -------
@@ -69,7 +71,8 @@ def render_markdown(blocks: List[Block], image_dir: str = "figures") -> str:
         elif isinstance(block, Figure):
             figure_no += 1  # the order _figure_names counts in
             name = f"figure_{figure_no}.png"
-            link = f"{image_dir}/{name}" if image_dir else name
+            # Percent-encoded: CommonMark allows no space in a link, and a # starts a fragment.
+            link = quote(f"{image_dir}/{name}" if image_dir else name)
             out.append(f"![{block.caption}]({link})\n\n{block.caption}")
         elif block.status == "draft":
             quoted = [f"> **{DRAFT_LABEL}**", ">"]
@@ -180,7 +183,15 @@ def build_report(spec: ReportSpec) -> Report:
         for label, value in (("Project", spec.project), ("Prepared by", spec.author))
         if value
     ]
-    blocks.append(Paragraph(". ".join([*byline, f"Date: {date}"]) + "."))
+    # Each part ends in one period: an author "C. Nelson, P.E." gets no second.
+    blocks.append(
+        Paragraph(
+            " ".join(
+                part if part.endswith(".") else part + "."
+                for part in (p.rstrip() for p in [*byline, f"Date: {date}"])
+            )
+        )
+    )
 
     references: List[str] = []
     sections: List[SectionSpec] = []

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, List, Tuple, Union
 
@@ -39,6 +40,17 @@ _BOLD = 1.1
 _MAX_COLUMN_IN = 3.0
 #: A table of no more rows than this is kept on one page.
 _KEEP_TOGETHER_ROWS = 12
+#: Characters XML 1.0 does not allow (C0 controls but tab, newline and carriage return; lone
+#: surrogates; U+FFFE and U+FFFF). python-docx refuses them, and one copied from a PDF into
+#: any text failed the whole document.
+_NOT_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+#: The longest core property (title, author) python-docx writes.
+_PROPERTY_CHARS = 255
+
+
+def _xml(text: str) -> str:
+    """``text`` without the characters XML does not allow."""
+    return _NOT_XML.sub("", text)
 
 
 def _text_in(text: str, bold: bool = False) -> float:
@@ -90,7 +102,7 @@ def _column_widths(table: Table) -> List[float]:
 def _runs(paragraph: Any, text: str, *, size: Any = None, bold: bool = False) -> None:
     """Add ``text`` to a python-docx paragraph, one run per inline style."""
     for content, style in split_inline(text):
-        run = paragraph.add_run(content)
+        run = paragraph.add_run(_xml(content))
         run.bold = bold or style == "bold" or None
         run.italic = style == "italic" or None
         if style == "code":
@@ -133,9 +145,9 @@ def render_docx(report: "Report", path: Union[str, Path]) -> Path:
         "center": WD_ALIGN_PARAGRAPH.CENTER,
     }
     document = docx.Document()
-    document.core_properties.title = report.spec.title
+    document.core_properties.title = _xml(report.spec.title)[:_PROPERTY_CHARS]
     if report.spec.author:
-        document.core_properties.author = report.spec.author
+        document.core_properties.author = _xml(report.spec.author)[:_PROPERTY_CHARS]
     for section in document.sections:
         section.left_margin = section.right_margin = Inches((8.5 - _TEXT_WIDTH_IN) / 2)
         section.top_margin = section.bottom_margin = Inches(1)
@@ -150,7 +162,7 @@ def render_docx(report: "Report", path: Union[str, Path]) -> Path:
     def add(blocks: List[Block], indent: Any = None) -> None:
         for block in blocks:
             if isinstance(block, Heading):
-                document.add_heading(block.text, level=min(block.level, 9))
+                document.add_heading(_xml(block.text), level=min(block.level, 9))
             elif isinstance(block, Paragraph):
                 paragraph = document.add_paragraph()
                 paragraph.paragraph_format.left_indent = indent
@@ -163,7 +175,7 @@ def render_docx(report: "Report", path: Union[str, Path]) -> Path:
                     _runs(paragraph, item)
             elif isinstance(block, Table):
                 if block.caption:
-                    caption = document.add_paragraph(block.caption, style="Caption")
+                    caption = document.add_paragraph(_xml(block.caption), style="Caption")
                     caption.paragraph_format.keep_with_next = True
                 table = document.add_table(rows=1, cols=len(block.header))
                 table.style = "Table Grid"
@@ -202,7 +214,7 @@ def render_docx(report: "Report", path: Union[str, Path]) -> Path:
                 picture = document.paragraphs[-1]
                 picture.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 picture.paragraph_format.keep_with_next = True
-                caption = document.add_paragraph(block.caption, style="Caption")
+                caption = document.add_paragraph(_xml(block.caption), style="Caption")
                 caption.alignment = WD_ALIGN_PARAGRAPH.CENTER
             elif block.status == "draft":
                 label = document.add_paragraph()
