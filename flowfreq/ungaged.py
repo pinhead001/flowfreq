@@ -35,8 +35,7 @@ Assembly rules
   rest are ``alternatives``.
 - A basin partly outside the state gives each alternative set only its in-state share, so
   the sum need not pass 100. Sets the library marks as alternatives (preference tiers,
-  companions, measurement methods, region gates that admit the basin against ones that
-  refuse it) are an overlap whatever their sum, and the in-state share stands in for 100 %
+  companions, region gates that admit the basin against ones that refuse it) are an overlap whatever their sum, and the in-state share stands in for 100 %
   in every rule above (``_overlap_layers``).
 - A set NSS does not locate (``StateLibrary.named_regions``) is used only when ``region=`` is
   its code, and then for the whole basin: what NSS located becomes ``alternatives``.
@@ -601,9 +600,11 @@ def _overlap_layers(
     when more than half the basin is in the state; below that the sum cannot tell them
     from a partition, and they used to be area-weighted together. The library says which
     sets are alternatives: preference tiers (Iowa's, Vermont's), a set and its companion,
-    measurement methods (Montana's), and region gates where one gate admits the basin and
-    another refuses it (Maryland's rural and urban sets, Arizona's High Elevation). Each
-    puts the sets in layers, and sets in different layers overlap.
+    and region gates where one gate admits the basin and another refuses it (Maryland's
+    rural and urban sets, Arizona's High Elevation). Each puts the sets in layers, and sets
+    in different layers overlap. Montana's measurement methods are not used: NW-BF and
+    NWF-AC are different ground, and a mix of methods has its own refusal
+    (``StateLibrary.method_groups``).
 
     Returns
     -------
@@ -620,17 +621,6 @@ def _overlap_layers(
             key.append(("tier", next((i for i, t in enumerate(tiers) if code in t), None)))
         if lib.companion_regions:
             key.append(("companion", code in set(lib.companion_regions.values())))
-        for g, group in enumerate(lib.method_groups):
-            method = next(
-                (
-                    m
-                    for sets in group.regions.values()
-                    for m, c in zip(group.methods, sets)
-                    if c == code
-                ),
-                None,
-            )
-            key.append(("method", g, method))
         gate = lib.region_gates.get(code)
         if gate is not None:
             value = characteristics.get(gate.variable)
