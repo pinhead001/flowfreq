@@ -629,3 +629,59 @@ class TestRunFfaStationarity:
         peaks[3] = 0.0
         result = run_ffa(peaks, years, station_skew_only=True)
         assert "sens_slope_per_year" in result["stationarity"]
+
+
+class TestRunFfaThresholdForms:
+    """run_ffa's docstring accepts ``lower_cfs``/``upper_cfs`` as well as ``threshold_cfs``;
+    until 0.31.1 the first form was dropped without a word and the fit ran without it."""
+
+    @staticmethod
+    def _record():
+        rng = np.random.default_rng(11)
+        years = np.arange(1950, 2010)
+        flows = np.round(10 ** rng.normal(3.6, 0.25, len(years)))
+        # A historic flood in 1900, with the period back to 1890 perceived above 9,000 cfs.
+        return np.append(flows, 16000.0), np.append(years, 1900), [None] * 60 + ["7"]
+
+    def _q100(self, thresholds):
+        flows, years, codes = self._record()
+        out = run_ffa(
+            flows, years, station_skew_only=True, peak_codes=codes,
+            perception_thresholds=thresholds,
+        )  # fmt: skip
+        assert out["error"] is None, out["error"]
+        q = out["quantile_df"]
+        return float(q.loc[(q["AEP (%)"] - 0.01).abs().idxmin(), "Flow (cfs)"])
+
+    def test_lower_cfs_is_the_same_as_threshold_cfs(self):
+        legacy = self._q100([{"start_year": 1890, "end_year": 1949, "threshold_cfs": 9000.0}])
+        lower = self._q100([{"start_year": 1890, "end_year": 1949, "lower_cfs": 9000.0}])
+        both = self._q100(
+            [{"start_year": 1890, "end_year": 1949, "lower_cfs": 9000.0, "upper_cfs": None}]
+        )
+        assert lower == pytest.approx(legacy, rel=1e-12)
+        assert both == pytest.approx(legacy, rel=1e-12)
+
+    def test_an_upper_bound_is_passed_on(self):
+        flows, years, codes = self._record()
+        row = {"start_year": 1890, "end_year": 1949, "lower_cfs": 9000.0, "upper_cfs": 30000.0}
+        out = run_ffa(
+            flows, years, station_skew_only=True, peak_codes=codes, perception_thresholds=[row]
+        )
+        assert out["b17c"]._perception_thresholds[(1890, 1949)] == (9000.0, 30000.0)
+
+    @pytest.mark.parametrize(
+        "row",
+        [
+            {"start_year": 1890, "end_year": 1949},
+            {"start_year": 1890, "end_year": 1949, "lower_cfs": 9000.0, "upper_cfs": 500.0},
+            {"start_year": 1890, "end_year": 1949, "lower_cfs": -1.0},
+            {"start_year": 1890, "end_year": 1949, "threshold_cfs": float("nan")},
+        ],
+    )
+    def test_a_row_that_says_nothing_usable_is_refused(self, row):
+        flows, years, codes = self._record()
+        out = run_ffa(
+            flows, years, station_skew_only=True, peak_codes=codes, perception_thresholds=[row]
+        )
+        assert out["error"] and "perception threshold" in out["error"]

@@ -167,15 +167,15 @@ class TestSkewMseOracle:
         assert fortran == pytest.approx(_b17b_skew_mse(n, skew), rel=1e-6)
 
     def test_b17b_formula_diverges_above_150_observations(self):
-        """A real limitation, recorded rather than hidden.
+        """``_b17b_skew_mse`` is ``mseg()`` alone, not the whole of ``mseg_all``.
 
         ``mseg_all`` evaluates ``mseg()`` at ``min(n, 150)`` and then multiplies
-        by a bias adjustment that partially undoes the cap.
-        ``_b17b_skew_mse`` applies the cap without the adjustment, so above 150
-        it overestimates -- 0.0479 against the Fortran's 0.0365 at n = 200, 24%
-        high, which over-weights the regional skew on a long record. Fixing it
-        needs ``mse_ema``, hence ``var_mom``; see TODO.md P3. No parity case
-        reaches n = 150, so nothing else detects this.
+        by a bias adjustment that partially undoes the cap, so above 150 the
+        formula alone is high -- 0.0479 against the Fortran's 0.0365 at n = 200.
+        The native ADJE path applies the adjustment, with its reference record
+        also capped at 150 (``tests/test_bulletin17c.py::
+        test_adje_skew_mse_caps_the_reference_record_at_150_years``, and
+        ``test_long_record_live.py`` end to end).
         """
         from flowfreq.bulletin17c import _b17b_skew_mse
         from flowfreq.peakfqr._emafort import mseg_all_sub

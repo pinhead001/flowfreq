@@ -75,6 +75,7 @@ import numpy as np
 import pandas as pd
 import requests
 
+from .core import normalize_site_no
 from .peak_codes import parse_codes
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -986,7 +987,9 @@ def classify_site(
         ``unknown`` with an empty ``attributes`` when the gage is not in the
         table and nothing else decides it.
     """
-    site_no = str(site_no).strip()
+    # "1019000" is 01019000: without its leading zero it missed the table, and with it
+    # the regulated-record refusal (1,590 of the 2,050 regulated gages start with 0).
+    site_no = normalize_site_no(site_no)
     if known_diversions is not None and not str(known_diversions).strip():
         raise ValueError("known_diversions must describe the diversion, not be blank")
     tab = table if table is not None else _load(str(_default_path()))

@@ -525,6 +525,7 @@ def quantile_frames(reference: ReferenceResult) -> Tuple[pd.DataFrame, pd.DataFr
             "variance_log": [reference.variance.get(a, np.nan) for a in ci_aeps],
         }
     )
+    confidence_limits.attrs["ci_method"] = "asymmetric"  # bulletin17c.CI_ASYMMETRIC
     return quantiles, confidence_limits
 
 
@@ -640,6 +641,7 @@ def _frequency_results_from_reference(
         method=AnalysisMethod.EMA,
         quantiles=quantiles,
         confidence_limits=confidence_limits,
+        ci_method="asymmetric",
         ema_iterations=None,
         ema_converged=None,
         skew_used_mse=p.get("mse_skew"),

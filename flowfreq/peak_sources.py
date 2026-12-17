@@ -26,6 +26,8 @@ from typing import Any, Dict, Iterable, List, Optional, Protocol, Type, runtime_
 import pandas as pd
 import requests
 
+from .core import normalize_site_no
+
 logger = logging.getLogger(__name__)
 
 #: Columns every backend returns, in this order.
@@ -98,7 +100,7 @@ class LegacyNwisBackend:
         # Deferred: flowfreq.usgs imports DEFAULT_BACKEND from this module.
         from flowfreq.usgs import _download_peak_flow_rdb
 
-        frame, _, _ = _download_peak_flow_rdb(str(site_no).zfill(8))
+        frame, _, _ = _download_peak_flow_rdb(normalize_site_no(site_no))
         return validate_peak_frame(frame)
 
 

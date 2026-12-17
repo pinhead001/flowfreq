@@ -22,6 +22,7 @@ flowfreq from the stored inputs, and the caller contributes prose only, through
 from __future__ import annotations
 
 import copy
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
@@ -66,6 +67,12 @@ _VERDICT_KINDS = frozenset({"engine_check"})
 #: A table longer than this is named, not printed, when a section is read back.
 LONG_TABLE_ROWS = 40
 
+#: Characters no file name here may hold: Windows refuses them, or (a colon) reads them as a
+#: stream name, and control characters are never wanted.
+_FORBIDDEN_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+#: Windows device names, which take any extension (NUL.docx is NUL): CON, PRN, AUX, NUL,
+#: COM0-9 and LPT0-9, with the superscript digits Windows also treats as devices.
+_RESERVED_DEVICE_NAMES = re.compile(r"CON|PRN|AUX|NUL|(?:COM|LPT)[0-9\u00b9\u00b2\u00b3]")
 _REPORT_SUFFIXES = (".docx", ".md")
 _DETAILS = ("title", "subtitle", "author", "project", "date")
 
@@ -948,6 +955,25 @@ class ReportSession:
             raise ReportError(
                 f"give a file name ending in {' or '.join(suffixes)}, with no directory "
                 f"(files go in {self.output_dir}); got {filename!r}"
+            )
+        # Refused on every platform, so a name that works here works on Windows too. There a
+        # colon wrote the report into a hidden stream of an empty file ("Big Sandy River:
+        # flood frequency.docx" left "Big Sandy River", 0 bytes), and a device name (NUL,
+        # CON, ...) reported success and wrote nothing.
+        bad = sorted(set(_FORBIDDEN_FILENAME_CHARS.findall(filename)))
+        if bad:
+            raise ReportError(
+                f"a file name cannot contain {' '.join(repr(c) for c in bad)}; got {filename!r}"
+            )
+        if filename != filename.rstrip(". ") or filename != filename.lstrip(" "):
+            raise ReportError(
+                f"a file name cannot start with a space or end in one or a dot; got {filename!r}"
+            )
+        device = filename.split(".")[0].rstrip(" ").upper()
+        if _RESERVED_DEVICE_NAMES.fullmatch(device):
+            raise ReportError(
+                f"{device} is a reserved device name on Windows, so nothing would be written; "
+                f"choose another file name than {filename!r}"
             )
         return self.output_dir / name.name
 

@@ -34,6 +34,14 @@ linearized estimate) the Fortran uses. Both sides are finding a root of the
 same smooth map from the same starting point, so they should -- and are
 verified to -- land on the same answer; see ``TestMn2mvarbPort``.
 
+Where scipy's root-find does not converge -- it can stop on the
+positive-semi-definite boundary, on about 2.6 % of random records -- the
+Fortran's own step-halved Newton runs instead (``_mn2mvarb_newton``, ported
+with its finite-difference Jacobian ``JMC2MNVB``). Like the Fortran, it
+returns its last iterate if it reaches its iteration limit, so the limits
+still match peakfq's; :func:`solve_log` records which way each solve went
+(``tests/fortran_parity/test_mn2mvarb_newton_live.py``).
+
 Not ported here: ``VAR_EMAB``, ``regmoms``, ``gridmake``'s use in
 ``ci_ema_m3b`` (the confidence-interval shape). Those are a later phase.
 Nothing in this module is wired into ``ExpectedMomentsAlgorithm``/
@@ -42,6 +50,8 @@ Nothing in this module is wired into ``ExpectedMomentsAlgorithm``/
 
 from __future__ import annotations
 
+import logging
+import threading
 from typing import Optional, Tuple
 
 import numpy as np
@@ -65,6 +75,32 @@ _GAMMAQUAD_ALPHAMAX = 160.0
 
 #: mn2mvarb always calls mc2mnvb with this grid (emafit.f:2558's NND/2,2,2/).
 _NND = (2, 2, 2)
+
+#: emafit.f MN2MVARB: iteration limit (P_ITMX) and the convergence test on the
+#: squared step in var(G) (TOL).
+_NEWTON_ITMAX = 100
+_NEWTON_TOL = 1e-8
+
+#: emafit.f JMC2MNVB: the finite-difference step for tri element i is
+#: DELTA * s**STERM(i), s the standard deviation.
+_JAC_DELTA = 1e-4
+_JAC_STERM = (2, 3, 1, 4, 2, 0)
+
+logger = logging.getLogger(__name__)
+
+#: What each mn2mvarb call on this thread needed, for a caller that wants to report
+#: how its confidence limits were computed: "root" (scipy converged), "newton"
+#: (peakfq's step-halved Newton converged after scipy did not) or "newton-unconverged"
+#: (Newton stopped at its iteration limit, as peakfq's own does, and its iterate was
+#: used, as peakfq uses it). Read with :func:`solve_log`.
+_SOLVES = threading.local()
+
+
+def solve_log() -> "list[str]":
+    """This thread's list of mn2mvarb outcomes; clear it before the calls to watch."""
+    if not hasattr(_SOLVES, "log"):
+        _SOLVES.log = []
+    return _SOLVES.log  # type: ignore[no-any-return]
 
 
 def _normquad(n: int) -> Tuple[np.ndarray, np.ndarray]:
@@ -220,20 +256,89 @@ def mn2mvarb(mn: np.ndarray, s_mn: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """
     mc, s_mc0 = mn2m_var(mn, s_mn)
     v0 = _chol33(s_mc0)
-    if v0 is None:
-        raise ValueError("mn2mvarb: mn2m_var's initial covariance is not positive semi-definite")
-    x0 = np.array([v0[0, 0], v0[1, 0], v0[0, 2], v0[1, 1], v0[1, 2], v0[2, 2]])
     target = _tri_in(s_mn)
+    if v0 is not None:
+        x0 = np.array([v0[0, 0], v0[1, 0], v0[0, 2], v0[1, 1], v0[1, 2], v0[2, 2]])
 
-    def residual(x: np.ndarray) -> np.ndarray:
-        s_mc = _v_from_tri(x).T @ _v_from_tri(x)
-        return _tri_in(mc2mnvb(mc, s_mc)) - target
+        def residual(x: np.ndarray) -> np.ndarray:
+            s_mc = _v_from_tri(x).T @ _v_from_tri(x)
+            return _tri_in(mc2mnvb(mc, s_mc)) - target
 
-    solution = root(residual, x0, method="hybr", tol=1e-10)
-    if not solution.success:
-        raise RuntimeError(f"mn2mvarb: root-find did not converge: {solution.message}")
-    v = _v_from_tri(solution.x)
-    return mc, v.T @ v
+        solution = root(residual, x0, method="hybr", tol=1e-10)
+        if solution.success:
+            solve_log().append("root")
+            v = _v_from_tri(solution.x)
+            return mc, v.T @ v
+    # scipy's root-find stops on the positive-semi-definite boundary on some records
+    # (2.6 % of random ones); peakfq's own solver does not stop there. Before, this
+    # raised and the confidence limits fell back to the symmetric formula unannounced.
+    mc, s_mc, converged = _mn2mvarb_newton(mn, s_mn)
+    if not converged:
+        miss = float(
+            np.max(np.abs(_tri_in(mc2mnvb(mc, s_mc)) - target) / (np.abs(target) + 1e-300))
+        )
+        logger.warning(
+            "mn2mvarb: peakfq's Newton solver stopped after %d iterations without "
+            "converging (largest relative residual %.2g); using its last iterate, as "
+            "peakfq does",
+            _NEWTON_ITMAX,
+            miss,
+        )
+    solve_log().append("newton" if converged else "newton-unconverged")
+    return mc, s_mc
+
+
+def _jmc2mnvb(mc: np.ndarray, s_mc: np.ndarray) -> np.ndarray:
+    """``emafit.f`` JMC2MNVB/DIFF2/JACF: d tri(s_mn) / d tri(s_mc), central differences.
+
+    ``jac[j, i]`` is the derivative of element j of ``mc2mnvb``'s output with respect to
+    element i of ``s_mc``. A step that leaves ``s_mc`` not positive semi-definite is
+    divided by 10, up to 20 times, as JACF does.
+    """
+    sd = float(np.sqrt(mc[1]))
+    base = _tri_in(s_mc)
+    jac = np.empty((6, 6))
+    for i in range(6):
+        ends = []
+        for sign in (-1.0, 1.0):
+            x = sign * _JAC_DELTA * sd ** _JAC_STERM[i]
+            for _ in range(20):
+                pc = base.copy()
+                pc[i] += x
+                if _chol33(_tri_out(pc)) is not None:
+                    break
+                x /= 10.0
+            else:
+                raise RuntimeError("mn2mvarb: no finite-difference step keeps s_mc valid")
+            ends.append((x, _tri_in(mc2mnvb(mc, _tri_out(pc)))))
+        (lo, down), (hi, up) = ends
+        jac[:, i] = (up - down) / (hi - lo)
+    return jac
+
+
+def _mn2mvarb_newton(mn: np.ndarray, s_mn: np.ndarray) -> Tuple[np.ndarray, np.ndarray, bool]:
+    """``emafit.f`` MN2MVARB (line 2514) as written: step-halved Newton on tri(s_mc).
+
+    Returns ``(mc, s_mc, converged)``. Like the Fortran it returns its last iterate when
+    the iteration limit is reached; it raises only where the Fortran stops the program
+    (no halving of a step keeps ``s_mc`` positive semi-definite).
+    """
+    mc, s_mc = mn2m_var(mn, s_mn)
+    target = _tri_in(s_mn)
+    for _ in range(_NEWTON_ITMAX):
+        step = np.linalg.pinv(_jmc2mnvb(mc, s_mc)) @ (target - _tri_in(mc2mnvb(mc, s_mc)))
+        x = _tri_in(s_mc)
+        for halvings in range(_NEWTON_ITMAX):
+            trial = _tri_out(x + step)
+            if _chol33(trial) is not None:
+                break
+            step = 0.5 * step
+        else:
+            raise RuntimeError("mn2mvarb: no step keeps s_mc positive semi-definite")
+        s_mc = trial
+        if halvings == 0 and step[5] ** 2 <= _NEWTON_TOL:
+            return mc, s_mc, True
+    return mc, s_mc, False
 
 
 def mse_ema(nobs: np.ndarray, tl: np.ndarray, tu: np.ndarray, mc: np.ndarray, kmom: int) -> float:

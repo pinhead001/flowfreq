@@ -7,6 +7,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+The thirteen priority-1 findings of a whole-repository review (2026-12-16), each with a test that fails without
+its fix.
+
+**Read before upgrading:** results change in these cases.
+
+- Bulletin 17C fits of more than 150 years (systematic plus historic), fits whose EMA skew reaches -1.41 or
+  passes +3, and fits whose confidence limits used to fall back to the symmetric formula now match peakfq 8.1.0
+  where they did not.
+- An ungaged estimate for a basin less than half in the state no longer blends alternative equation sets.
+- New refusals:
+  - a NaN regional skew, skew error or water year;
+  - a perception-threshold row with neither form, or with bounds out of order;
+  - a `region=` name whose words are in more than one region's name;
+  - a report file name holding `< > : " / \ | ? *`, a control character, or a Windows device name.
+
+### Fixed
+
+- **EMA skew MSE for records over 150 years.** ADJE's reference record is capped at 150 years, as in
+  `emafit.f`. Without the cap, 80 gaged years with history from 1800 gave a 1 % flood of 19,186 cfs against
+  peakfq's 19,635.
+- **EMA skew bounds.** The skew is floored at -1.41 on every EMA iteration, as `momsadj` does, and the +3 cap
+  is gone: `kfactor` no longer clips. Jerome Fork (USGS 03134000, skew 3.605) had a 0.2 % flood 11.7 % low.
+- **Confidence limits that fell back to the symmetric formula.** Where scipy's root-find stops,
+  `mn2mvarb` falls back to peakfq's own step-halved Newton solver (MN2MVARB, with JMC2MNVB's Jacobian). On the
+  worst record the limits now match peakfq within 0.07 %; they had been off by up to 3,520 %, and its
+  `variance_log` up to 2.7 times too large. `FrequencyResults.ci_method`, `run_ffa`'s parameters and the
+  limits frame's `attrs["ci_method"]` say how the limits were computed. The gaged report puts a caution in
+  bold when they are not peakfq's.
+- **Fortran-engine limits depended on AEP order**: `emafitpr` assumes ascending probabilities. The AEPs are
+  now sorted, and rows come back in the order asked for.
+- **`run_ffa` dropped `lower_cfs`/`upper_cfs` perception thresholds**, though its docstring accepts them.
+- **NaN inputs.** A NaN regional skew or skew error more than doubled the 1 % flood. A NaN water year took
+  memory until the process was stopped.
+- **The regulated-record refusal missed station numbers without their leading zero.** `core.normalize_site_no`
+  restores it in the regulation screen, `USGSgage`, `GageAttributes` and the legacy peak download.
+- **Alternative equation sets for a basin partly out of state.** They were recognised only when their
+  shares summed past 100 %, and were blended below that: Arizona's 1 % flow was 66 % high. The library's
+  preference tiers, companions and gates now mark them as alternatives, and the in-state share
+  replaces 100 % in the overlap rules.
+- **An ambiguous `region=` name took the first match.** Tennessee's "2" gave hydrologic area 1, and Maryland's
+  "Coastal Plain" gave the Eastern Coastal Plain. It is now refused, with the candidates listed.
+- **`plot_frequency_curve`'s return-period axis** was copied before the x limits were set: 100 years sat at
+  1.7 % AEP.
+- **Report file names.** A colon on Windows wrote the report into a hidden stream of an empty file, and `NUL.docx`
+  reported success and wrote nothing. `ReportSession.render`, `save` and `load` now refuse both.
+- **Hamed-Rao Mann-Kendall on noise.** A factor of zero or less was clamped to 1e-12 and reported p ~ 0, on
+  about 1.2 % of white-noise records. The uncorrected variance is used instead; `MannKendallResult` gains
+  `variance_factor` and `variance_factor_note`.
+- **StreamStats batches** stop at the first 403 or 429, across stages and chunks (issue #365's rule). A 403
+  used to read as a bad point, so every remaining point was asked. `BatchBreaker` is public. The tools that
+  loop over sites (`wave_qa`, `nationwide_smoke`, the Montana and Oregon builders) stop the same way and exit
+  non-zero.
+
 ## [0.31.0] - 2026-12-15
 
 A small release of checks and fixes. `Bulletin17B` compared with PeakFQ's printed output (PeakFq 5.0's Big Sandy

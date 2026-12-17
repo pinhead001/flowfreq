@@ -198,7 +198,14 @@ class StreamStatsResponseError(ValueError):
     Distinct from a data problem with the request: this means a bug in this module, or
     that the service's response shape changed underneath it, and must fail loudly
     rather than return something that merely resembles a result.
+
+    ``status_code`` is the HTTP status when the service rejected the request outright
+    (``None`` otherwise), so a batch can tell a 403 or 429 refusal from a bad reply.
     """
+
+    def __init__(self, message: str = "", *, status_code: Optional[int] = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
 
 
 class StreamStatsTransportError(requests.RequestException):
@@ -509,6 +516,16 @@ def _extract_point_lat_lon(point: Dict[str, Any]) -> Tuple[Optional[float], Opti
     return lat, lon
 
 
+#: Requests this thread has sent through :func:`_request_with_backoff`. A batch reads it
+#: before and after a point, so a point answered from the cache is not taken as evidence
+#: that the service is working.
+_SENT = threading.local()
+
+
+def _requests_sent() -> int:
+    return int(getattr(_SENT, "count", 0))
+
+
 def _request_with_backoff(
     method: Callable[..., requests.Response],
     url: str,
@@ -535,6 +552,7 @@ def _request_with_backoff(
     """
     last_exc: Optional[BaseException] = None
     for attempt in range(max_retries):
+        _SENT.count = _requests_sent() + 1
         try:
             kwargs: Dict[str, Any] = {"headers": {"User-Agent": USER_AGENT}, "timeout": timeout}
             if params is not None:
@@ -1016,7 +1034,8 @@ def _sshydro_delineation(
     if sshydro_response.status_code == 422:
         raise StreamStatsResponseError(
             f"ss-delineate sshydro request for region {region!r} at "
-            f"({snap.snapped_lat}, {snap.snapped_lon}) was rejected: {sshydro_response.text}"
+            f"({snap.snapped_lat}, {snap.snapped_lon}) was rejected: {sshydro_response.text}",
+            status_code=422,
         )
     sshydro_response.raise_for_status()
     server_used = _resolve_server(sshydro_response, default_server)
@@ -1384,12 +1403,21 @@ BATCH_MAX_CONSECUTIVE_FAILURES: int = 3
 _REFUSAL_STATUS = re.compile(r"(?<!\d)(403|429)(?!\d)")
 
 
-class _BatchBreaker:
+class BatchBreaker:
     """Stops a batch that the service is refusing or failing, instead of asking N times.
+
+    Pass one instance as ``breaker`` to several :func:`batch_get_characteristics` calls
+    (a run done in chunks) and a refusal in one chunk stops the rest. ``stopped`` and
+    ``reason`` say whether and why it stopped.
 
     A 403 or a 429 stops it at once: the service has said no. So do
     :data:`BATCH_MAX_CONSECUTIVE_FAILURES` transport failures in a row. Points not yet
     started are then reported as not attempted, and send nothing.
+
+    One breaker serves a whole run: :func:`batch_estimate_flow_statistics` hands the
+    breaker its delineation stage used to its estimate stage, so a refusal in either
+    stops both. A point answered entirely from the cache sent nothing, so it says nothing
+    about the service and does not reset the failure streak.
     """
 
     def __init__(self) -> None:
@@ -1401,12 +1429,19 @@ class _BatchBreaker:
         if self.reason is not None:
             raise StreamStatsTransportError(f"not attempted: the batch stopped ({self.reason})")
 
-    def record(self, exc: Optional[BaseException]) -> None:
+    @property
+    def stopped(self) -> bool:
+        return self.reason is not None
+
+    def record(self, exc: Optional[BaseException], *, contacted: bool = True) -> None:
         with self._lock:
             if exc is None:
-                self._streak = 0
+                if contacted:
+                    self._streak = 0
                 return
-            status = getattr(getattr(exc, "response", None), "status_code", None)
+            status = getattr(exc, "status_code", None)
+            if status is None:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
             refused = status in (403, 429) or (
                 isinstance(exc, requests.HTTPError) and _REFUSAL_STATUS.search(str(exc))
             )
@@ -1421,7 +1456,12 @@ class _BatchBreaker:
                     )
             else:
                 # A bad point (unsnappable, degenerate) is the point's fault, not the service's.
-                self._streak = 0
+                if contacted:
+                    self._streak = 0
+
+
+def _not_attempted(exc: BaseException) -> bool:
+    return str(exc).startswith("not attempted")
 
 
 def batch_get_characteristics(
@@ -1433,6 +1473,7 @@ def batch_get_characteristics(
     validate_regions: bool = True,
     timeout: float = 60.0,
     include_polygon: bool = True,
+    breaker: Optional[BatchBreaker] = None,
 ) -> Tuple[Dict[str, WatershedCharacteristics], Dict[str, str]]:
     """Delineate and fetch characteristics for many pour points (FR-7).
 
@@ -1465,6 +1506,9 @@ def batch_get_characteristics(
         Per-request timeout in seconds, passed through to every point.
     include_polygon : bool
         Passed through to :func:`delineate_and_get_characteristics`.
+    breaker : BatchBreaker, optional
+        Shared across calls, so a run made of several batches stops as one. A new one per
+        call by default. Once it has stopped, every point is reported as not attempted.
 
     Returns
     -------
@@ -1491,10 +1535,32 @@ def batch_get_characteristics(
                     f"StreamStats' known region codes"
                 )
 
-    breaker = _BatchBreaker()
+    return _batch_characteristics(
+        points,
+        breaker=breaker if breaker is not None else BatchBreaker(),
+        workers=workers,
+        cache=cache,
+        characteristic_codes=characteristic_codes,
+        timeout=timeout,
+        include_polygon=include_polygon,
+    )
+
+
+def _batch_characteristics(
+    points: Sequence[Tuple[str, str, float, float]],
+    *,
+    breaker: BatchBreaker,
+    workers: int,
+    cache: Optional[StreamStatsCache],
+    characteristic_codes: Optional[Sequence[str]],
+    timeout: float,
+    include_polygon: bool,
+) -> Tuple[Dict[str, WatershedCharacteristics], Dict[str, str]]:
+    """:func:`batch_get_characteristics` past its argument checks, on a given breaker."""
 
     def _one(region: str, lat: float, lon: float) -> WatershedCharacteristics:
         breaker.check()
+        sent = _requests_sent()
         try:
             result = delineate_and_get_characteristics(
                 region,
@@ -1506,9 +1572,10 @@ def batch_get_characteristics(
                 include_polygon=include_polygon,
             )
         except Exception as exc:
-            breaker.record(exc)
+            if not _not_attempted(exc):
+                breaker.record(exc, contacted=_requests_sent() > sent)
             raise
-        breaker.record(None)
+        breaker.record(None, contacted=_requests_sent() > sent)
         return result
 
     results: Dict[str, WatershedCharacteristics] = {}
@@ -1763,7 +1830,8 @@ def _bylocation(nss_region: str, geometry: Dict[str, Any], timeout: float) -> Li
     if response.status_code >= 400:
         raise StreamStatsResponseError(
             f"NSS bylocation for region {nss_region!r} was rejected "
-            f"({response.status_code}): {response.text}"
+            f"({response.status_code}): {response.text}",
+            status_code=response.status_code,
         )
     try:
         data = response.json()
@@ -2227,7 +2295,8 @@ def estimate_flow_statistics(
     if estimate_response.status_code >= 400:
         raise StreamStatsResponseError(
             f"NSS estimate request for region {region!r} was rejected "
-            f"({estimate_response.status_code}): {estimate_response.text}"
+            f"({estimate_response.status_code}): {estimate_response.text}",
+            status_code=estimate_response.status_code,
         )
     try:
         results = estimate_response.json()
@@ -2349,20 +2418,22 @@ def batch_estimate_flow_statistics(
         (:func:`batch_get_characteristics`'s own errors) or whose estimate call
         itself failed outright.
     """
+    breaker = BatchBreaker()
     characteristics_by_point, errors = batch_get_characteristics(
         points,
         concurrency=concurrency,
         cache=cache,
         validate_regions=validate_regions,
         timeout=timeout,
+        breaker=breaker,
     )
 
     region_by_point = {point_id: region for point_id, region, _, _ in points}
     estimates: Dict[str, List[RegionFlowEstimates]] = {}
     skipped: Dict[str, Dict[str, str]] = {}
 
-    breaker = _BatchBreaker()
     for point_id, watershed in characteristics_by_point.items():
+        sent = _requests_sent()
         try:
             breaker.check()
             region_estimates, point_skipped = estimate_flow_statistics(
@@ -2377,10 +2448,10 @@ def batch_estimate_flow_statistics(
             estimates[point_id] = region_estimates
             if point_skipped:
                 skipped[point_id] = point_skipped
-            breaker.record(None)
+            breaker.record(None, contacted=_requests_sent() > sent)
         except Exception as e:
-            if not str(e).startswith("not attempted"):
-                breaker.record(e)
+            if not _not_attempted(e):
+                breaker.record(e, contacted=_requests_sent() > sent)
             errors[point_id] = str(e)
 
     return estimates, skipped, errors

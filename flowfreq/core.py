@@ -21,6 +21,26 @@ FLOW_QMAX = 1e20
 #: peakfq's ``Qmin``: the flow standing for "no lower bound" (and for zero).
 FLOW_QMIN = 1e-20
 
+
+def normalize_site_no(site_no: object) -> str:
+    """A USGS station number as USGS writes it: at least eight digits, leading zeros kept.
+
+    A number that lost its leading zero on the way in -- an integer, a spreadsheet
+    column, ``"1019000"`` -- gets it back, so it matches the tables keyed by the
+    canonical number (the regulation screen, the gage catalog, NWIS). A ``USGS-``
+    prefix (the Water Data API's form) is dropped. Anything that is not a station
+    number is returned stripped and otherwise unchanged.
+    """
+    if isinstance(site_no, float) and site_no.is_integer():
+        site_no = int(site_no)
+    text = str(site_no).strip()
+    if text.upper().startswith("USGS-"):
+        text = text[5:]
+    if text.isdigit() and len(text) < 8:
+        return text.zfill(8)
+    return text
+
+
 #: A ``perception_thresholds`` value: the lower bound alone (upper ``Qmax``), or
 #: a ``(lower, upper)`` pair.
 PerceptionBound = Union[float, Tuple[float, float]]
@@ -282,6 +302,10 @@ class FrequencyResults:
     #: counts perception-threshold gap years and historic or interval rows
     #: under it. ``None`` when the producer does not report it.
     n_mgbt_outliers: Optional[int] = None
+    #: How the confidence limits were computed: ``bulletin17c.CI_SYMMETRIC``,
+    #: ``CI_ASYMMETRIC``, ``CI_ASYMMETRIC_UNCONVERGED`` or ``CI_SYMMETRIC_FALLBACK``.
+    #: ``None`` when the producer does not report it.
+    ci_method: Optional[str] = None
 
 
 @dataclass
@@ -371,13 +395,13 @@ def assign_year_label(dates: pd.DatetimeIndex, year_type: str) -> np.ndarray:
     raise ValueError(f"year_type must be one of {YEAR_TYPES}, got {year_type!r}")
 
 
-#: Maximum absolute skew coefficient considered physically valid for LP3
-#: fitting, matching the domain of the Bulletin 17B/17C Appendix 3
-#: frequency-factor tables. Skew estimates are clipped to this range
-#: because the gamma-moment machinery used by EMA becomes numerically degenerate
-#: (shape parameter alpha = 4/skew**2 collapses toward 0) well before
-#: this bound, and no real annual-peak record legitimately produces a
-#: station skew this extreme.
+#: Bound on the skew of the Method of Moments, low-flow fits and the EMA's
+#: starting value: the domain of the Bulletin 17B/17C Appendix 3 frequency-factor
+#: tables. The EMA itself is not clipped to it: it follows ``emafit.f``, which
+#: floors the skew at -1.41 (``bulletin17c.EMA_MIN_SKEW``) and has no upper
+#: bound, and real records exceed +3 (USGS 03134000, Jerome Fork at
+#: Jeromeville OH, 3.605 in peakfq's own HU0405 test output). ``kfactor`` is
+#: not clipped either.
 MAX_ABS_SKEW: float = 3.0
 
 #: Smallest AEP, and complement of the largest, that :func:`kfactor` computes.
@@ -385,7 +409,7 @@ MAX_ABS_SKEW: float = 3.0
 #: returns 9e99 above a non-exceedance probability of 0.999999999 and 0 below
 #: 1e-9, so past 1e-9 in either tail the frequency factor is about 1e99 or is
 #: pinned at the bound ``2/|skew|``. Down to 1e-8 it is exact to 3e-5 at every
-#: skew in ``[-MAX_ABS_SKEW, MAX_ABS_SKEW]``.
+#: skew in ``[-3, 3]``.
 KFACTOR_MIN_AEP: float = 1e-8
 
 
@@ -411,7 +435,8 @@ def kfactor(skew: float, aep: float) -> float:
     Parameters
     ----------
     skew : float
-        Skew coefficient, clipped to ``[-MAX_ABS_SKEW, MAX_ABS_SKEW]``.
+        Skew coefficient. Not clipped, as ``qP3`` does not clip it: this matches
+        the Fortran to 1e-7 at skews out to +/-10.
     aep : float
         Annual exceedance probability, in
         ``[KFACTOR_MIN_AEP, 1 - KFACTOR_MIN_AEP]``. NaN gives NaN, which
@@ -437,8 +462,7 @@ def kfactor(skew: float, aep: float) -> float:
             "where the Pearson III frequency factor cannot be computed: the inverse "
             "incomplete gamma of emafit.f's qP3 is clamped past 1e-9 in either tail."
         )
-    skew = max(-MAX_ABS_SKEW, min(MAX_ABS_SKEW, float(skew)))
-    return float(q_p3(1.0 - aep, np.array([0.0, 1.0, skew])))
+    return float(q_p3(1.0 - aep, np.array([0.0, 1.0, float(skew)])))
 
 
 def kfactor_skew_derivative(skew: float, aep: float, h: float = 1e-4) -> float:

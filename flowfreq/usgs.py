@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 import requests
 
+from flowfreq.core import normalize_site_no
 from flowfreq.peak_sources import DEFAULT_BACKEND
 
 logger = logging.getLogger(__name__)
@@ -141,7 +142,7 @@ class GageAttributes:
         if cls._data is None or cls._data.empty:
             cls()  # Initialize if needed
 
-        site_no = str(site_no).zfill(8)
+        site_no = normalize_site_no(site_no)
         if cls._data is not None and site_no in cls._data.index:
             row = cls._data.loc[site_no]
             return row.to_dict()
@@ -274,7 +275,7 @@ class USGSgage:
     DEFAULT_START_DATE: ClassVar[str] = "1850-01-01"
 
     def __init__(self, site_no: str):
-        self._site_no = str(site_no).zfill(8)
+        self._site_no = normalize_site_no(site_no)
         self._site_name: Optional[str] = None
         self._drainage_area: Optional[float] = None
         self._daily_data: Optional[pd.DataFrame] = None
