@@ -9,6 +9,7 @@ gives the same report without the network.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
@@ -96,6 +97,30 @@ class SectionSpec:
         )
 
 
+def _encode_infinite_thresholds(data: Dict[str, Any]) -> Dict[str, Any]:
+    """``data`` with each infinite perception ``threshold_cfs`` written as "inf"."""
+    out = dict(data)
+    sections = []
+    for section in data.get("sections", []):
+        options = section.get("options")
+        rows = options.get("perception_thresholds") if isinstance(options, dict) else None
+        if isinstance(rows, list):
+            rows = [
+                (
+                    {**r, "threshold_cfs": "inf"}
+                    if isinstance(r, dict)
+                    and isinstance(r.get("threshold_cfs"), float)
+                    and r["threshold_cfs"] == math.inf
+                    else r
+                )
+                for r in rows
+            ]
+            section = {**section, "options": {**options, "perception_thresholds": rows}}
+        sections.append(section)
+    out["sections"] = sections
+    return out
+
+
 @dataclass
 class ReportSpec:
     """A report: its title block and its sections, in order.
@@ -160,8 +185,15 @@ class ReportSpec:
         )
 
     def to_json(self) -> str:
-        """JSON text. Raises ``ValueError`` if an option holds NaN or a non-JSON value."""
-        return json.dumps(self.to_dict(), indent=1, ensure_ascii=False, allow_nan=False) + "\n"
+        """JSON text. Raises ``ValueError`` if an option holds NaN or a non-JSON value.
+
+        An infinite perception threshold (``threshold_cfs``: "no upper bound", in a
+        ``gaged_ffa`` or ``b17b_ffa`` section) is written as the string ``"inf"``, since
+        strict JSON has no infinity. The section options read it back as they read a number:
+        ``float("inf")`` is infinite. The report's own options are left as they are.
+        """
+        data = _encode_infinite_thresholds(self.to_dict())
+        return json.dumps(data, indent=1, ensure_ascii=False, allow_nan=False) + "\n"
 
     @classmethod
     def from_json(cls, text: str) -> "ReportSpec":

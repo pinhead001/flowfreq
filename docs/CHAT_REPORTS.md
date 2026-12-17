@@ -109,7 +109,8 @@ has a narrative is never replaced.
 `run_ffa` takes `peaks` you type in (columns `water_year` and `peak_flow_cfs`, optionally
 `qualification_code` and `peak_date`) in place of a download, with or without a `site_no`,
 and `site_name` to name the site; `perception_thresholds`, each with `start_year`,
-`end_year` and `threshold_cfs`; and `regional_skew_state` (with `regional_skew_region`
+`end_year` and `threshold_cfs` (an infinite one, meaning no upper bound, is saved in the
+`.json` specification as the string `"inf"` and read back as infinite); and `regional_skew_state` (with `regional_skew_region`
 where the state has several) for the regional skew on file for a state. Without `site_no`,
 `skew="regional"` needs `regional_skew_state` or `regional_skew` and `regional_skew_se`.
 `estimate_ungaged` takes `aeps`, `weighting_space` (`"linear"`, the default, or `"log"`),
