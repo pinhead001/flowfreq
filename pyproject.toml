@@ -48,10 +48,18 @@ dependencies = [
     # fail. These are each package's first release with a cp311 wheel;
     # verified with `pip download --python-version {3.11,3.12,3.13,3.14}
     # --only-binary=:all:` against each floor, resolving cleanly on all four.
+    # pandas and scipy were later raised past that, because flowfreq itself
+    # needs newer ones: on pandas 1.5.0 and scipy 1.9.2 run_ffa raised
+    # AttributeError ('SpearmanrResult' object has no attribute 'statistic',
+    # stationarity.py; scipy 1.10) and the regime metrics TypeError
+    # (groupby.apply(include_groups=False), regime.py; pandas 2.2). numpy stays:
+    # pandas 2.2.0 itself asks for numpy>=1.23.2 on Python 3.11. The CI job
+    # `Lowest dependencies` installs exactly these floors, so the next one that
+    # goes stale fails there.
     "numpy>=1.23.2",
-    "pandas>=1.5.0",
+    "pandas>=2.2",
     "matplotlib>=3.6.1",
-    "scipy>=1.9.2",
+    "scipy>=1.10",
     # >=2.33.0: closes every requests CVE found in the pre-publish security
     # review -- 2.31.0's Proxy-Authorization header leak on cross-origin
     # redirect, 2.32.4's .netrc credential leak via crafted URL parsing, and

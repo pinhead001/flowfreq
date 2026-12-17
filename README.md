@@ -78,7 +78,8 @@ Or install a released version straight from GitHub:
 pip install git+https://github.com/pinhead001/flowfreq@v0.31.1
 ```
 
-**Dependencies:** `numpy`, `pandas`, `matplotlib`, `scipy`, `requests`, `click`, `pyarrow`.
+**Dependencies:** `numpy`, `pandas` (2.2 or later), `matplotlib`, `scipy` (1.10 or later), `requests`, `click`,
+`pyarrow`, `mpmath`.
 Word reports need the `report` extra: `pip install "flowfreq[report]"` (python-docx).
 The chat server needs the `mcp` extra: `pip install "flowfreq[mcp]"` (mcp 2.x and python-docx).
 
