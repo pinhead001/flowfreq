@@ -232,6 +232,15 @@ class StreamStatsResponseError(ValueError):
         self.status_code = status_code
 
 
+class StreamStatsBadReplyError(StreamStatsResponseError):
+    """The service answered (HTTP 2xx) with a body that is not JSON, or not the shape that
+    request always returns: a maintenance page, ``null``, an error object.
+
+    That is the service failing rather than the point being bad, so :class:`BatchBreaker`
+    counts it with the transport failures, and enough of them in a row stop a batch.
+    """
+
+
 class StreamStatsTransportError(requests.RequestException):
     """A transport failure, timeout, or 5xx persisted after retrying. Retryable."""
 
@@ -705,10 +714,16 @@ def snap_point(region: str, lat: float, lon: float, *, timeout: float = 45.0) ->
     try:
         data = response.json()
     except ValueError as exc:
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"Snap response for region {region!r} at ({lat}, {lon}) was not valid JSON"
         ) from exc
 
+    if not isinstance(data, dict) or "couldSnap" not in data:
+        # {"message": "Endpoint request timed out"} is the gateway's, not a verdict on the point.
+        raise StreamStatsBadReplyError(
+            f"Snap response for region {region!r} at ({lat}, {lon}) carried no couldSnap: "
+            f"{data!r}"[:500]
+        )
     could_snap = bool(data.get("couldSnap", False))
     if not could_snap:
         raise UnsnappablePointError(
@@ -717,9 +732,11 @@ def snap_point(region: str, lat: float, lon: float, *, timeout: float = 45.0) ->
         )
 
     output = data.get("output") or {}
-    snapped_lat, snapped_lon = _extract_point_lat_lon(output)
+    snapped_lat, snapped_lon = (
+        _extract_point_lat_lon(output) if isinstance(output, dict) else (None, None)
+    )
     if snapped_lat is None or snapped_lon is None:
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"Snap response for region {region!r} reported couldSnap=true but no "
             f"usable output coordinates: {data!r}"
         )
@@ -864,7 +881,7 @@ def _extract_global_watershed(sshydro_data: Dict[str, Any]) -> Dict[str, Any]:
         collections = sshydro_data["bcrequest"]["wsresp"]["featurecollection"]
         entries = collections[0]
     except (KeyError, IndexError, TypeError) as exc:
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             "ss-delineate sshydro response carried no bcrequest.wsresp.featurecollection "
             "to take the watershed polygon from"
         ) from exc
@@ -984,9 +1001,13 @@ def _parse_characteristics(hydro_data: Any) -> Tuple[Dict[str, Characteristic], 
     elif isinstance(hydro_data, list):
         items = hydro_data
     else:
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"ss-hydro response was neither a list nor a dict with 'parameters': "
             f"{type(hydro_data).__name__}"
+        )
+    if not isinstance(items, list):
+        raise StreamStatsBadReplyError(
+            f"ss-hydro 'parameters' was a {type(items).__name__}, not a list"
         )
 
     characteristics: Dict[str, Characteristic] = {}
@@ -1067,9 +1088,14 @@ def _sshydro_delineation(
     try:
         sshydro_data = sshydro_response.json()
     except ValueError as exc:
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"ss-delineate sshydro response for region {region!r} was not valid JSON"
         ) from exc
+    if not isinstance(sshydro_data, dict):
+        raise StreamStatsBadReplyError(
+            f"ss-delineate sshydro response for region {region!r} was a "
+            f"{type(sshydro_data).__name__}, not an object"
+        )
 
     warnings = _find_warning_msgs(sshydro_data)
     advisories = [w for w in warnings if _is_advisory(w)]
@@ -1300,7 +1326,7 @@ def delineate_and_get_characteristics(
 
     bcrequest = sshydro_data.get("bcrequest")
     if not bcrequest:
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"ss-delineate sshydro response for region {region!r} carried no "
             f"bcrequest payload to pass to ss-hydro: {sshydro_data!r}"
         )
@@ -1345,7 +1371,7 @@ def delineate_and_get_characteristics(
     try:
         hydro_data = hydro_response.json()
     except ValueError as exc:
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"ss-hydro response for region {region!r} was not valid JSON"
         ) from exc
 
@@ -1410,9 +1436,9 @@ def list_regions(*, timeout: float = 30.0) -> List[Dict[str, Any]]:
     try:
         data = response.json()
     except ValueError as exc:
-        raise StreamStatsResponseError("Regions list response was not valid JSON") from exc
+        raise StreamStatsBadReplyError("Regions list response was not valid JSON") from exc
     if not isinstance(data, list):
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"Expected a list of regions from {url}, got {type(data).__name__}"
         )
     return data
@@ -1423,6 +1449,16 @@ BATCH_MAX_CONSECUTIVE_FAILURES: int = 3
 _REFUSAL_STATUS = re.compile(r"(?<!\d)(403|429)(?!\d)")
 
 
+def _is_refusal(exc: BaseException) -> bool:
+    """Whether a failed request was StreamStats refusing it: HTTP 403 or 429."""
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    return status in (403, 429) or bool(
+        isinstance(exc, requests.HTTPError) and _REFUSAL_STATUS.search(str(exc))
+    )
+
+
 class BatchBreaker:
     """Stops a batch that the service is refusing or failing, instead of asking N times.
 
@@ -1431,8 +1467,10 @@ class BatchBreaker:
     ``reason`` say whether and why it stopped.
 
     A 403 or a 429 stops it at once: the service has said no. So do
-    :data:`BATCH_MAX_CONSECUTIVE_FAILURES` transport failures in a row. Points not yet
-    started are then reported as not attempted, and send nothing.
+    :data:`BATCH_MAX_CONSECUTIVE_FAILURES` service failures in a row: transport failures,
+    and HTTP 200 replies that are not JSON or not the expected shape
+    (:class:`StreamStatsBadReplyError`). Points not yet started are then reported as not
+    attempted, and send nothing.
 
     One breaker serves a whole run: :func:`batch_estimate_flow_statistics` hands the
     breaker its delineation stage used to its estimate stage, so a refusal in either
@@ -1459,15 +1497,12 @@ class BatchBreaker:
                 if contacted:
                     self._streak = 0
                 return
-            status = getattr(exc, "status_code", None)
-            if status is None:
-                status = getattr(getattr(exc, "response", None), "status_code", None)
-            refused = status in (403, 429) or (
-                isinstance(exc, requests.HTTPError) and _REFUSAL_STATUS.search(str(exc))
-            )
-            if refused:
+            if _is_refusal(exc):
                 self.reason = self.reason or f"StreamStats refused a request: {exc}"
-            elif isinstance(exc, (StreamStatsTransportError, requests.RequestException)):
+            elif isinstance(
+                exc,
+                (StreamStatsTransportError, requests.RequestException, StreamStatsBadReplyError),
+            ):
                 self._streak += 1
                 if self._streak >= BATCH_MAX_CONSECUTIVE_FAILURES:
                     self.reason = self.reason or (
@@ -1856,11 +1891,11 @@ def _bylocation(nss_region: str, geometry: Dict[str, Any], timeout: float) -> Li
     try:
         data = response.json()
     except ValueError as exc:
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"NSS bylocation response for region {nss_region!r} was not valid JSON"
         ) from exc
     if not isinstance(data, list):
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"Expected a list of regression regions from {url}, got {type(data).__name__}"
         )
     return data
@@ -1920,10 +1955,14 @@ def locate_regression_regions(
     data: List[Any] = list(_bylocation(region, geometry, timeout))
     for extra in NSS_EXTRA_REGIONS.get(region.upper(), ()):
         # An extra region is a study inside the state, not the state's own answer: a
-        # failure there is logged and the state's own regions are still returned.
+        # failure there (a rejected request, a bad reply, a timeout, a reset or a 5xx) is
+        # logged and the state's own regions are still returned. A refusal (403, 429) is
+        # the service saying no to this client, so it is raised for the batch stop to see.
         try:
             data.extend(_bylocation(extra, geometry, timeout))
-        except StreamStatsResponseError as exc:
+        except (StreamStatsResponseError, StreamStatsTransportError) as exc:
+            if _is_refusal(exc):
+                raise
             logger.warning("NSS region %s bylocation failed, skipped: %s", extra, exc)
 
     located: List[RegressionRegionLocation] = []
@@ -1988,9 +2027,9 @@ def list_statistic_groups(
     try:
         data = response.json()
     except ValueError as exc:
-        raise StreamStatsResponseError("Statistic groups response was not valid JSON") from exc
+        raise StreamStatsBadReplyError("Statistic groups response was not valid JSON") from exc
     if not isinstance(data, list):
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"Expected a list of statistic groups from {url}, got {type(data).__name__}"
         )
     return data
@@ -2004,9 +2043,14 @@ _GROUP_CODES_BY_ID: Dict[Any, str] = {}
 def _statistic_group_codes_by_id(timeout: float) -> Dict[Any, str]:
     """NSS statistic-group ids to codes, read once per process."""
     if not _GROUP_CODES_BY_ID:
-        _GROUP_CODES_BY_ID.update(
-            {g["id"]: g["code"] for g in list_statistic_groups(timeout=timeout)}
-        )
+        groups = list_statistic_groups(timeout=timeout)
+        try:
+            by_id = {g["id"]: g["code"] for g in groups}
+        except (KeyError, TypeError) as exc:
+            raise StreamStatsBadReplyError(
+                f"NSS statistic groups entry without id/code: {exc!r}"
+            ) from exc
+        _GROUP_CODES_BY_ID.update(by_id)
     return _GROUP_CODES_BY_ID
 
 
@@ -2074,19 +2118,33 @@ def _fetch_citations(region_ids: Sequence[int], *, timeout: float) -> Dict[int, 
     try:
         data = response.json()
     except ValueError as exc:
-        raise StreamStatsResponseError("NSS citations response was not valid JSON") from exc
+        raise StreamStatsBadReplyError("NSS citations response was not valid JSON") from exc
     if not isinstance(data, list):
-        raise StreamStatsResponseError(f"Expected a list of citations, got {type(data).__name__}")
-    return {
-        int(c["id"]): RegressionCitation(
-            citation_id=int(c["id"]),
-            title=str(c.get("title", "")),
-            author=str(c.get("author", "")),
-            citation_url=str(c.get("citationURL", "")),
-            last_year_of_data=c.get("lastYearOfData"),
-        )
-        for c in data
-    }
+        raise StreamStatsBadReplyError(f"Expected a list of citations, got {type(data).__name__}")
+    try:
+        return {
+            int(c["id"]): RegressionCitation(
+                citation_id=int(c["id"]),
+                title=str(c.get("title", "")),
+                author=str(c.get("author", "")),
+                citation_url=str(c.get("citationURL", "")),
+                last_year_of_data=c.get("lastYearOfData"),
+            )
+            for c in data
+        }
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        raise StreamStatsBadReplyError(f"NSS citations entry without an id: {exc!r}") from exc
+
+
+def _check_scenarios(scenarios: List[Any], what: str) -> None:
+    """Raise :class:`StreamStatsBadReplyError` unless every scenario is an object whose
+    ``regressionRegions`` is a list of objects (a missing key is an empty list)."""
+    for scenario in scenarios:
+        regions = scenario.get("regressionRegions", []) if isinstance(scenario, dict) else None
+        if not isinstance(regions, list) or not all(isinstance(rr, dict) for rr in regions):
+            raise StreamStatsBadReplyError(
+                f"{what}: a scenario without a list of regressionRegions: {scenario!r}"[:500]
+            )
 
 
 def _parse_region_results(rr: Dict[str, Any]) -> Dict[str, FlowStatisticEstimate]:
@@ -2245,14 +2303,15 @@ def estimate_flow_statistics(
     try:
         templates = templates_response.json()
     except ValueError as exc:
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"NSS scenario-template response for region {region!r} was not valid JSON"
         ) from exc
     if not isinstance(templates, list):
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"Expected a list of scenario templates for region {region!r}, got "
             f"{type(templates).__name__}"
         )
+    _check_scenarios(templates, f"NSS scenario templates for region {region!r}")
 
     skipped: Dict[str, str] = {}
     to_submit: List[Dict[str, Any]] = []
@@ -2321,14 +2380,15 @@ def estimate_flow_statistics(
     try:
         results = estimate_response.json()
     except ValueError as exc:
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"NSS estimate response for region {region!r} was not valid JSON"
         ) from exc
     if not isinstance(results, list):
-        raise StreamStatsResponseError(
+        raise StreamStatsBadReplyError(
             f"Expected a list of scenario results for region {region!r}, got "
             f"{type(results).__name__}"
         )
+    _check_scenarios(results, f"NSS estimate for region {region!r}")
 
     parsed: List[Tuple[Optional[int], RegionFlowEstimates]] = []
     region_ids: List[int] = []
