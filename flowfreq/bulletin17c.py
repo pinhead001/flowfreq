@@ -259,6 +259,48 @@ def _emafit_monotone_step(values: np.ndarray, aep: np.ndarray) -> np.ndarray:
     return np.asarray(x[::-1][inverse.reshape(-1)], dtype=float)
 
 
+def _require_regional_skew_pair(
+    regional_skew: Optional[float],
+    regional_skew_mse: Optional[float],
+    *,
+    generalized_ok: bool,
+) -> None:
+    """Refuse a regional skew the fit would misread.
+
+    Refused: half of the pair (a skew without an MSE was silently ignored, and an MSE
+    without a skew narrowed the confidence limits); a NaN or infinite skew; a NaN MSE;
+    and an MSE of zero, which ``emafitpr`` cannot take (it stops the process with
+    ``ERROR STOP`` in ``CHOL33``). A negative MSE is ``emafitpr``'s generalized-skew
+    encoding (the skew used as is, with MSE ``-value``), which only the Fortran engine
+    has; it is refused unless *generalized_ok*. An MSE above 1e10 is its station-only
+    encoding and is accepted.
+    """
+    if (regional_skew is None) != (regional_skew_mse is None):
+        raise ValueError(
+            "regional_skew and regional_skew_mse go together: got regional_skew="
+            f"{regional_skew} and regional_skew_mse={regional_skew_mse}. Give both to "
+            "weight a regional skew, or neither for the station skew alone."
+        )
+    if regional_skew is None or regional_skew_mse is None:
+        return
+    if not np.isfinite(float(regional_skew)):
+        raise ValueError(f"regional_skew must be a finite number, got {regional_skew}")
+    mse = float(regional_skew_mse)
+    if np.isnan(mse):
+        raise ValueError("regional_skew_mse is NaN")
+    if mse == 0.0:
+        raise ValueError(
+            "regional_skew_mse must be positive, got 0: a regional skew with no error "
+            "cannot be weighted, and peakfq's emafitpr stops the process on it"
+        )
+    if mse < 0.0 and not generalized_ok:
+        raise ValueError(
+            f"regional_skew_mse of {mse} is emafitpr's generalized-skew encoding (the skew "
+            f"used unweighted, MSE {-mse}); only engine='fortran' has that path. Pass a "
+            "positive MSE to weight the regional skew."
+        )
+
+
 #: How a fit's confidence limits were computed (``FrequencyResults.ci_method``, and the
 #: ``ci_method`` entry of the limits frame's ``attrs``). The Method of Moments and
 #: Bulletin 17B use the symmetric approximation by design.
@@ -291,10 +333,7 @@ class FloodFrequencyAnalysis(ABC):
         regional_skew: Optional[float] = None,
         regional_skew_mse: Optional[float] = None,
     ):
-        if regional_skew is not None and not np.isfinite(float(regional_skew)):
-            raise ValueError(f"regional_skew must be a finite number, got {regional_skew}")
-        if regional_skew_mse is not None and np.isnan(float(regional_skew_mse)):
-            raise ValueError("regional_skew_mse is NaN")
+        _require_regional_skew_pair(regional_skew, regional_skew_mse, generalized_ok=False)
         self._peak_flows = np.array(peak_flows)
         self._peak_flows = self._peak_flows[~np.isnan(self._peak_flows)]
         self._n_zeros = int(np.sum(self._peak_flows == 0))
@@ -2396,10 +2435,9 @@ class Bulletin17C:
     ):
         if water_years is not None:
             _require_whole_years(np.asarray(water_years))
-        if regional_skew is not None and not np.isfinite(float(regional_skew)):
-            raise ValueError(f"regional_skew must be a finite number, got {regional_skew}")
-        if regional_skew_mse is not None and np.isnan(float(regional_skew_mse)):
-            raise ValueError("regional_skew_mse is NaN")
+        # A negative MSE (emafitpr's generalized skew) is checked by run_analysis: the
+        # Fortran engine takes it, and psf_convert passes it for SkewOpt Generalized.
+        _require_regional_skew_pair(regional_skew, regional_skew_mse, generalized_ok=True)
         self._peak_flows = np.array(peak_flows)
         self._interval_peaks = interval_peaks
         self._historical_interval_peaks = historical_interval_peaks
@@ -2531,6 +2569,9 @@ class Bulletin17C:
             )
             return self._results
 
+        _require_regional_skew_pair(
+            self._regional_skew, self._regional_skew_mse, generalized_ok=False
+        )
         self._fortran_reference = None
         self._fortran_arrays = None
         if method == AnalysisMethod.MOM:

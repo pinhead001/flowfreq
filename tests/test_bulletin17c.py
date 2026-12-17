@@ -528,10 +528,10 @@ class TestRegionalSkewInTheFixedPoint:
         ema = self._big_sandy(regional_skew=None, regional_skew_mse=None)._analyzer
         assert ema._regional_skew_equivalent_years(3.7, 0.09, 0.0066, 84) == 0.0
 
-    @pytest.mark.parametrize("mse", [0.0, 1e11])
-    def test_generalized_and_station_only_get_no_pseudo_observations(self, mse):
-        """MSE 0 is 'generalized, no error'; >= 1e10 is station-only."""
-        ema = self._big_sandy(regional_skew_mse=mse)._analyzer
+    def test_station_only_gets_no_pseudo_observations(self):
+        """An MSE of 1e10 or more is emafitpr's station-only encoding. (MSE 0, its
+        'generalized, no error', is refused: emafitpr stops the process on it.)"""
+        ema = self._big_sandy(regional_skew_mse=1e11)._analyzer
         assert ema._regional_skew_equivalent_years(3.7, 0.09, 0.0066, 84) == 0.0
 
     def test_bias_correction_applies_to_exact_peaks_only(self):
@@ -1241,3 +1241,59 @@ class TestMonotoneConfidenceLimits:
         assert _emafit_monotone_step(values, aep).tolist() == [2.0, 2.0, 2.5, 2.5, 4.0]
         # The same values given rare-first come back the same, in that order.
         assert _emafit_monotone_step(values[::-1], aep[::-1]).tolist() == [4.0, 2.5, 2.5, 2.0, 2.0]
+
+
+class TestRegionalSkewPairRefused:
+    """A regional skew MSE of zero, or half of the skew/MSE pair, used to pass.
+
+    An MSE of zero ends the Python process in the Fortran engine (``ERROR STOP`` in
+    ``CHOL33``); a skew without an MSE was silently ignored, and an MSE without a skew
+    narrowed the confidence limits. ``run_ffa`` and reports already refuse all three.
+    """
+
+    FLOWS = np.array([1200.0, 3400.0, 2100.0, 5600.0, 980.0, 2500.0, 4100.0, 1800.0] * 3)
+    YEARS = np.arange(1990, 2014)
+
+    @pytest.mark.parametrize("mse", [0.0, -0.0])
+    def test_a_zero_mse_is_refused(self, mse):
+        with pytest.raises(ValueError, match="regional_skew_mse"):
+            Bulletin17C(self.FLOWS, self.YEARS, regional_skew=-0.1, regional_skew_mse=mse)
+
+    @pytest.mark.parametrize(
+        "kwargs", [dict(regional_skew=-0.1), dict(regional_skew_mse=0.12)]
+    )  # fmt: skip
+    def test_half_of_the_pair_is_refused(self, kwargs):
+        with pytest.raises(ValueError, match="together"):
+            Bulletin17C(self.FLOWS, self.YEARS, **kwargs)
+
+    @pytest.mark.parametrize("cls", [ExpectedMomentsAlgorithm, MethodOfMoments])
+    @pytest.mark.parametrize(
+        "kwargs",
+        [dict(regional_skew=-0.1, regional_skew_mse=0.0),
+         dict(regional_skew=-0.1, regional_skew_mse=-0.09),
+         dict(regional_skew=-0.1),
+         dict(regional_skew_mse=0.12)],
+    )  # fmt: skip
+    def test_the_native_analyzers_refuse_them_too(self, cls, kwargs):
+        with pytest.raises(ValueError, match="regional_skew"):
+            cls(self.FLOWS, **kwargs)
+
+    def test_a_negative_mse_is_refused_by_the_native_engine(self):
+        """A negative MSE is emafitpr's generalized-skew encoding, which only the Fortran
+        engine has (``psf_convert`` passes it on purpose for ``SkewOpt Generalized``)."""
+        b = Bulletin17C(self.FLOWS, self.YEARS, regional_skew=-0.1, regional_skew_mse=-0.09)
+        with pytest.raises(ValueError, match="generalized"):
+            b.run_analysis()
+        with pytest.raises(ValueError, match="generalized"):
+            b.run_analysis(method="mom")
+
+    def test_the_station_only_encoding_still_fits(self):
+        b = Bulletin17C(self.FLOWS, self.YEARS, regional_skew=0.0, regional_skew_mse=1e11)
+        r = b.run_analysis()
+        assert r.skew_used == pytest.approx(r.skew_station, abs=1e-6)
+
+    def test_the_fortran_engine_still_takes_the_generalized_encoding(self):
+        pytest.importorskip("flowfreq.peakfqr", exc_type=ImportError)
+        b = Bulletin17C(self.FLOWS, self.YEARS, regional_skew=-0.1, regional_skew_mse=-0.09)
+        r = b.run_analysis(engine="fortran")
+        assert r.skew_used == pytest.approx(-0.1, abs=1e-6)
