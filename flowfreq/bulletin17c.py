@@ -205,6 +205,12 @@ def _mseg(n: int, skew: float) -> float:
     return float(10.0 ** (a - b * np.log10(n / 10.0)))
 
 
+#: ``emafit.f``'s ``momsadj`` floor on the EMA skew (``sk141``): applied to every
+#: iterate of the moment fixed point. Its comment gives the reason: with negative
+#: skew and left-censored data the EMA can otherwise diverge.
+EMA_MIN_SKEW: float = -1.41
+
+
 class FloodFrequencyAnalysis(ABC):
     """Abstract base class for flood frequency analysis methods."""
 
@@ -1653,7 +1659,11 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
             sigma3 = new_std**3
             rg = self._regional_skew if self._regional_skew is not None else 0.0
             new_skew = (c3 * se3 + sc3 + n_regional * rg * sigma3) / ((n + n_regional) * sigma3)
-            new_skew = float(np.clip(new_skew, -MAX_ABS_SKEW, MAX_ABS_SKEW))
+            # emafit.f's momsadj (line 1487), applied to every iterate (line 1273): the
+            # skew never goes below -1.41, and there is no upper bound. Without the floor
+            # a strongly negative record converged to skews near -3 and a curve whose
+            # upper bound sat below its own largest peak.
+            new_skew = max(float(new_skew), EMA_MIN_SKEW)
         else:
             new_skew = skew
 

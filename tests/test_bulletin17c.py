@@ -63,16 +63,11 @@ class TestUtilities:
         k_100 = grubbs_beck_critical_value(100)
         assert k_100 > k_50  # Should increase with n
 
-    def test_kfactor_clips_extreme_skew(self):
-        """K-factor should clamp implausible skew rather than blow up.
-
-        Skew coefficients well outside the Bulletin 17B/17C Appendix 3
-        table domain (|skew| <= 3) should be treated the same as the
-        boundary value, not produce runaway K-factors.
-        """
-        k_bound = kfactor(-3.0, 0.01)
-        k_extreme = kfactor(-7.0, 0.01)
-        assert k_extreme == pytest.approx(k_bound)
+    def test_kfactor_stays_finite_at_extreme_skew(self):
+        """No clamp any more (qP3 has none), but an extreme skew is still finite and
+        bounded by the Pearson III limit 2/|skew| on the bounded side."""
+        k = kfactor(-7.0, 0.01)
+        assert np.isfinite(k) and 0 < k <= 2 / 7.0 + 1e-12
 
 
 # Method of Moments tests
@@ -1113,3 +1108,28 @@ def test_adje_skew_mse_caps_the_reference_record_at_150_years():
         np.array([200.0]), np.array([-99.0]), np.array([99.0]), np.array([0.0, 0.09, 0.3])
     )
     assert mse == pytest.approx(0.03648, abs=1e-5)
+
+
+class TestEmaSkewFloor:
+    """``emafit.f``'s ``momsadj``: the EMA skew never goes below -1.41.
+
+    A 60-year record from a strongly negative distribution, with a user low-outlier
+    threshold censoring its three smallest peaks. Without the floor the native fit
+    converged to a skew of -2.52, whose curve tops out at 7,407 cfs, below the record's
+    own largest peak (8,235 cfs); peakfq floors it at -1.41 and gives a 1 % flood of
+    12,749 cfs (live ``emafitpr``; ``tests/fortran_parity/test_skew_limits_live.py``).
+    """
+
+    @staticmethod
+    def _record():
+        rng = np.random.default_rng(105)
+        flows = np.round(10 ** (3.5 - 0.35 * (rng.gamma(1.2, 1.0, 60) - 1.2)))
+        return flows, np.arange(1961, 2021), float(np.sort(flows)[2]) + 1
+
+    def test_skew_is_floored_and_the_flood_matches_peakfq(self):
+        flows, years, threshold = self._record()
+        result = Bulletin17C(flows, years, user_low_outlier_threshold=threshold).run_analysis()
+        assert result.skew_station == pytest.approx(-1.41, abs=1e-9)
+        q = result.quantiles.set_index("aep")["flow_cfs"]
+        assert q[0.01] == pytest.approx(12749, rel=1e-4)
+        assert q[0.002] > flows.max()
