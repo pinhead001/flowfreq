@@ -957,7 +957,9 @@ def compare_engines(
     ------
     ValueError
         When no skew source, or more than one, is chosen, or ``peak_codes``
-        cannot be applied (see :func:`peak_code_kwargs`).
+        cannot be applied (see :func:`peak_code_kwargs`); or when historic peaks
+        have no perception threshold, so the engines would fit different records
+        (:func:`flowfreq.fortran_engine.require_historic_thresholds`).
     flowfreq.psf_convert.UnsupportedSpecError
         A coded record either engine would not fit as ``siteQT`` does; the
         message names the years. Code 4/8 peaks are not such a record: both
@@ -997,10 +999,14 @@ def compare_engines(
         interval_peaks = coded.get("interval_peaks")
         historical_interval_peaks = coded.get("historical_interval_peaks")
 
+    from .fortran_engine import require_historic_thresholds, run_fortran_reference
+
+    # Historic peaks no threshold covers: the engines would fit different records.
+    require_historic_thresholds(historical_peaks, perception_thresholds, ema_params)
+
     import flowfreq.peakfqr  # noqa: F401 -- raise before doing any native work if absent
 
-    from .bulletin17c import FloodFrequencyAnalysis
-    from .fortran_engine import run_fortran_reference
+    from .bulletin17c import ExpectedMomentsAlgorithm, FloodFrequencyAnalysis
 
     if aeps is None:
         aeps = FloodFrequencyAnalysis.STANDARD_AEP
@@ -1019,6 +1025,14 @@ def compare_engines(
         historical_interval_peaks=historical_interval_peaks,
     )
     native.run_analysis(method="ema", engine="native")
+    analyzer = native._analyzer  # noqa: SLF001
+    if isinstance(analyzer, ExpectedMomentsAlgorithm) and analyzer._undeclared_threshold_years:
+        raise ValueError(
+            "the native engine derived a historic perception threshold for water years "
+            f"{analyzer._undeclared_threshold_years}, which no argument declares and the "
+            "Fortran engine would not apply; the engines would fit different records. "
+            "Pass perception_thresholds covering the historic period."
+        )
     native_results = native.results
     assert native_results is not None  # set by run_analysis()
     # Recompute at *aeps* explicitly: run_analysis() always fits at

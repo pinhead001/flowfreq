@@ -30,6 +30,7 @@ from flowfreq.streamstats import (
     RegressionCitation,
     RegulatedDelineationError,
     SnapResult,
+    StreamStatsBadReplyError,
     StreamStatsCache,
     StreamStatsResponseError,
     StreamStatsTransportError,
@@ -44,6 +45,7 @@ from flowfreq.streamstats import (
     delineate_watershed,
     estimate_flow_statistics,
     geojson_area_sq_mi,
+    is_regulated_warning,
     list_regions,
     list_statistic_groups,
     locate_regression_regions,
@@ -76,6 +78,8 @@ from tests.fixtures.streamstats_responses import (
     NSS_SCENARIOS_WA_PFS_LFS,
     NSS_STATISTIC_GROUPS_ALL,
     NSS_STATISTIC_GROUPS_WA,
+    OTHER_WARNING_TEXTS,
+    REGULATED_WARNING_TEXTS,
     RESPONSE_422_MISSING_REGION,
     SNAP_GOOD,
     SNAP_METHOW_PATEROS,
@@ -332,6 +336,47 @@ class TestDelineateAndGetCharacteristics:
         with patch("flowfreq.streamstats.requests.get", side_effect=responses):
             with pytest.raises(RegulatedDelineationError, match="SOME RIVER"):
                 delineate_and_get_characteristics("WA", 48.57430, -120.37890)
+
+    @pytest.mark.parametrize("message", REGULATED_WARNING_TEXTS)
+    def test_every_regulated_warning_seen_is_refused_as_regulated(self, message) -> None:
+        """Every regulated-river ``WarningMsg`` StreamStats has sent, not only "REGULATED: ...".
+
+        Maine's "affected by regulation" and Connecticut's "altered by upstream reservoirs"
+        were refused as an ordinary warning, so the regulation screen never saw them.
+        """
+        warned = copy.deepcopy(DELINEATE_SSHYDRO_GOOD)
+        warned["WarningMsg"] = message
+        responses = [_mock_response(SNAP_GOOD), _mock_response(warned)]
+        with patch("flowfreq.streamstats.requests.get", side_effect=responses):
+            with pytest.raises(RegulatedDelineationError):
+                delineate_and_get_characteristics("WA", 48.57430, -120.37890)
+
+    @pytest.mark.parametrize("message", OTHER_WARNING_TEXTS)
+    def test_other_warnings_seen_are_not_called_regulated(self, message) -> None:
+        assert not is_regulated_warning(message)
+        warned = copy.deepcopy(DELINEATE_SSHYDRO_GOOD)
+        warned["WarningMsg"] = message
+        responses = [_mock_response(SNAP_GOOD), _mock_response(warned)]
+        with patch("flowfreq.streamstats.requests.get", side_effect=responses):
+            with pytest.raises(DegenerateDelineationError) as info:
+                delineate_and_get_characteristics("WA", 48.57430, -120.37890)
+        assert not isinstance(info.value, RegulatedDelineationError)
+
+    def test_a_regulated_warning_listed_second_is_refused_as_regulated(self) -> None:
+        warned = copy.deepcopy(DELINEATE_SSHYDRO_GOOD)
+        warned["WarningMsg"] = "URBAN AREA: STREAMFLOW ESTIMATES MAY NOT BE VALID"
+        warned["elsewhere"] = {
+            "WarningMsg": "River is regulated, streamflow characteristics  not valid."
+        }
+        responses = [_mock_response(SNAP_GOOD), _mock_response(warned)]
+        with patch("flowfreq.streamstats.requests.get", side_effect=responses):
+            with pytest.raises(RegulatedDelineationError, match="River is regulated"):
+                delineate_and_get_characteristics("WA", 48.57430, -120.37890)
+
+    def test_regulated_pattern_needs_a_word_boundary(self) -> None:
+        assert not is_regulated_warning("Basin is unregulated; estimates are valid.")
+        assert not is_regulated_warning("Deregulation of the gage network")
+        assert is_regulated_warning("streamflow altered by reservoirs")
 
     def test_malformed_sshydro_response_raises(self) -> None:
         responses = [
@@ -1083,6 +1128,34 @@ class TestBatchGetCharacteristics:
         assert len(calls) == 5  # fail, hit, fail, hit, fail: three failures at the service
         assert sum(e.startswith("not attempted") for e in errors.values()) == 7
 
+    @pytest.mark.parametrize("stage", ["sshydro", "ss-hydro"])
+    def test_non_json_replies_stop_the_batch_after_three_in_a_row(self, stage) -> None:
+        """An HTTP 200 maintenance page is the service failing, not the point: before, all
+        25 points were sent to the computing request."""
+        page = _mock_response(text="<html><body>down for maintenance</body></html>")
+        computes = []
+
+        def get(url, **kwargs):
+            if "/pourpoint/" in url:
+                return _mock_response(SNAP_GOOD)
+            computes.append(url)
+            return page if stage == "sshydro" else _mock_response(DELINEATE_SSHYDRO_GOOD)
+
+        def post(url, **kwargs):
+            computes.append(url)
+            return page
+
+        points = [(f"n{i}", "WA", 48.5 + i / 100, -120.3) for i in range(25)]
+        with (
+            patch("flowfreq.streamstats.requests.get", side_effect=get),
+            patch("flowfreq.streamstats.requests.post", side_effect=post),
+        ):
+            results, errors = batch_get_characteristics(points, validate_regions=False)
+        assert results == {}
+        assert len([u for u in computes if stage in u]) == 3
+        assert sum(e.startswith("not attempted") for e in errors.values()) == 22
+        assert "not valid JSON" in errors["n0"]
+
     def test_empty_batch_returns_empty_results(self) -> None:
         results, errors = batch_get_characteristics([], validate_regions=False)
         assert results == {}
@@ -1177,6 +1250,85 @@ class TestFillAndValidateRegions:
 
         assert filled["regressionRegions"] == []
         assert "outside this region's valid range" in skipped["GC1750"]
+
+
+class TestOddReplyShapes:
+    """HTTP 200 JSON of an unexpected shape is a StreamStatsBadReplyError, never an
+    AttributeError, TypeError or KeyError, nor "move the point" (review r11)."""
+
+    @staticmethod
+    def _routes(over):
+        def get(url, **kwargs):
+            for key, body in over.items():
+                if key in url:
+                    return _mock_response(text="null") if body is None else _mock_response(body)
+            if "/pourpoint/" in url:
+                return _mock_response(SNAP_GOOD)
+            if "/ss-delineate/" in url:
+                return _mock_response(DELINEATE_SSHYDRO_GOOD)
+            return _nss_get_dispatch(url, **kwargs)
+
+        def post(url, **kwargs):
+            for key, body in over.items():
+                if key in url:
+                    return _mock_response(text="null") if body is None else _mock_response(body)
+            if "/ss-hydro/" in url:
+                return _mock_response(HYDRO_CHARACTERISTICS_GOOD)
+            return _mock_response(NSS_ESTIMATE_RESPONSE_PFS)
+
+        return get, post
+
+    @pytest.mark.parametrize(
+        "over",
+        [
+            {"/pourpoint/": []},
+            {"/pourpoint/": {"message": "Endpoint request timed out"}},
+            {"/pourpoint/": {"couldSnap": True, "output": [1, 2]}},
+            {"/ss-delineate/": []},
+            {"/ss-delineate/": {"detail": "busy"}},
+            {"/ss-hydro/": {"parameters": None}},
+        ],
+        ids=["snap-list", "snap-message", "snap-output-list", "sshydro-list", "sshydro-detail",
+             "hydro-parameters-null"],  # fmt: skip
+    )
+    def test_delineation(self, over) -> None:
+        get, post = self._routes(over)
+        with (
+            patch("flowfreq.streamstats.requests.get", side_effect=get),
+            patch("flowfreq.streamstats.requests.post", side_effect=post),
+        ):
+            with pytest.raises(StreamStatsBadReplyError):
+                delineate_and_get_characteristics("WA", 48.57430, -120.37890)
+
+    @pytest.mark.parametrize(
+        "over",
+        [
+            {"/nssservices/statisticgroups": [{"id": 2}]},
+            {"/Scenarios/Estimate": [{"statisticGroupID": 2, "regressionRegions": None}]},
+            {"/regions/WA/Scenarios": [{"statisticGroupID": 2, "regressionRegions": None}]},
+        ],
+        ids=["group-without-code", "estimate-regions-null", "template-regions-null"],
+    )
+    def test_estimate(self, over) -> None:
+        get, post = self._routes(over)
+        with (
+            patch("flowfreq.streamstats.requests.get", side_effect=get),
+            patch("flowfreq.streamstats.requests.post", side_effect=post),
+        ):
+            with pytest.raises(StreamStatsBadReplyError):
+                estimate_flow_statistics("WA", _GOOD_CHARACTERISTICS, statistic_group_codes=["PFS"])
+
+    @pytest.mark.parametrize("citations", [[{"title": "x"}], [None]])
+    def test_bad_citations_are_logged_not_raised(self, citations) -> None:
+        get, post = self._routes({"/nssservices/citations": citations})
+        with (
+            patch("flowfreq.streamstats.requests.get", side_effect=get),
+            patch("flowfreq.streamstats.requests.post", side_effect=post),
+        ):
+            estimates, _ = estimate_flow_statistics(
+                "WA", _GOOD_CHARACTERISTICS, statistic_group_codes=["PFS"]
+            )
+        assert estimates and estimates[0].citation is None
 
 
 class TestListStatisticGroupsNSS:
@@ -2025,6 +2177,52 @@ class TestBatchEstimateFlowStatistics:
         assert get.call_count == 1
         estimate.assert_not_called()
 
+    @pytest.mark.parametrize("request_kind", ["bylocation", "Scenarios/Estimate"])
+    def test_non_json_nss_replies_stop_the_batch_after_three_in_a_row(self, request_kind) -> None:
+        def get(url, **kwargs):
+            if url.endswith("/pourpoint/v1/snap/str900"):
+                return _mock_response(SNAP_GOOD)
+            if "/ss-delineate/" in url:
+                return _mock_response(DELINEATE_SSHYDRO_GOOD)
+            return _nss_get_dispatch(url, **kwargs)
+
+        sent = []
+
+        def post(url, **kwargs):
+            if "/ss-hydro/" in url:
+                return _mock_response(HYDRO_CHARACTERISTICS_GOOD)
+            sent.append(url)
+            if request_kind in url:
+                return _mock_response(text="<html>StreamStats is down</html>")
+            return _mock_response(NSS_BYLOCATION_WA_GOAT_CREEK)
+
+        points = [(f"n{i}", "WA", 48.57430, -120.37890) for i in range(25)]
+        with (
+            patch("flowfreq.streamstats.requests.get", side_effect=get),
+            patch("flowfreq.streamstats.requests.post", side_effect=post),
+            patch("flowfreq.streamstats.time.sleep"),
+        ):
+            estimates, _, errors = batch_estimate_flow_statistics(
+                points,
+                statistic_group_codes=["PFS"],
+                validate_regions=False,
+                select_by_location=request_kind == "bylocation",
+            )
+        assert estimates == {}
+        assert len([u for u in sent if request_kind in u]) == 3
+        assert sum(e.startswith("not attempted") for e in errors.values()) == 22
+
+    def test_bad_reply_counts_as_a_service_failure(self) -> None:
+        breaker = BatchBreaker()
+        for _ in range(3):
+            breaker.record(StreamStatsBadReplyError("not valid JSON"))
+        assert breaker.stopped
+        # A reply the module could read but that is wrong about this point does not.
+        other = BatchBreaker()
+        for _ in range(3):
+            other.record(StreamStatsResponseError("NSS placed 9 mi^2 of a 4 mi^2 basin"))
+        assert not other.stopped
+
     def test_rejected_request_carries_its_status(self) -> None:
         breaker = BatchBreaker()
         breaker.record(StreamStatsResponseError("rejected (429): slow down", status_code=429))
@@ -2207,6 +2405,66 @@ class TestExtraNssRegions:
         urls = [c.args[0] for c in post.call_args_list]
         assert any(u.endswith("/regions/MN/regressionregions/bylocation") for u in urls)
         assert any(u.endswith("/regions/RRB/regressionregions/bylocation") for u in urls)
+
+    @staticmethod
+    def _mn_only():
+        area = NSS_BYLOCATION_WA_GOAT_CREEK[0]["area"]
+        return [TestExtraNssRegions._entry(295, "GC1652", "Region B", 81, 100.0, area)]
+
+    @pytest.mark.parametrize(
+        "failure",
+        [
+            requests.ReadTimeout("read timed out"),
+            requests.ConnectionError("connection reset by peer"),
+            _mock_response(status_code=500, text="error"),
+            _mock_response(status_code=502, text="bad gateway"),
+            _mock_response(status_code=504, text="gateway timeout"),
+            _mock_response(text="<html>not JSON</html>"),
+            _mock_response(status_code=404, text="no"),
+        ],
+        ids=["read-timeout", "reset", "500", "502", "504", "not-json", "404"],
+    )
+    def test_a_failed_rainy_river_lookup_is_skipped(self, failure, caplog) -> None:
+        """The optional RRB lookup failing at the transport level failed every MN lookup,
+        though the comment and CHANGELOG say it is logged and skipped."""
+        mn = self._mn_only()
+
+        def route(url, **kw):
+            if "/regions/RRB/" in url:
+                if isinstance(failure, BaseException):
+                    raise failure
+                return failure
+            return _mock_response(mn)
+
+        with (
+            patch("flowfreq.streamstats.requests.post", side_effect=route),
+            patch("flowfreq.streamstats.time.sleep"),
+            caplog.at_level(logging.WARNING, logger="flowfreq.streamstats"),
+        ):
+            located = locate_regression_regions("MN", GOAT_POLYGON)
+        assert [r.code for r in located] == ["GC1652"]
+        assert "RRB bylocation failed, skipped" in caplog.text
+
+    @pytest.mark.parametrize("status", [403, 429])
+    def test_a_refused_rainy_river_lookup_is_raised(self, status) -> None:
+        """A refusal is the service saying no: it reaches the batch stop, not a log line."""
+        mn = self._mn_only()
+
+        def route(url, **kw):
+            if "/regions/RRB/" in url:
+                return _mock_response(status_code=status, text="Forbidden")
+            return _mock_response(mn)
+
+        with (
+            patch("flowfreq.streamstats.requests.post", side_effect=route),
+            patch("flowfreq.streamstats.time.sleep"),
+        ):
+            with pytest.raises(StreamStatsResponseError) as info:
+                locate_regression_regions("MN", GOAT_POLYGON)
+        assert info.value.status_code == status
+        breaker = BatchBreaker()
+        breaker.record(info.value)
+        assert breaker.stopped
 
     def test_other_states_query_only_themselves(self) -> None:
         with patch(

@@ -4,17 +4,33 @@ Comparison engine for native vs reference frequency analysis results.
 Compares FlowFreq native EMA output against a
 :class:`~flowfreq.validation.reference.ReferenceResult` with configurable
 tolerance thresholds per output category.
+
+Every value the reference gives is compared or the comparison fails. A reference
+value with no native counterpart, or whose difference is NaN, is listed in
+:attr:`ComparisonResult.not_compared`, and a comparison that compared nothing
+fails. AEPs are paired through :func:`flowfreq.aep.match_aep`, so a 0.67 in a
+Bulletin 17C fit meets the 0.6667 of a reference table.
 """
 
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+from flowfreq.aep import match_aep
 from flowfreq.validation.reference import ReferenceResult
 
 logger = logging.getLogger(__name__)
+
+#: The fitted parameters a native analysis reports
+#: (:meth:`~flowfreq.bulletin17c.Bulletin17C.to_comparison_dict`). A reference may carry
+#: more: ``emafitpr``'s at-site-only moments, its skew MSEs, the pseudo record length and
+#: the weight factor (:func:`~flowfreq.validation.reference.cmoms_to_parameters`). Those
+#: have no native counterpart, so they are compared only when the native result gives
+#: them; one of these four missing from the native result fails the comparison.
+NATIVE_PARAMETERS: Tuple[str, ...] = ("mean_log", "std_log", "skew_at_site", "skew_weighted")
 
 
 @dataclass
@@ -24,15 +40,17 @@ class ComparisonResult:
     Parameters
     ----------
     passed : bool
-        True if all differences are within tolerance.
+        True if every reference value was compared and every difference is
+        within tolerance.
     tolerance_pct : float
         Tolerance threshold used for the comparison.
     parameter_diffs : dict[str, float]
         Parameter name to percent difference mapping.
     quantile_diffs : dict[float, float]
-        AEP to percent difference mapping for quantiles.
+        Reference AEP to percent difference mapping for quantiles.
     ci_diffs : dict[float, float]
-        AEP to percent difference mapping for CI bounds.
+        Reference AEP to percent difference mapping for CI bounds, the larger
+        of the two; NaN when either bound's difference is NaN.
     skew_diffs : dict[str, float]
         Skew parameter name to **absolute** difference, in skew units.
         Skew is the one LP3 parameter that legitimately passes through zero --
@@ -41,10 +59,14 @@ class ComparisonResult:
         249%. These are judged against ``skew_tolerance_abs`` instead, and are
         excluded from ``parameter_diffs`` and from ``max_diff_pct``.
     max_diff_pct : float
-        Maximum percent difference across all comparisons. Skews are not in it,
-        because they are not measured in percent.
+        Maximum percent difference across the finite comparisons. Skews are not
+        in it, because they are not measured in percent.
     summary : str
         Human-readable one-line summary of comparison.
+    not_compared : list[str]
+        Reference values that were not compared, each with the reason: missing
+        from the native result, or a NaN difference. Any entry fails the
+        comparison.
     """
 
     passed: bool = False
@@ -55,6 +77,7 @@ class ComparisonResult:
     skew_diffs: dict[str, float] = field(default_factory=dict)
     max_diff_pct: float = 0.0
     summary: str = ""
+    not_compared: list[str] = field(default_factory=list)
 
 
 def _is_skew(parameter: str) -> bool:
@@ -88,12 +111,29 @@ def _pct_diff(native_val: float, ref_val: float, scale_floor: float = 0.0) -> fl
     Returns
     -------
     float
-        Absolute percent difference. Returns 0.0 if both values are zero.
+        Absolute percent difference. Returns 0.0 if both values are zero, and
+        NaN if either is NaN.
     """
+    if math.isnan(native_val) or math.isnan(ref_val):
+        return math.nan
     denominator = max(abs(ref_val), scale_floor)
     if denominator == 0.0:
         return 0.0 if native_val == 0.0 else 100.0
     return abs(native_val - ref_val) / denominator * 100.0
+
+
+def _aep_text(aep: float) -> str:
+    """An AEP as a reader would write it: 0.01, not 0.010000000000000009."""
+    return f"{aep:.6g}"
+
+
+def _native_at(native: Mapping[float, Any], aep: float) -> Optional[Any]:
+    """The native value at the same flood as reference ``aep``, or None."""
+    key = match_aep(native.keys(), aep)
+    if key is None:
+        return None
+    # match_aep returns float(candidate); look the entry up by the same value.
+    return next(value for candidate, value in native.items() if float(candidate) == key)
 
 
 class FrequencyComparator:
@@ -149,40 +189,54 @@ class FrequencyComparator:
         Returns
         -------
         ComparisonResult
-            Detailed comparison with per-field differences.
+            Detailed comparison with per-field differences. It fails when a
+            difference is out of tolerance, when a reference value was not
+            compared (listed in ``not_compared``), or when nothing was compared.
         """
         param_diffs = self.compare_parameters(native, reference)
         skew_diffs = self.compare_skews(native, reference)
         quant_diffs = self.compare_quantiles(native, reference)
         ci_diffs = self.compare_ci(native, reference)
+        not_compared = self.uncompared(native, reference)
 
         # Skews are deliberately absent here: they are absolute differences in
         # skew units, so mixing them into a percent maximum would compare
-        # unlike quantities and let a near-zero denominator dominate.
+        # unlike quantities and let a near-zero denominator dominate. NaNs are
+        # in not_compared, which fails the comparison on its own.
         all_diffs: list[float] = []
         all_diffs.extend(param_diffs.values())
         all_diffs.extend(quant_diffs.values())
         all_diffs.extend(ci_diffs.values())
-        max_diff = max(all_diffs) if all_diffs else 0.0
+        max_diff = max((d for d in all_diffs if not math.isnan(d)), default=0.0)
 
-        # Check pass/fail per category
+        # A NaN fails every one of these, since NaN <= x is False.
         params_ok = all(d <= self.parameter_tolerance_pct for d in param_diffs.values())
         skews_ok = all(d <= self.skew_tolerance_abs for d in skew_diffs.values())
         quants_ok = all(d <= self.tolerance_pct for d in quant_diffs.values())
         cis_ok = all(d <= self.ci_tolerance_pct for d in ci_diffs.values())
-        passed = params_ok and skews_ok and quants_ok and cis_ok
+        n_compared = len(param_diffs) + len(skew_diffs) + len(quant_diffs) + len(ci_diffs)
+        passed = (
+            params_ok and skews_ok and quants_ok and cis_ok and not not_compared and n_compared > 0
+        )
 
         # Build summary
         n_params = len(param_diffs)
         n_quants = len(quant_diffs)
         n_cis = len(ci_diffs)
         status = "PASS" if passed else "FAIL"
-        worst_skew = max(skew_diffs.values(), default=0.0)
+        worst_skew = max((d for d in skew_diffs.values() if not math.isnan(d)), default=0.0)
         skew_note = f", skews={len(skew_diffs)} (worst {worst_skew:.4f})" if skew_diffs else ""
-        summary = (
-            f"{status}: max diff {max_diff:.3f}% "
-            f"(params={n_params}, quantiles={n_quants}, CIs={n_cis}{skew_note})"
-        )
+        missing_note = f", {len(not_compared)} not compared" if not_compared else ""
+        if n_compared == 0:
+            summary = f"{status}: nothing compared{missing_note}"
+        else:
+            summary = (
+                f"{status}: max diff {max_diff:.3f}% "
+                f"(params={n_params}, quantiles={n_quants}, CIs={n_cis}{skew_note}"
+                f"{missing_note})"
+            )
+        for item in not_compared:
+            logger.warning("not compared: %s", item)
 
         return ComparisonResult(
             passed=passed,
@@ -193,7 +247,57 @@ class FrequencyComparator:
             skew_diffs=skew_diffs,
             max_diff_pct=max_diff,
             summary=summary,
+            not_compared=not_compared,
         )
+
+    def uncompared(self, native: dict[str, Any], ref: ReferenceResult) -> List[str]:
+        """The reference values the comparison did not reach, with the reason.
+
+        Parameters
+        ----------
+        native : dict
+            Native analysis output.
+        ref : ReferenceResult
+            Reference result.
+
+        Returns
+        -------
+        list of str
+            One line per value: missing from the native result, or NaN. A
+            reference parameter outside :data:`NATIVE_PARAMETERS` that the
+            native result does not give is not listed; it has no native
+            counterpart.
+        """
+        missing = "not in the native result"
+        items: List[str] = []
+        native_params = native.get("parameters", {}) or {}
+        for key, ref_val in ref.parameters.items():
+            if key not in native_params:
+                if key in NATIVE_PARAMETERS:
+                    items.append(f"parameter {key}: {missing}")
+                continue
+            if math.isnan(float(native_params[key])) or math.isnan(float(ref_val)):
+                items.append(f"parameter {key}: NaN")
+
+        native_quantiles = native.get("quantiles", {}) or {}
+        for aep, ref_val in ref.quantiles.items():
+            value = _native_at(native_quantiles, aep)
+            if value is None:
+                items.append(f"flow at AEP {_aep_text(aep)}: {missing}")
+            elif math.isnan(float(value)) or math.isnan(float(ref_val)):
+                items.append(f"flow at AEP {_aep_text(aep)}: NaN")
+
+        native_cis = native.get("confidence_intervals", {}) or {}
+        for aep, (ref_lo, ref_hi) in ref.confidence_intervals.items():
+            bounds = _native_at(native_cis, aep)
+            if bounds is None:
+                items.append(f"limits at AEP {_aep_text(aep)}: {missing}")
+                continue
+            nat_lo, nat_hi = bounds
+            for name, nat, ref_bound in (("lower", nat_lo, ref_lo), ("upper", nat_hi, ref_hi)):
+                if math.isnan(float(nat)) or math.isnan(float(ref_bound)):
+                    items.append(f"{name} limit at AEP {_aep_text(aep)}: NaN")
+        return items
 
     def compare_parameters(self, native: dict[str, Any], ref: ReferenceResult) -> dict[str, float]:
         """Compare LP3 parameters between native and reference.
@@ -208,20 +312,21 @@ class FrequencyComparator:
         Returns
         -------
         dict[str, float]
-            Parameter name to percent difference.
+            Parameter name to percent difference, for the parameters both
+            give; see :meth:`uncompared` for the rest.
         """
         diffs: dict[str, float] = {}
-        native_params = native.get("parameters", {})
+        native_params = native.get("parameters", {}) or {}
 
         for key, ref_val in ref.parameters.items():
             if _is_skew(key):
                 continue  # compared in skew units by compare_skews
             if key in native_params:
                 diffs[key] = _pct_diff(
-                    native_params[key], ref_val, scale_floor=self.parameter_scale_floor
+                    float(native_params[key]),
+                    float(ref_val),
+                    scale_floor=self.parameter_scale_floor,
                 )
-            else:
-                logger.debug("Parameter '%s' not in native output, skipping", key)
 
         return diffs
 
@@ -243,18 +348,17 @@ class FrequencyComparator:
         Returns
         -------
         dict[str, float]
-            Skew parameter name to absolute difference.
+            Skew parameter name to absolute difference, for the skews both
+            give; see :meth:`uncompared` for the rest.
         """
         diffs: dict[str, float] = {}
-        native_params = native.get("parameters", {})
+        native_params = native.get("parameters", {}) or {}
 
         for key, ref_val in ref.parameters.items():
             if not _is_skew(key):
                 continue
             if key in native_params:
                 diffs[key] = abs(float(native_params[key]) - float(ref_val))
-            else:
-                logger.debug("Skew parameter '%s' not in native output, skipping", key)
 
         return diffs
 
@@ -271,16 +375,17 @@ class FrequencyComparator:
         Returns
         -------
         dict[float, float]
-            AEP to percent difference.
+            Reference AEP to percent difference, for the AEPs the native
+            result gives (paired by :func:`~flowfreq.aep.match_aep`); see
+            :meth:`uncompared` for the rest.
         """
         diffs: dict[float, float] = {}
-        native_quantiles = native.get("quantiles", {})
+        native_quantiles = native.get("quantiles", {}) or {}
 
         for aep, ref_val in ref.quantiles.items():
-            if aep in native_quantiles:
-                diffs[aep] = _pct_diff(native_quantiles[aep], ref_val)
-            else:
-                logger.debug("AEP %s not in native quantiles, skipping", aep)
+            value = _native_at(native_quantiles, aep)
+            if value is not None:
+                diffs[aep] = _pct_diff(float(value), float(ref_val))
 
         return diffs
 
@@ -288,7 +393,7 @@ class FrequencyComparator:
         """Compare confidence intervals between native and reference.
 
         The percent difference is the maximum of lower and upper bound
-        differences for each AEP.
+        differences for each AEP, and NaN when either is NaN.
 
         Parameters
         ----------
@@ -300,18 +405,20 @@ class FrequencyComparator:
         Returns
         -------
         dict[float, float]
-            AEP to percent difference on bounds.
+            Reference AEP to percent difference on bounds, for the AEPs the
+            native result gives; see :meth:`uncompared` for the rest.
         """
         diffs: dict[float, float] = {}
-        native_cis = native.get("confidence_intervals", {})
+        native_cis: Dict[float, Tuple[float, float]] = native.get("confidence_intervals", {}) or {}
 
         for aep, (ref_lo, ref_hi) in ref.confidence_intervals.items():
-            if aep in native_cis:
-                nat_lo, nat_hi = native_cis[aep]
-                diff_lo = _pct_diff(nat_lo, ref_lo)
-                diff_hi = _pct_diff(nat_hi, ref_hi)
-                diffs[aep] = max(diff_lo, diff_hi)
-            else:
-                logger.debug("AEP %s not in native CIs, skipping", aep)
+            bounds = _native_at(native_cis, aep)
+            if bounds is None:
+                continue
+            nat_lo, nat_hi = bounds
+            diff_lo = _pct_diff(float(nat_lo), float(ref_lo))
+            diff_hi = _pct_diff(float(nat_hi), float(ref_hi))
+            # max() would drop a NaN: max(0.0, nan) is 0.0.
+            diffs[aep] = math.nan if math.isnan(diff_lo + diff_hi) else max(diff_lo, diff_hi)
 
         return diffs

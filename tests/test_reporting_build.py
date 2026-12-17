@@ -7,7 +7,9 @@ systematic record), and the one test of a download replaces ``gaged.download_pea
 from __future__ import annotations
 
 import math
+import re
 from typing import Any, Dict, List
+from urllib.parse import unquote
 
 import numpy as np
 import pandas as pd
@@ -367,6 +369,36 @@ class TestGagedFfa:
                 "gaged_ffa", {**FAST, **SKEW, "perception_thresholds": [{"start_year": 1890}]}
             )
 
+    @pytest.mark.parametrize(
+        "row, message",
+        [
+            ({"start_year": 1929, "end_year": 1900}, "ends before it begins: 1929 to 1900"),
+            ({"start_year": 1890.5}, "start_year must be a whole year"),
+            ({"end_year": True}, "end_year must be a whole year"),
+            ({"end_year": "late"}, "end_year must be a whole year"),
+            ({"threshold_cfs": -5.0}, "threshold_cfs must be a positive number"),
+            ({"threshold_cfs": 0.0}, "threshold_cfs must be a positive number"),
+            ({"threshold_cfs": float("nan")}, "threshold_cfs must be a positive number"),
+            ({"threshold_cfs": "high"}, "threshold_cfs must be a positive number"),
+        ],
+    )
+    def test_a_threshold_that_cannot_apply_is_refused(self, row, message):
+        """A reversed period was ignored while the text said it was applied."""
+        thresholds = [{"start_year": 1890, "end_year": 1929, "threshold_cfs": 18000.0, **row}]
+        with pytest.raises(ReportError, match=message):
+            build_section("gaged_ffa", {**FAST, **SKEW, "perception_thresholds": thresholds})
+
+    def test_whole_years_given_as_text_or_floats_still_apply(self):
+        given = [{"start_year": "1890", "end_year": 1929.0, "threshold_cfs": 18000}]
+        content = build_section("gaged_ffa", {**FAST, **SKEW, "perception_thresholds": given})
+        assert "Perception thresholds: 1890 to 1929, 18,000 cfs." in _text(content.blocks)
+
+    @pytest.mark.parametrize("value", [-5.0, float("nan"), float("inf"), "low", True])
+    def test_a_low_outlier_threshold_that_cannot_apply_is_refused(self, value):
+        """A negative or NaN threshold was ignored and MGBT's result printed without a word."""
+        with pytest.raises(ReportError, match="low_outlier_threshold must be a number of cfs"):
+            build_section("gaged_ffa", {**FAST, **SKEW, "low_outlier_threshold": value})
+
     def test_neither_site_nor_peaks(self):
         with pytest.raises(ReportError, match="give site_no .* or peaks"):
             build_section("gaged_ffa", {"station_skew_only": True})
@@ -536,6 +568,18 @@ class TestBuildReport:
         assert big_sandy.blocks[1] == Paragraph("*Example*")
         assert big_sandy.blocks[2].text.startswith("Project: Demo. Prepared by: A. Analyst. Date: ")
 
+    def test_a_byline_ending_in_a_period_gets_no_second(self):
+        spec = ReportSpec(
+            "T",
+            [SectionSpec("text", "A", narrative="x")],
+            project="Bridge 12.",
+            author="C. Nelson, P.E.",
+            date="2026-12-16",
+        )
+        assert build_report(spec).blocks[1].text == (
+            "Project: Bridge 12. Prepared by: C. Nelson, P.E. Date: 2026-12-16."
+        )
+
     def test_captions_are_numbered_through_the_report(self, big_sandy):
         captions = [b.caption for b in big_sandy.blocks if isinstance(b, Table) and b.caption]
         # Every table has a caption: the ungaged section's regions and characteristics
@@ -639,6 +683,18 @@ class TestOutput:
         assert (tmp_path / "report_files" / "figure_1.png").read_bytes() == big_sandy.figures()[
             "figure_1.png"
         ]
+
+    @pytest.mark.parametrize("name", ["Big Sandy.md", "a#b.md", "report.md"])
+    def test_figure_links_reach_their_files_whatever_the_name(self, big_sandy, tmp_path, name):
+        """A space or a # in the report's name left every figure link broken."""
+        text = big_sandy.save(tmp_path / name).read_text(encoding="utf-8")
+        links = re.findall(r"!\[[^\]]*\]\(([^)\s]+)\)", text)
+        assert len(links) == 3
+        for link in links:
+            assert "#" not in link
+            assert (tmp_path / unquote(link)).is_file()
+        if name == "report.md":
+            assert links[0] == "report_files/figure_1.png"
 
     def test_markdown_without_figures_makes_no_folder(self, tmp_path):
         report = build_report(ReportSpec("T", [SectionSpec("text", "A", narrative="x")]))

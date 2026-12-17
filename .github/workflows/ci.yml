@@ -113,6 +113,54 @@ jobs:
         if: matrix.python-version == '3.12'
         run: make cov
 
+  # The declared floors, installed exactly. Every other job installs the newest
+  # release each pin allows, so nothing tried the floors until a review found
+  # that run_ffa raised on them (pandas>=1.5.0 and scipy>=1.9.2 at the time,
+  # against code that needs pandas 2.2 and scipy 1.10): 119 tests failed there.
+  # This pins every runtime dependency, and the three the tests import from the
+  # dev and mcp extras (pytest, python-docx, mcp), at its `>=` floor in
+  # pyproject.toml, on the lowest supported Python, so a floor that goes stale
+  # fails here. The linters and type stubs are left out: they are not runtime
+  # dependencies, and pandas-stubs follows the newest pandas.
+  lowest:
+    name: Lowest dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+          # The pip download cache, keyed on the dependency list. Six jobs
+          # were each downloading every wheel on every run.
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # Read from pyproject.toml, not copied here, so the floors this job
+      # tests cannot drift from the ones the package declares.
+      - name: Install the declared floors
+        run: |
+          python - > /tmp/floors.txt <<'EOF'
+          import re
+          import tomllib
+
+          with open("pyproject.toml", "rb") as f:
+              project = tomllib.load(f)["project"]
+          extras = project["optional-dependencies"]
+          wanted = {"pytest", "python-docx", "mcp"}
+          tested = [d for d in extras["dev"] if re.match(r"[\w-]+", d).group() in wanted]
+          for dep in project["dependencies"] + tested:
+              name, floor = re.match(r"([\w-]+)\s*>=\s*([\w.]+)", dep).groups()
+              print(f"{name}=={floor}")
+          EOF
+          cat /tmp/floors.txt
+          pip install -r /tmp/floors.txt
+          pip install --no-deps -e .
+
+      # The suite without the one slow test (`make test-quick`); the Fortran
+      # extension is not built here, so its tests skip as in the test job.
+      - name: Test
+        run: make test-quick
+
 
   # tests/fortran_parity/test_live_vs_golden.py is the only thing standing
   # between a golden file and silent drift from vendor/peakfqr. It needs the

@@ -24,7 +24,6 @@ import logging
 from typing import Any, Dict, Iterable, List, Optional, Protocol, Type, runtime_checkable
 
 import pandas as pd
-import requests
 
 from .core import normalize_site_no
 
@@ -147,7 +146,6 @@ STATUS_TOKENS = frozenset({"UNAVAIL", "RATINGDEV", "DISCONTINUED", "TEST", "ZERO
 
 _REQUEST_TIMEOUT_S = 60.0
 _PAGE_LIMIT = 50_000
-_MAX_PAGES = 1_000
 
 
 def qualifiers_to_codes(
@@ -233,25 +231,6 @@ class WaterDataApiBackend:
     def __init__(self, timeout: float = _REQUEST_TIMEOUT_S) -> None:
         self.timeout = timeout
 
-    def _get_page(self, url: str, params: Optional[Dict[str, Any]], site_no: str) -> Dict[str, Any]:
-        """GET one page of items and return its decoded JSON."""
-        from flowfreq.waterdata import request  # deferred: waterdata imports usgs
-
-        try:
-            response = request(url, params, self.timeout)
-            payload = response.json()
-        except requests.RequestException as exc:
-            raise requests.RequestException(
-                f"Water Data API peak request failed for site {site_no} ({url}): {exc}"
-            ) from exc
-        except ValueError as exc:  # body is not JSON
-            raise ValueError(
-                f"Water Data API returned non-JSON for site {site_no} ({url}): {exc}"
-            ) from exc
-        if not isinstance(payload, dict):
-            raise ValueError(f"Unexpected Water Data API response for site {site_no} ({url})")
-        return payload
-
     def fetch_peaks(self, site_no: str) -> pd.DataFrame:
         """Download annual discharge peaks from the Water Data OGC API.
 
@@ -276,37 +255,33 @@ class WaterDataApiBackend:
         Raises
         ------
         requests.RequestException
-            On an HTTP or network failure, naming the site and URL.
+            On an HTTP or network failure, naming the site and URL, and on a page
+            that is not a feature collection (an HTTP 200 error body), is shorter
+            than its ``numberReturned``, or repeats a next link: a record cut short
+            is never returned as if it were whole.
         ValueError
-            If the site has no discharge peaks, or a response is malformed.
+            If the site has no discharge peaks, or a peak row is malformed.
         """
         site = str(site_no).strip()
         if site.upper().startswith("USGS-"):
             site = site[5:]
-        params: Optional[Dict[str, Any]] = {
+        params: Dict[str, Any] = {
             "f": "json",
             "monitoring_location_id": f"USGS-{site}",
             "parameter_code": DISCHARGE_PARAMETER_CODE,
             "skipGeometry": "true",
             "limit": _PAGE_LIMIT,
         }
-        url: Optional[str] = WATERDATA_PEAKS_URL
-        features: List[Dict[str, Any]] = []
-        pages = 0
-        while url is not None:
-            pages += 1
-            if pages > _MAX_PAGES:
-                raise ValueError(
-                    f"Water Data API paging for site {site} exceeded {_MAX_PAGES} pages ({url})"
-                )
-            payload = self._get_page(url, params, site)
-            features.extend(payload.get("features") or [])
-            # A next link already carries every query parameter plus the cursor.
-            url = next(
-                (lk.get("href") for lk in payload.get("links") or [] if lk.get("rel") == "next"),
-                None,
-            )
-            params = None
+        # The shared pager refuses an error body, a short page and a repeated next link,
+        # as the daily and instantaneous downloads do. Deferred: waterdata imports usgs.
+        from flowfreq.waterdata import _get_all_features
+
+        features = _get_all_features(
+            WATERDATA_PEAKS_URL,
+            params,
+            self.timeout,
+            f"peaks for site {site}, {WATERDATA_PEAKS_URL}",
+        )
 
         rows = []
         for feat in features:

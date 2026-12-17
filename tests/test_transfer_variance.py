@@ -632,6 +632,52 @@ class TestLeaveOneOut:
         assert out["regression_error"].isna().all()
         np.testing.assert_allclose(out["blend"], out["transfer_only"])
 
+    def test_a_gage_without_an_at_site_value_breaks_no_other_fold(self):
+        """One NaN log_q used to put a NaN error in the pair table, and every
+        fold whose refit kept that pair failed: 119 of 120 rows unscored."""
+        gages, conns, cov = make_network(40, 3, s0=0.005, s1=0.05, seed=4)
+        gages.loc[0, "log_q"] = np.nan
+        out = leave_one_out(gages, conns, EXPONENTS, 0.01, sampling_cov=cov)
+        assert len(out) == 120
+        missing = out["site_no"] == "c000g0"
+        row = out.loc[missing].iloc[0]
+        assert "no at-site value" in row["note"]
+        assert np.isnan(row["blend"]) and pd.isna(row["blend_covered"])
+        others = out.loc[~missing]
+        assert others["note"].eq("").all()
+        assert others["blend"].notna().all()
+        # Its neighbours keep the one donor that has a value.
+        chain = others["site_no"].str.startswith("c000")
+        assert (others.loc[chain, "n_donors"] == 1).all()
+        assert (others.loc[~chain, "n_donors"] == 2).all()
+
+    def test_a_gage_whose_only_donor_has_no_value_is_unscored(self):
+        gages, conns, cov = make_network(30, 2, s0=0.005, s1=0.05, seed=4)
+        gages.loc[gages["site_no"] == "c000g0", "log_q"] = np.nan
+        out = leave_one_out(gages, conns, EXPONENTS, 0.01, sampling_cov=cov)
+        row = out.set_index("site_no").loc["c000g1"]
+        assert "no connected gage with an at-site value" in row["note"]
+        assert np.isnan(row["blend"]) and np.isnan(row["transfer_only"])
+        assert out.loc[~out["site_no"].str.startswith("c000"), "blend"].notna().all()
+
+    def test_a_gage_without_a_regression_value_is_unscored_not_a_miss(self):
+        """A NaN regression made the blend NaN, and NaN read as not covered:
+        blend coverage 0.625 over all rows against 0.938 over the scored."""
+        gages, conns, cov = make_network(40, 3, s0=0.005, s1=0.05, seed=4)
+        miss = gages.index[::3]
+        gages.loc[miss, "regression_log_q"] = np.nan
+        out = leave_one_out(gages, conns, EXPONENTS, 0.01, sampling_cov=cov)
+        no_reg = out["site_no"].isin(gages.loc[miss, "site_no"])
+        assert out.loc[no_reg, "note"].str.contains("no regression value").all()
+        assert out.loc[no_reg, ["blend", "blend_covered", "regression_covered"]].isna().all().all()
+        assert out.loc[no_reg, "transfer_only"].notna().all()
+        assert out.loc[no_reg, "transfer_covered"].notna().all()
+        assert out.loc[~no_reg, "blend"].notna().all()
+        # Coverage is over the scored rows: a mean of the column skips the NaN.
+        scored_rows = out.loc[out["blend"].notna(), "blend_covered"].astype(float)
+        assert out["blend_covered"].astype(float).mean() == pytest.approx(scored_rows.mean())
+        assert scored_rows.mean() > 0.85
+
 
 def test_leave_one_out_uses_a_fixed_donor_correlation():
     gages, conns, cov = make_network(30, 3, s0=0.01, s1=0.02, seed=33)

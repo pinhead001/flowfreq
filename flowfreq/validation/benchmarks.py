@@ -18,7 +18,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Sequence
 
 import numpy as np
 
@@ -58,6 +58,9 @@ class Benchmark:
         Tolerance for LP3 parameter comparisons.
     ci_tolerance_pct : float
         Tolerance for confidence-interval bound comparisons.
+    skew_tolerance_abs : float
+        Tolerance for the skews, as an absolute difference in skew units (a
+        skew passes through zero, so a percent difference on it is not useful).
     known_deviations : dict[str, str]
         Parameters excluded from the pass/fail decision, mapped to why. These
         are open, documented defects, not slack: comparing against them would
@@ -86,14 +89,20 @@ class Benchmark:
     tolerance_pct: float = 1.0
     parameter_tolerance_pct: float = 1.0
     ci_tolerance_pct: float = 2.0
+    skew_tolerance_abs: float = 0.05
     regional_skew: float = -0.302
     regional_skew_sd: float = 0.55
     begyear: int = 0
     endyear: int = 0
     known_deviations: dict[str, str] = field(default_factory=dict)
 
-    def run_native(self) -> dict[str, Any]:
+    def run_native(self, aeps: Optional[Sequence[float]] = None) -> dict[str, Any]:
         """Run benchmark using FlowFreq native EMA.
+
+        Parameters
+        ----------
+        aeps : sequence of float, optional
+            AEPs to give flows and limits at; by default the fit's standard ones.
 
         Returns
         -------
@@ -125,7 +134,7 @@ class Benchmark:
             perception_thresholds=thresholds,
         )
         b17c.run_analysis(method="ema")
-        return b17c.to_comparison_dict()
+        return b17c.to_comparison_dict(aeps=aeps)
 
     def validate_against_expected(self) -> ComparisonResult:
         """Validate native results against expected values.
@@ -133,9 +142,13 @@ class Benchmark:
         Returns
         -------
         ComparisonResult
-            Comparison between native and expected results.
+            Comparison between native and expected results. The native flows
+            and limits are computed at the expected values' own AEPs, so every
+            one of them is compared.
         """
-        native = self.run_native()
+        native = self.run_native(
+            aeps=[*self.expected_quantiles, *self.expected_confidence_intervals]
+        )
 
         compared = {
             k: v for k, v in self.expected_parameters.items() if k not in self.known_deviations
@@ -152,6 +165,7 @@ class Benchmark:
             tolerance_pct=self.tolerance_pct,
             parameter_tolerance_pct=self.parameter_tolerance_pct,
             ci_tolerance_pct=self.ci_tolerance_pct,
+            skew_tolerance_abs=self.skew_tolerance_abs,
         )
         return comparator.compare(native, reference)
 
@@ -187,6 +201,7 @@ def _benchmark_from_case(
     tolerance_pct: float,
     parameter_tolerance_pct: float,
     ci_tolerance_pct: float,
+    skew_tolerance_abs: float,
 ) -> Benchmark:
     """Build a Benchmark from a packaged case, using its peakfq 8.1.0 reference."""
     ref = case["reference"]
@@ -204,6 +219,7 @@ def _benchmark_from_case(
         tolerance_pct=tolerance_pct,
         parameter_tolerance_pct=parameter_tolerance_pct,
         ci_tolerance_pct=ci_tolerance_pct,
+        skew_tolerance_abs=skew_tolerance_abs,
         known_deviations=dict(case.get("known_deviations", {})),
         regional_skew=float(case["regional_skew"]),
         regional_skew_sd=float(case["regional_skew_sd"]),
@@ -231,19 +247,22 @@ def register_benchmarks() -> None:
         if case["name"] in BENCHMARKS:
             continue
         # Tolerances are measured, not guessed, on Big Sandy against the
-        # peakfq 8.1.0 reference with the same censored record:
-        #   parameters  mean 0.05%, standard deviation 0.88%  -> 1%
-        #   quantiles   0.12% at the 4% AEP, 4.70% at 0.995   -> 5%
-        #   CI bounds   0.80% at the 50% AEP, 11.62% at 1%    -> 15%
-        # The quantile and CI bounds are set by the two open parity defects
-        # (TODO.md P3), not by slack in the fit -- the CI residual is interval
-        # shape, symmetric here and right-skewed in the Fortran. Tighten both
-        # when those land.
+        # peakfq 8.1.0 reference with the same censored record. Worst
+        # differences since the var_mom port (TODO.md P3) closed the two parity
+        # defects that once set these at 1%, 5% and 15%:
+        #   parameters  mean 8.5e-6%, standard deviation 1.7e-4%  -> 0.1%
+        #   quantiles   2.4e-4% at the 99% AEP                    -> 0.1%
+        #   CI bounds   0.0084% at the 2% AEP                     -> 0.5%
+        #   skews       weighted 2.2e-6, at-site 1.4e-4           -> 0.01
+        # The margin is for native-against-reference drift, not slack in the
+        # fit: emafitpr's at-site fixed point is so ill-conditioned that one ulp
+        # of input moves its skew by 3e-3 (CLAUDE.md, Validation Status).
         BENCHMARKS[case["name"]] = _benchmark_from_case(
             case,
-            tolerance_pct=5.0,
-            parameter_tolerance_pct=1.0,
-            ci_tolerance_pct=15.0,
+            tolerance_pct=0.1,
+            parameter_tolerance_pct=0.1,
+            ci_tolerance_pct=0.5,
+            skew_tolerance_abs=0.01,
         )
 
 
@@ -292,6 +311,8 @@ def print_benchmark_report(results: dict[str, ComparisonResult]) -> None:
         print(f"\n  [{status}] {name}")
         print(f"         Max diff: {result.max_diff_pct:.3f}%")
         print(f"         {result.summary}")
+        for item in result.not_compared:
+            print(f"         not compared -- {item}")
         for param, reason in BENCHMARKS.get(name, Benchmark()).known_deviations.items():
             print(f"         known deviation, not compared -- {param}: {reason}")
 

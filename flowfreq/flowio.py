@@ -103,6 +103,9 @@ def load_flow_frame(path: Union[str, Path]) -> pd.DataFrame:
     CSV is re-parsed, so the index is reconstructed from text and a
     timezone-aware index returns normalized to UTC rather than to the offset it
     was written in -- the instants are identical, the printed offset may not be.
+    That holds for a local-time series across a clock change too, whose text
+    carries two offsets. An index written without offsets (daily dates) comes
+    back naive.
 
     Parameters
     ----------
@@ -117,7 +120,8 @@ def load_flow_frame(path: Union[str, Path]) -> pd.DataFrame:
     Raises
     ------
     ValueError
-        The extension is not one of the supported formats.
+        The extension is not one of the supported formats, or a CSV's first
+        column is not datetimes.
     """
     path = Path(path)
     suffix = path.suffix.lower()
@@ -126,8 +130,30 @@ def load_flow_frame(path: Union[str, Path]) -> pd.DataFrame:
         return pd.read_parquet(path)
 
     if suffix == ".csv" or path.name.lower().endswith(".csv.gz"):
-        return pd.read_csv(path, index_col=0, parse_dates=[0])
+        frame = pd.read_csv(path, index_col=0)
+        frame.index = _csv_datetime_index(frame.index, path)
+        return frame
 
     raise ValueError(
         f"Unsupported flow-frame format {suffix!r}; use .parquet, .pq, .csv, or .csv.gz"
     )
+
+
+#: A timestamp's trailing UTC offset as ``to_csv`` writes it (``-08:00``), or a ``Z``.
+_UTC_OFFSET = r"(?:[+-]\d{2}:?\d{2}|Z)$"
+
+
+def _csv_datetime_index(index: pd.Index, path: Path) -> pd.DatetimeIndex:
+    """A CSV's first column as datetimes: UTC when the text carries offsets, else naive.
+
+    ``read_csv(parse_dates=...)`` returns the text unparsed when the file holds two UTC
+    offsets, as a local-time series across a clock change does, so the offsets are
+    resolved here with ``utc=True``. Naive daily dates stay naive.
+    """
+    text = pd.Series(index.astype(str))
+    try:
+        if text.str.strip().str.contains(_UTC_OFFSET, regex=True).any():
+            return pd.DatetimeIndex(pd.to_datetime(index, utc=True), name=index.name)
+        return pd.DatetimeIndex(pd.to_datetime(index), name=index.name)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"{path.name}: the first column is not a datetime index: {exc}") from exc

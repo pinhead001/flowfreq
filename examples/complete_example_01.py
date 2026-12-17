@@ -1,13 +1,12 @@
 # %% Complete workflow - run this entire cell
 
-from flowfreq import (
-    USGSgage,
-    Bulletin17C,
-)
 import os
 
-# Set output directory
-output_dir = r"C:\Users\chrisj.nelson\hydro_output\gage_11066460"
+import flowfreq
+from flowfreq import Bulletin17C, USGSgage
+
+# Output folder, relative to where the script is run
+output_dir = os.path.join("hydro_output", "gage_11066460")
 os.makedirs(output_dir, exist_ok=True)
 
 # 1. Download data
@@ -46,7 +45,7 @@ fig = b17c.plot_frequency_curve(
 print(f"\nPlot saved to: {output_dir}/frequency_curve.png")
 
 # 6. Generate report
-weighted_skew_str = f"{results.skew_weighted:.4f}" if results.skew_weighted else "N/A"
+weighted_skew_str = f"{results.skew_weighted:.4f}" if results.skew_weighted is not None else "N/A"
 drainage_str = f"{gage.drainage_area}" if gage.drainage_area else "N/A"
 n_historical = len(historical_peaks) if historical_peaks else 0
 regional_skew_str = f"{regional_skew:.3f}" if regional_skew else "N/A (Station skew only)"
@@ -85,11 +84,11 @@ report_text = f"""
 {thresh_table.to_string(index=False)}
 
 ---
-*Analysis performed using flowfreq v0.0.3*
+*Analysis performed using flowfreq {flowfreq.__version__}*
 """
 
 report_path = os.path.join(output_dir, "flood_frequency_report.md")
-with open(report_path, "w") as f:
+with open(report_path, "w", encoding="utf-8") as f:
     f.write(report_text)
 
 print(f"Report saved to: {report_path}")

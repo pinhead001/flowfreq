@@ -42,8 +42,15 @@ transition is negative for a real forward hour, which turns a modest ramp
 into a large one of the wrong sign. Rates therefore use the UTC axis for
 ``dt`` while days and hours are read from local time.
 
-**Negative values are treated as missing**, matching every daily function in
-:mod:`flowfreq.regime` -- a data artifact, not a legitimate reading.
+**Negative discharge is treated as missing**, matching every daily function
+in :mod:`flowfreq.regime` -- a data artifact, not a legitimate reading.
+**Negative gage height is kept**: stage is read from an arbitrary local
+datum, so a reading below it is a real water surface, and masking it would
+make every rate and extreme depend on where the datum happens to sit. The
+rule follows the series' units: negatives are masked for a true-zero unit
+(:data:`TRUE_ZERO_UNITS`) and for a column whose units are unknown, and kept
+for any other known unit (``gage_height_ft``, or ``units=`` given to
+:func:`ramping_rates`).
 """
 
 from __future__ import annotations
@@ -121,8 +128,14 @@ def _median_step_minutes(local_index: pd.DatetimeIndex) -> float:
     return float(step)
 
 
-def _valid_values(iv_data: pd.DataFrame, value_col: str) -> pd.Series:
-    """The value column with negatives masked to NaN as missing.
+def _valid_values(iv_data: pd.DataFrame, value_col: str, unit: Optional[str] = None) -> pd.Series:
+    """The value column, with negatives masked to NaN as missing where they are.
+
+    A negative is an artifact in a true-zero quantity (discharge in
+    :data:`TRUE_ZERO_UNITS`) and is masked. In any other known unit, such as
+    gage height read from an arbitrary datum, it is a legitimate reading and
+    is kept. `unit` defaults to the column's entry in
+    :data:`KNOWN_VALUE_UNITS`; with no unit known, negatives are masked.
 
     Raises
     ------
@@ -136,6 +149,10 @@ def _valid_values(iv_data: pd.DataFrame, value_col: str) -> pd.Series:
             f"Pass value_col= to name the series to use."
         )
     values = iv_data[value_col]
+    if unit is None:
+        unit = KNOWN_VALUE_UNITS.get(value_col)
+    if unit is not None and unit not in TRUE_ZERO_UNITS:
+        return values
     return values.where(values >= 0)
 
 
@@ -244,7 +261,7 @@ def diel_variation(
     the change and call this function on each piece separately in that
     case.
 
-    **Negative values** are treated as missing, matching every other daily
+    **Negative flows** are treated as missing, matching every other daily
     function in this library -- a data artifact, not a legitimate reading.
 
     Raises
@@ -472,7 +489,9 @@ def daily_extreme_timing(
         rather than merely shifted.
     value_col : str
         Column to take extremes of. Default ``"flow_cfs"``; pass
-        ``"gage_height_ft"`` for a stage series.
+        ``"gage_height_ft"`` for a stage series. Negative discharge is masked
+        as missing; negative stage, read from an arbitrary datum, is kept. A
+        column not in :data:`KNOWN_VALUE_UNITS` has its negatives masked.
     min_completeness_frac : float
         Fraction of the day's expected observation count that must be present
         for a day to be marked ``complete``. Default 0.9.
@@ -727,7 +746,9 @@ def ramping_rates(
         measured on the UTC axis -- see Notes.
     value_col : str
         Column to differentiate. Default ``"flow_cfs"``; pass
-        ``"gage_height_ft"`` for stage.
+        ``"gage_height_ft"`` for stage. Negative readings are masked as
+        missing in a true-zero unit (discharge) and kept in any other, since
+        a stage below its arbitrary datum is a real water surface.
     units : str, optional
         Unit string used in the output column names, e.g. ``max_up_ramp_``
         + ``cfs`` + ``_per_hr``. Inferred from `value_col` via
@@ -881,7 +902,7 @@ def ramping_rates(
         )
 
     local_index = _local_index(iv_data, tz)
-    values = _valid_values(iv_data, value_col)
+    values = _valid_values(iv_data, value_col, unit)
     step_minutes = _median_step_minutes(local_index)
 
     if max_gap_hours is None:

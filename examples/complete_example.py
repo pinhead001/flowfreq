@@ -1,11 +1,11 @@
 # %% Imports
 import os
 
+import flowfreq
 from flowfreq import Bulletin17C, USGSgage
-from flowfreq.core import PeakRecord
 
-# Set output directory (outside repo)
-output_dir = r"C:\Users\chrisj.nelson\hydro_output\gage_11066460"
+# Output folder, relative to where the script is run
+output_dir = os.path.join("hydro_output", "gage_11066460")
 os.makedirs(output_dir, exist_ok=True)
 
 # %% 1. Download peak flow data from USGS
@@ -25,15 +25,14 @@ print(gage.peak_data)
 # print(gage.peak_data.head(10))
 
 # %% 2. Review data and add historical peaks
-# Get records as PeakRecord objects for review
-records = gage.get_peak_records()
-print(f"\nTotal systematic records: {len(records)}")
+peaks = gage.peak_data
+print(f"\nTotal systematic records: {len(peaks)}")
 
 # Review largest peaks
-flows_sorted = sorted(records, key=lambda r: r.flow or 0, reverse=True)
+largest = peaks.nlargest(10, "peak_flow_cfs")
 print("\nTop 10 largest peaks:")
-for i, r in enumerate(flows_sorted[:10], 1):
-    print(f"  {i}. {r.year}: {r.flow:,.0f} cfs")
+for i, (year, flow) in enumerate(zip(largest["water_year"], largest["peak_flow_cfs"]), 1):
+    print(f"  {i}. {year}: {flow:,.0f} cfs")
 
 # Add historical peaks (example - adjust based on local knowledge)
 # These are floods known to have occurred before systematic record
@@ -80,7 +79,7 @@ print(f"\nLog-space statistics:")
 print(f"  Mean (log10 Q): {results.mean_log:.4f}")
 print(f"  Std Dev (log10 Q): {results.std_log:.4f}")
 print(f"  Station Skew: {results.skew_station:.4f}")
-if results.skew_weighted:
+if results.skew_weighted is not None:
     print(f"  Weighted Skew: {results.skew_weighted:.4f}")
 print(f"  Skew Used: {results.skew_used:.4f}")
 if results.ema_converged is not None:
@@ -117,11 +116,13 @@ print(f"\nFrequency curve saved to: {output_dir}/frequency_curve.png")
 freq_table = b17c.compute_confidence_limits()
 thresh_table = b17c.get_perception_thresholds_table()
 
-weighted_skew_str = f"{results.skew_weighted:.4f}" if results.skew_weighted else "N/A"
+weighted_skew_str = f"{results.skew_weighted:.4f}" if results.skew_weighted is not None else "N/A"
 drainage_str = f"{gage.drainage_area}" if gage.drainage_area else "N/A"
 n_historical = len(historical_peaks) if historical_peaks else 0
-regional_skew_str = f"{regional_skew:.3f}" if regional_skew else "N/A (Station skew only)"
-regional_mse_str = f"{regional_skew_mse:.3f}" if regional_skew_mse else "N/A"
+regional_skew_str = (
+    f"{regional_skew:.3f}" if regional_skew is not None else "N/A (Station skew only)"
+)
+regional_mse_str = f"{regional_skew_mse:.3f}" if regional_skew_mse is not None else "N/A"
 
 report_text = f"""
 # Flood Frequency Analysis Report
@@ -136,8 +137,8 @@ report_text = f"""
 
 ### Analysis Parameters
 - Method: Bulletin 17C - {results.method.name}
-- Regional Skew: {regional_skew:.3f}
-- Regional Skew MSE: {regional_skew_mse:.3f}
+- Regional Skew: {regional_skew_str}
+- Regional Skew MSE: {regional_mse_str}
 - Historical Peaks: {n_historical}
 
 ### Log-Pearson Type III Statistics
@@ -156,11 +157,11 @@ report_text = f"""
 {thresh_table.to_string(index=False)}
 
 ---
-*Analysis performed using flowfreq v0.0.3*
+*Analysis performed using flowfreq {flowfreq.__version__}*
 """
 
 report_path = os.path.join(output_dir, "flood_frequency_report.md")
-with open(report_path, "w") as f:
+with open(report_path, "w", encoding="utf-8") as f:
     f.write(report_text)
 
 print(f"\nReport saved to: {report_path}")

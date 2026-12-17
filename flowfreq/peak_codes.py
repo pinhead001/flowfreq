@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import math
+import numbers
 import re
 from dataclasses import dataclass
 from enum import Enum
@@ -95,6 +96,20 @@ def _float_code(value: float) -> str:
     return repr(value)
 
 
+def _number_code(value: object) -> str | None:
+    """A numeric code field as its text (``7`` or ``7.0`` -> ``"7"``); None if not a number.
+
+    Python and NumPy integers and floats alike; a bool is not a code.
+    """
+    if isinstance(value, bool) or isinstance(value, np.bool_):
+        return None
+    if isinstance(value, numbers.Integral):
+        return str(int(value))
+    if isinstance(value, (float, np.floating)):
+        return _float_code(float(value))
+    return None
+
+
 #: One code within a field: the two-character date-precision codes ``Bd``/``Bm``
 #: (any case), else a single non-space character.
 _CODE_TOKEN = re.compile(r"[Bb][DdMm]|\S")
@@ -148,7 +163,8 @@ def parse_codes(peak_cd: object) -> FrozenSet[str]:
     date-precision codes ``Bd`` (day unknown) and ``Bm`` (month unknown) are
     read whole, as the NWIS peak RDB and WATSTORE both write them. A
     float-formatted numeric code (``"7.0"`` or ``7.0``, from a code column
-    pandas inferred as float) is read as the integer code. Unknown codes are
+    pandas inferred as float) is read as the integer code, and so is an integer
+    (``7``, from an int64 column when every peak has a one-digit code). Unknown codes are
     kept and logged once per call so they are never silently dropped.
 
     Parameters
@@ -163,9 +179,10 @@ def parse_codes(peak_cd: object) -> FrozenSet[str]:
     """
     if _is_missing(peak_cd):
         return frozenset()
-    if isinstance(peak_cd, float):
-        # A code column pandas inferred as float: 7.0 is code "7".
-        peak_cd = _float_code(peak_cd)
+    number = _number_code(peak_cd)
+    if number is not None:
+        # A code column pandas inferred as float (7.0) or int64 (7): code "7".
+        peak_cd = number
     if isinstance(peak_cd, str):
         chars = [c for t in peak_cd.split(",") for c in _split_token(t)]
     else:
@@ -173,7 +190,7 @@ def parse_codes(peak_cd: object) -> FrozenSet[str]:
             c
             for item in peak_cd  # type: ignore[attr-defined]
             if not _is_missing(item)
-            for t in str(item).split(",")
+            for t in (_number_code(item) or str(item)).split(",")
             for c in _split_token(t)
         ]
     codes = frozenset(chars)

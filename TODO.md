@@ -1590,7 +1590,9 @@ subroutine emafitpr(n, ql, qu, tl, tu, dtype,
 - Output: `ci_low` and `ci_high` in log10 space (5th and 95th percentiles for 90% CI)
 - Small-sample correction applied: monotonicity enforcement on CI bounds (lines 485-491)
 - Variance of estimate (`var_est`) also returned for each quantile
-- This matches peakfqr's approach — no differences noted
+- The native engine lacked the monotone step until the 2026-12-16 review: its upper limit rose again
+  toward frequent floods on 48 of 1,519 random records (by up to 28 %). The native EMA limits now
+  apply it (`bulletin17c._emafit_monotone_step`), on the AEPs sorted as `emafitpr` has them
 
 ### 5. Regional Skew Weighting
 

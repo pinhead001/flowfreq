@@ -216,6 +216,71 @@ def _threshold_rows(thresholds: Any) -> List[Dict[str, Any]]:
     return list(thresholds)
 
 
+def _whole_year(row: Mapping[str, Any], key: str) -> int:
+    """A threshold's year: a whole number, which may be written as text or as 1929.0."""
+    value = row[key]
+    try:
+        if isinstance(value, bool):
+            raise ValueError
+        year = int(value) if isinstance(value, str) else float(value)
+    except (TypeError, ValueError):
+        year = math.nan
+    if not math.isfinite(year) or year != int(year):
+        raise ReportError(
+            f"gaged_ffa: a perception threshold's {key} must be a whole year; got {value!r}"
+        )
+    return int(year)
+
+
+def _checked_thresholds(thresholds: Any) -> List[Dict[str, Any]]:
+    """The ``perception_thresholds`` option, each period one the fit can apply.
+
+    The years are whole and in order and the flow is positive, so the text, which says each
+    period was applied, is true: ``run_ffa`` drops a flow of zero or less, and a reversed
+    period covers no year.
+    """
+    rows: List[Dict[str, Any]] = []
+    for given in _threshold_rows(thresholds):
+        row = dict(given)
+        start, end = _whole_year(row, "start_year"), _whole_year(row, "end_year")
+        if end < start:
+            raise ReportError(
+                f"gaged_ffa: a perception threshold ends before it begins: {start} to {end}"
+            )
+        value = row["threshold_cfs"]
+        try:
+            flow = math.nan if isinstance(value, bool) else float(value)
+        except (TypeError, ValueError):
+            flow = math.nan
+        if not flow > 0.0:
+            raise ReportError(
+                "gaged_ffa: a perception threshold's threshold_cfs must be a positive number "
+                f"of cfs; got {value!r}"
+            )
+        row.update(start_year=start, end_year=end, threshold_cfs=flow)
+        rows.append(row)
+    return rows
+
+
+def _low_outlier_option(value: Any) -> Optional[float]:
+    """The ``low_outlier_threshold`` option: a finite flow of zero (none) or more, or None.
+
+    A negative or NaN value used to be ignored, and MGBT's threshold printed in its place.
+    """
+    if value is None:
+        return None
+    try:
+        number = math.nan if isinstance(value, bool) else float(value)
+    except (TypeError, ValueError):
+        number = math.nan
+    if not math.isfinite(number) or number < 0.0:
+        raise ReportError(
+            "gaged_ffa: low_outlier_threshold must be a number of cfs, zero or more (zero for "
+            f"none); got {value!r}"
+        )
+    return number
+
+
 _EXTENSION_KEYS = ("index", "n_extend", "years", "split_year")
 
 
@@ -518,7 +583,8 @@ def _fit_gaged_ffa(given: Dict[str, Any]) -> Tuple[SectionContent, Any]:
         (extension, relation), frame = _extended_frame(options, frame)
     screened = bool(options.get("stationarity", True)) and extension is None
     _resolve_skew(options)
-    thresholds = _threshold_rows(options.get("perception_thresholds"))
+    thresholds = _checked_thresholds(options.get("perception_thresholds"))
+    low_outlier = _low_outlier_option(options.get("low_outlier_threshold"))
     apply_codes = bool(options.get("apply_peak_codes", True))
     codes = [None if pd.isna(c) else c for c in frame["qualification_code"].tolist()]
     has_codes = any(c is not None for c in codes)
@@ -529,7 +595,7 @@ def _fit_gaged_ffa(given: Dict[str, Any]) -> Tuple[SectionContent, Any]:
         regional_skew=options.get("regional_skew"),
         regional_skew_se=options.get("regional_skew_se"),
         perception_thresholds=thresholds or None,
-        low_outlier_threshold_override=options.get("low_outlier_threshold"),
+        low_outlier_threshold_override=low_outlier,
         use_default_skew=bool(options.get("use_default_skew", False)),
         station_skew_only=bool(options.get("station_skew_only", False)),
         peak_codes=codes if has_codes else None,

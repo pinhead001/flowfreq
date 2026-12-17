@@ -79,6 +79,18 @@ class TestBenchmark:
         """
         assert run_all_benchmarks()["big_sandy"].passed
 
+    def test_big_sandy_compares_every_reference_flow(self) -> None:
+        """The reference has 14 flows; 13 were compared and 0.6667 was skipped.
+
+        The fit tabulates the 1.5-year flood at 0.67, and an exact float match
+        never found it. The benchmark now fits at the reference's own AEPs.
+        """
+        result = run_all_benchmarks()["big_sandy"]
+        assert len(result.quantile_diffs) == 14
+        assert 0.6667 in result.quantile_diffs
+        assert len(result.ci_diffs) == 3
+        assert result.not_compared == []
+
     def test_every_registered_benchmark_can_be_fitted(self) -> None:
         """Two entries used to be registered with no peaks at all.
 
@@ -96,15 +108,51 @@ class TestBenchmark:
         with pytest.raises(ValueError, match="no systematic peaks"):
             Benchmark(name="empty").run_native()
 
-    def test_known_deviations_are_excluded_from_the_comparison(self) -> None:
-        """The open HWN skew defect is reported, not compared and not hidden."""
+    def test_both_skews_are_compared(self) -> None:
+        """The skew defect the benchmark excused is fixed (TODO.md P3), so both are compared.
+
+        `flowfreq validate` still printed "known deviation, not compared --
+        skew_weighted: ... -0.1009 vs -0.1563. Open: TODO.md P3." The native
+        weighted skew is -0.156304 against the reference's -0.156306.
+        """
         register_benchmarks()
         bm = BENCHMARKS["big_sandy"]
-        assert "skew_weighted" in bm.known_deviations
-        assert "TODO.md" in bm.known_deviations["skew_weighted"]
-        compared = bm.validate_against_expected().parameter_diffs
-        assert "skew_weighted" not in compared
-        assert "mean_log" in compared
+        assert bm.known_deviations == {}
+        result = bm.validate_against_expected()
+        assert set(result.skew_diffs) == {"skew_weighted", "skew_at_site"}
+        assert result.skew_diffs["skew_weighted"] < 1e-5
+        assert result.skew_diffs["skew_at_site"] < 1e-3
+        assert set(result.parameter_diffs) == {"mean_log", "std_log"}
+
+    def test_tolerances_are_near_the_measured_differences(self) -> None:
+        """5 % flows and 15 % limits hid regressions; the worst differences are 0.0002 % and 0.008 %."""
+        register_benchmarks()
+        bm = BENCHMARKS["big_sandy"]
+        assert bm.tolerance_pct <= 0.1
+        assert bm.ci_tolerance_pct <= 0.5
+        assert bm.parameter_tolerance_pct <= 0.1
+        assert bm.skew_tolerance_abs <= 0.01
+
+    def test_a_skew_off_by_more_than_its_tolerance_fails(self) -> None:
+        register_benchmarks()
+        bm = BENCHMARKS["big_sandy"]
+        off = Benchmark(
+            **{
+                **{f: getattr(bm, f) for f in bm.__dataclass_fields__},
+                "expected_parameters": {**bm.expected_parameters, "skew_at_site": 0.05},
+            }
+        )
+        result = off.validate_against_expected()
+        assert result.passed is False
+        assert result.skew_diffs["skew_at_site"] > bm.skew_tolerance_abs
+
+    def test_the_report_names_no_stale_deviation(self, capsys) -> None:
+        from flowfreq.validation.benchmarks import print_benchmark_report
+
+        print_benchmark_report(run_all_benchmarks())
+        out = capsys.readouterr().out
+        assert "known deviation" not in out
+        assert "Total: 1/1 passed" in out
 
 
 class TestPackagedCases:

@@ -7,6 +7,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+The priority-2 and -3 findings of the 2026-12-16 whole-repository review (items 14-39), each with a test that
+fails without its fix.
+
+**Read before upgrading:** results change in these cases.
+
+- Native EMA confidence limits are kept monotone toward both tails, as `emafitpr`'s last step does: 48 of 1,519
+  random records moved, by up to 28 %.
+- QPPQ gives a tied donor flow the mean of its days' plotting positions; on records with many repeated flows,
+  the driest transferred flows drop (one real gage: +22 % to under +1 % on its driest tenth).
+- `estimate_from_characteristics` uses the region the caller names; a library selector (Indiana's `HIGHREG`)
+  no longer replaces it.
+- `leave_one_out` coverage is over scored rows only; negative gage heights count in the sub-daily metrics.
+- The minimum versions are `pandas>=2.2` and `scipy>=1.10` (flowfreq raised on the old floors).
+- New refusals:
+  - a regional skew MSE of zero, half of the skew/MSE pair, or a negative MSE to the native engine;
+  - duplicate water years and negative peak flows (the native engine fitted or dropped them);
+  - historic peaks that no perception threshold covers, on the Fortran paths (`compare_engines`,
+    `run_analysis(engine="fortran")`); the native engine still derives a period, and now logs it;
+  - NaN or infinite basin characteristics and equation inputs;
+  - a `gaged_ffa` perception threshold that is not whole years, runs backwards or is not positive, and a
+    negative or non-finite low-outlier threshold;
+  - a regional skew lookup for a state the HUC does not touch (unless their study is shared);
+  - a validation comparison that leaves reference values uncompared or NaN, including one that compared nothing.
+
+### Fixed
+
+- **Frequency plot** (`freq_plot.plot_frequency_curve`): the curve and band are the fit's own quantiles and
+  confidence limits (the band drawn was a textbook approximation, up to 13 % off, and the curve ignored MOM's
+  conditional probability adjustment), and historic peaks are drawn at peakfq's Hirsch-Stedinger plotting
+  positions (`hirsch_stedinger_positions`). `ReferenceResult.from_emafit` refuses more than 100 AEPs, which
+  overran `emafitpr`'s arrays and ended the process.
+- **Historic peaks without thresholds**: the engines fitted different records (Big Sandy's 1 % flood 26,380 vs
+  28,849 cfs). peakfq has no default; the Fortran paths now refuse, naming the years.
+- **Monotone native EMA limits** (`emafit.f:485-491`), independent of the order the AEPs are asked in.
+- **Regional skew MSE**: zero ended the Python process in the Fortran engine (`CHOL33`). The negative MSE
+  `psf_convert` passes as `emafitpr`'s generalized-skew encoding still works with `engine="fortran"`.
+- **After `engine="fortran"`**, `Bulletin17C.plot_frequency_curve` drew a native refit and overwrote `results`;
+  it now draws the Fortran fit, and `get_perception_thresholds_table` refuses rather than refit.
+- **Silent drops**: duplicate water years and negative flows are refused, naming the years; Method of Moments
+  logs the zero-flow years it leaves out and records them in `n_zeros`.
+- **`flowfreq validate` and `benchmark`**: comparisons pair AEPs through `flowfreq.aep`, fail on NaN or
+  uncompared values (Big Sandy now compares all 14 flows), and print every group; both skews are compared and the
+  tolerances tightened from 5 %/15 % to 0.1 %/0.5 %; `benchmark --format json` writes JSON alone to stdout
+  (progress goes to stderr). `flowfreq --version` added.
+- **Examples and docs**: `complete_example.py` repaired and run by the tests with downloads faked; the broken
+  `Interactive-1.ipynb` and `santa_anna_17c_plot_01` removed; hard-coded output folders made relative. The
+  vignettes' flow tables regenerated, the "-0.302 nationwide default" skew removed, and the CLI vignette shows
+  real output. The record-extension caution tests now always reach their cautions. A CI job tests the declared
+  dependency floors.
+- **StreamStats regulated warnings** in every wording seen (Maine's "affected by regulation", Connecticut's
+  "altered by upstream reservoirs"), wherever the warning sits in the list (`REGULATED_WARNING`).
+- **NID download**: an HTTP 200 that is not a GeoPackage falls back to the cached copy instead of raising.
+- **StreamStats batches**: an HTTP 200 that is not JSON, or not the expected shape, counts toward the
+  three-failure stop (`StreamStatsBadReplyError`); 25 of 25 points were sent before. Minnesota's optional
+  Rainy River lookup skips a timeout or 5xx and passes a 403/429 to the batch stop.
+- **Water Data peaks** page through the shared pager: an error body, a short page or a repeated next link is
+  refused rather than read as fewer peaks. `waterdata.request` retries a connection dropped mid-body.
+- **`load_flow_frame`** reads a local-time CSV across a clock change as UTC (it came back as text);
+  **`parse_codes`** reads integer peak codes.
+- **Station skew** periods come from the peaks the fit kept, not the regulated peaks it dropped.
+- **Ungaged AEPs** written 0.67 or 0.43 find the published 0.667 or 0.429 (library, Montana, future-flow section).
+- **Report sections** take a deep copy of their options; Markdown figure links are URL-encoded (names with a
+  space or `#`); `.docx` text is stripped of XML-invalid characters and the title and author properties cut to
+  255 characters; the byline no longer ends "P.E..".
+- **QPPQ**: seasonal transfers survive donor NaN days; `center_of_timing` counts days from dates and marks a year
+  with missing days incomplete; `rank_donors` gives thin overlaps NaN and returns an empty ranking for no
+  candidates.
+- **`transfer_variance.leave_one_out`**: one gage without a value no longer breaks the other folds.
+
 ## [0.31.1] - 2026-12-17
 
 The thirteen priority-1 findings of a whole-repository review (2026-12-16), each with a test that fails without

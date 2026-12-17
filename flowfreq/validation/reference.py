@@ -45,6 +45,11 @@ __all__ = ["ReferenceResult", "cmoms_to_parameters"]
 QMIN = 1e-20
 QMAX = 1e20
 
+#: The most AEPs one ``emafitpr`` call can take: ``emafitb`` sizes its quantile arrays
+#: ``nn = 100`` (``vendor/peakfqr/src/emafit.f``), and more overruns them, ending the
+#: process.
+EMAFIT_MAX_AEPS = 100
+
 
 def cmoms_to_parameters(
     cmoms: Sequence[Sequence[float]],
@@ -245,6 +250,13 @@ class ReferenceResult:
         # any other order returns wrong limits. Every result is keyed by AEP below, so
         # sorting here (rare AEPs last) changes nothing else for the caller.
         aep_arr = np.unique(np.asarray(aeps, dtype=float))[::-1]
+        if len(aep_arr) > EMAFIT_MAX_AEPS:
+            # emafitb's arrays hold nn = 100 quantiles (emafit.f); more overruns them
+            # and ends the process.
+            raise ValueError(
+                f"emafitpr takes at most {EMAFIT_MAX_AEPS} AEPs in one call, got "
+                f"{len(aep_arr)}; ask for them in several calls"
+            )
         out = emafitpr(
             np.asarray(ql, dtype=float),
             np.asarray(qu, dtype=float),

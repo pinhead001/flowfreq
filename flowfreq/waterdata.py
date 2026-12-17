@@ -252,8 +252,9 @@ def request(
         After :data:`MAX_RETRIES` retries still return a status in
         :data:`RETRY_STATUSES`, or on any other error status. A 429 or 403 message says
         how to supply an API key.
-    requests.ConnectionError, requests.Timeout
-        After :data:`MAX_RETRIES` retries still fail to connect or to answer in time.
+    requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError
+        After :data:`MAX_RETRIES` retries still fail to connect, to answer in time, or to
+        send the whole body (a connection dropped mid-body).
     """
     import time
 
@@ -263,8 +264,13 @@ def request(
     while True:
         try:
             response = requests.get(url, params=params, timeout=timeout, **extra)
-        except (requests.ConnectionError, requests.Timeout) as exc:
+        except (
+            requests.ConnectionError,
+            requests.Timeout,
+            requests.exceptions.ChunkedEncodingError,
+        ) as exc:
             # A read of stored data: asking again costs the service nothing it had not done.
+            # ChunkedEncodingError is the connection dropping while the body is read.
             if attempt >= MAX_RETRIES:
                 raise
             attempt += 1
@@ -316,7 +322,7 @@ def request(
 
 
 def _get_json(
-    url: str, params: Optional[Mapping[str, Any]], timeout: int, what: str
+    url: str, params: Optional[Mapping[str, Any]], timeout: float, what: str
 ) -> Dict[str, Any]:
     """GET a JSON document, naming the request in any failure."""
     try:
@@ -339,13 +345,14 @@ def _next_link(payload: Mapping[str, Any]) -> Optional[str]:
 
 
 def _get_all_features(
-    url: str, params: Mapping[str, Any], timeout: int, what: str
+    url: str, params: Mapping[str, Any], timeout: float, what: str
 ) -> List[Dict[str, Any]]:
     """Fetch every page of an items request by following ``links[rel=next]``.
 
     The next link carries the full query plus a cursor, so it is requested
     as-is. A next link that repeats one already fetched raises rather than
-    looping forever.
+    looping forever, and so does a page whose feature count differs from its
+    own ``numberReturned``.
     """
     features: List[Dict[str, Any]] = []
     payload = _get_json(url, params, timeout, what)
@@ -359,6 +366,16 @@ def _get_all_features(
             raise requests.RequestException(
                 f"Water Data API ({what}): page {page} is not a feature collection "
                 f"(keys: {sorted(payload) if isinstance(payload, Mapping) else type(payload).__name__})"
+            )
+        returned = payload.get("numberReturned")
+        if (
+            isinstance(returned, int)
+            and not isinstance(returned, bool)
+            and len(page_features) != returned
+        ):
+            raise requests.RequestException(
+                f"Water Data API ({what}): page {page} carried {len(page_features)} of the "
+                f"{returned} features it says it returned"
             )
         features.extend(page_features)
         nxt = _next_link(payload)

@@ -1311,11 +1311,26 @@ def leave_one_out(
         estimate minus observed, log10. A gage whose fold cannot be refitted or
         combined is not scored: its estimates are NaN, ``note`` says why
         (it is empty otherwise), and the run carries on.
+
+        A gage with no at-site value (``log_q`` or its sampling variance NaN)
+        is left out of every fold's fit and is no donor; if connected, it
+        has a row, unscored, saying so. A gage whose regression value or
+        variance is NaN has ``transfer_only`` scored and the blend and
+        regression unscored. An unscored estimate's ``*_covered`` is NaN,
+        not False, so the mean of a ``*_covered`` column is the coverage over
+        the scored rows.
     """
     b = _exponent(exponents, aep, "leave_one_out")
     fixed_powers = _check_powers(terms, powers)
     net = _Network(gages, sampling_cov, attributes)
     conns = _check_connections(connections, net.sites)
+    # A gage with no at-site value has no transfer error to fit and gives
+    # no transfer: one NaN in the pair table would fail every refit.
+    has_value = {
+        s: bool(np.isfinite(net.log_q[s]) and np.isfinite(net.cov(s, s))) for s in net.sites
+    }
+    connected = _neighbours(conns)
+    conns = [(a, c) for a, c in conns if has_value[a] and has_value[c]]
     pairs = _pairs(net, conns, b, exponent_variance)
     tri = _triples(net, conns, b, exponent_variance)
     neighbours = _neighbours(conns)
@@ -1344,9 +1359,9 @@ def leave_one_out(
     )
     rows: List[Dict[str, object]] = []
     for j in net.sites:
-        nbrs = neighbours.get(j, [])
-        if not nbrs:
+        if not connected.get(j):
             continue
+        nbrs = neighbours.get(j, [])
         row: Dict[str, object] = {
             "site_no": j,
             "n_donors": len(nbrs),
@@ -1357,6 +1372,14 @@ def leave_one_out(
             **unscored,
             "note": "",
         }
+        if not has_value[j]:
+            row["note"] = "no at-site value (log_q or its variance is NaN); left out of the fits"
+            rows.append(row)
+            continue
+        if not nbrs:
+            row["note"] = "no connected gage with an at-site value"
+            rows.append(row)
+            continue
         try:
             model = _fit(
                 pairs.loc[(donor != j) & (receiver != j)], tuple(terms), fixed_powers, warn=False
@@ -1390,6 +1413,7 @@ def leave_one_out(
         transfers = pd.DataFrame(trows)
         dcov = net.cov_frame(nbrs)
         reg = (reg_q[j], reg_v[j]) if has_reg else None
+        no_reg = reg is not None and not (np.isfinite(reg[0]) and np.isfinite(reg[1]))
         try:
             t_only = combine(
                 model,
@@ -1402,7 +1426,7 @@ def leave_one_out(
             )
             blend = (
                 t_only
-                if reg is None
+                if reg is None or no_reg
                 else combine(
                     model,
                     transfers,
@@ -1422,18 +1446,32 @@ def leave_one_out(
         v_j = net.cov(j, j)
         c_kj = np.array([net.cov(i, j) for i in nbrs])
 
-        def scored(res: BlendResult) -> Tuple[float, bool, bool]:
+        def scored(res: BlendResult) -> Tuple[float, object, object]:
             w = res.weights.reindex(nbrs).to_numpy(dtype=float)
             v_err = res.variance + v_j - 2.0 * float(w @ c_kj)
             err = res.log_q - y
+            if not (np.isfinite(err) and np.isfinite(res.variance)):
+                # Not scored, so neither covered nor missed.
+                return float("nan"), np.nan, np.nan
             return (
                 err,
                 bool(abs(err) <= zcrit * math.sqrt(max(v_err, 0.0))),
                 bool(abs(err) <= zcrit * math.sqrt(res.variance)),
             )
 
-        b_err, b_cov, b_naive = scored(blend)
         t_err, t_cov, _ = scored(t_only)
+        row.update(
+            {
+                "transfer_only": t_only.log_q,
+                "transfer_error": t_err,
+                "transfer_covered": t_cov,
+            }
+        )
+        if no_reg:
+            row["note"] = "no regression value (regression_log_q or its variance is NaN)"
+            rows.append(row)
+            continue
+        b_err, b_cov, b_naive = scored(blend)
         row.update(
             {
                 "blend": blend.log_q,
@@ -1441,9 +1479,6 @@ def leave_one_out(
                 "blend_error": b_err,
                 "blend_covered": b_cov,
                 "blend_covered_naive": b_naive,
-                "transfer_only": t_only.log_q,
-                "transfer_error": t_err,
-                "transfer_covered": t_cov,
             }
         )
         if reg is not None:

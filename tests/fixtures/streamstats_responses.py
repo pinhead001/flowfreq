@@ -358,3 +358,41 @@ NSS_SCENARIOS_WA_LFS = load_capture("nss_scenarios_WA_LFS.json")
 # near Vail's live characteristics (DRNAREA 39.9, PRECIP 71.07): M7D10Y 16.2 and 12.0
 # cfs, standard error reported under code "SE" (133 and 114), not "ASEp".
 NSS_ESTIMATE_WA_LFS_SKOOKUMCHUCK = load_capture("nss_estimate_WA_LFS_skookumchuck_vail.json")
+
+
+# Every delineation ``WarningMsg`` StreamStats has sent this project, as recorded in the
+# border-QA cache (.cache/border_qa, 2026-11; the cache cut each error at 160 characters,
+# so the longer ones end mid-word here) and in tests/test_regulation.py (Georgia).
+# Regulated-river warnings: each must be refused as RegulatedDelineationError.
+REGULATED_WARNING_TEXTS = [
+    "REGULATED: CANNONBALL RIVER",  # ND
+    "REGULATED: STREAMFLOW ESTIMATES CONSIDERED NOT VALID",  # TN 03483000
+    "Regulated Rivers",  # IA 06904000
+    "River is regulated, streamflow characteristics  not valid.",  # GA
+    "This river is regulated. The regression equations may not apply.",  # WV 03207000
+    "STREAMFLOW REGULATED--EQUATIONS DO NOT APPLY",  # CO 06620000
+    "WARNING: AREA OF REGULATED FLOWS",  # KS 06916000
+    "WARNING!  Flows in this river are affected by regulation.  Regresssi",  # ME 01065500
+    "WARNING!  Flows in this river are affected by regulation.  Regresssio",  # ME 01066000
+    "Warning! Streamflow altered by upstream reservoirs.",  # CT 01203000
+]
+# The other warnings: refused, but not as regulated. NH's "flood control on some headwater
+# streams upstream of ..." is left out of both lists: whether it means the gage's flow is
+# regulated is the owner's call, and today it is refused as an ordinary warning.
+OTHER_WARNING_TEXTS = [
+    "'Warning! The Basin area requested is near Menominee River, which is ",
+    "Approx 160 sq mi of noncontrib area upstream. Adjust drainage area b",
+    "Delineated basin may contain karst; Peak FLow stats NOT available, Slo",
+    "FOR THE MAINSTEMS OF WABASH, ST. MARYS AND MAUMEE RIVER, THE TOTAL DRA",
+    "FOREST, SLOP30_10M, PRECIP, NFSL30_10M, ELEV, BSLDEM10M, NFSL30_30M, ",
+    "Flow statistics not enabled for Wyoming",
+    "OUTSIDE BOUNDARY OF DATASET",
+    "Peak FLow stats NOT available, Slope not processe*",
+    "Point is outside the State or in the ocean/brackish waters. Estimatin",
+    "Tidal area: Streamflow estimates considered not valid",
+    "URBAN AREA: STREAMFLOW ESTIMATES MAY NOT BE VALID",
+    "Warning! Basin area outside allowable range! Several significant basi",
+    "Warning! Outside the hydrologic region (Connecticut) defined by the s",
+    "Warning! Peak flow estimates for your click point may be in error. Pl",
+    ", Point not snappable using ss-pourpoint API service; results may be inaccurate.",
+]

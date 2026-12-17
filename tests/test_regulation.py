@@ -24,6 +24,7 @@ from flowfreq.regulation import (
 from flowfreq.streamstats import WatershedCharacteristics
 from flowfreq.workflow import run_ffa
 from tests.fixtures.paths import REPO_ROOT
+from tests.fixtures.streamstats_responses import OTHER_WARNING_TEXTS, REGULATED_WARNING_TEXTS
 
 # Rules of tools/build_regulation_screen.py, restated so the packaged table is
 # checked against them rather than trusted.
@@ -373,6 +374,38 @@ def test_load_nid_caches_and_falls_back(tmp_path, monkeypatch, caplog):
         reg.load_nid(tmp_path / "empty")
 
 
+@pytest.mark.parametrize(
+    "body", [b"<html><body>Service temporarily unavailable</body></html>", b""]
+)
+def test_load_nid_keeps_the_cache_when_the_download_is_not_a_geopackage(
+    tmp_path, monkeypatch, caplog, body
+):
+    """An HTTP 200 whose body is an HTML page (or empty) raised ValueError from
+    parse_nid_gpkg, past the stale-cache branch, and current_basin_evidence ("never
+    raises for a service failure") and classify_site crashed with it."""
+    monkeypatch.setattr(reg, "_download_nid", lambda t, r, dest: _write_nid_gpkg(dest))
+    reg.load_nid(tmp_path)
+    cached = (tmp_path / reg.NID_CACHE_FILE).read_bytes()
+
+    monkeypatch.setattr(reg, "_download_nid", lambda t, r, dest: dest.write_bytes(body))
+    with caplog.at_level(logging.WARNING, logger="flowfreq.regulation"):
+        stale = reg.load_nid(tmp_path, refresh=True)
+    assert len(stale.dams) == 31 and "stale NID cache" in caplog.text
+    assert (tmp_path / reg.NID_CACHE_FILE).read_bytes() == cached  # not replaced
+    assert not list(tmp_path.glob("*.gpkg*"))
+    with pytest.raises(reg.NIDUnavailableError, match="GeoPackage"):
+        reg.load_nid(tmp_path / "empty")
+
+    # With no cache, the screen records the failure instead of raising.
+    import flowfreq.streamstats as ss
+
+    monkeypatch.setattr(reg, "nid_cache_dir", lambda: tmp_path / "none")
+    monkeypatch.setattr(ss, "delineate_and_get_characteristics", lambda *a, **k: _ws(SWEETWATER))
+    c = classify_site(ABSENT_SITE, use_current_nid=True, region="UT", lat=40.7, lon=-111.6)
+    assert c.site_class is SiteClass.UNKNOWN
+    assert any("NID" in u for u in c.current["unavailable"])
+
+
 def test_nid_cache_dir_honours_env(monkeypatch, tmp_path):
     monkeypatch.setenv("FLOWFREQ_CACHE", str(tmp_path))
     assert reg.nid_cache_dir() == tmp_path / "nid"
@@ -507,6 +540,62 @@ def test_streamstats_regulated_warning_is_decisive(monkeypatch):
     assert c.site_class is SiteClass.REGULATED and "streamstats_regulated" in c.current
     with pytest.raises(RegulatedRecordError, match="River is"):
         require_unregulated(c)
+
+
+def _sshydro_warning_get(*messages):
+    """``requests.get`` for a snap and an sshydro reply carrying ``messages`` as warnings."""
+    import copy
+
+    from tests.fixtures.streamstats_responses import DELINEATE_SSHYDRO_GOOD, SNAP_GOOD
+
+    warned = copy.deepcopy(DELINEATE_SSHYDRO_GOOD)
+    for i, message in enumerate(messages):
+        warned[f"w{i}"] = {"WarningMsg": message}
+    replies = []
+    for body in (SNAP_GOOD, warned):
+        r = requests.Response()
+        r.status_code = 200
+        r._content = json.dumps(body).encode("utf-8")
+        r.url = "https://stub.invalid/x"
+        replies.append(r)
+    return lambda *a, **k: replies.pop(0)
+
+
+@pytest.mark.parametrize("message", REGULATED_WARNING_TEXTS)
+def test_every_regulated_streamstats_warning_classes_the_site_regulated(monkeypatch, message):
+    """Maine's "affected by regulation" and Connecticut's "altered by upstream reservoirs"
+    left the class at unknown: only "REGULATED..." and the word "regulated" counted."""
+    import flowfreq.streamstats as ss
+
+    monkeypatch.setattr(ss.requests, "get", _sshydro_warning_get(message))
+    c = classify_site(ABSENT_SITE, use_current_impervious=True, region="ME", lat=45.0, lon=-69.0)
+    assert c.site_class is SiteClass.REGULATED, c.basis
+    assert message.strip() in c.current["streamstats_regulated"]
+
+
+def test_regulated_warning_listed_second_classes_the_site_regulated(monkeypatch):
+    import flowfreq.streamstats as ss
+
+    monkeypatch.setattr(
+        ss.requests,
+        "get",
+        _sshydro_warning_get(
+            "URBAN AREA: STREAMFLOW ESTIMATES MAY NOT BE VALID",
+            "River is regulated, streamflow characteristics  not valid.",
+        ),
+    )
+    c = classify_site(ABSENT_SITE, use_current_impervious=True, region="GA", lat=32.8, lon=-83.7)
+    assert c.site_class is SiteClass.REGULATED, c.basis
+
+
+@pytest.mark.parametrize("message", OTHER_WARNING_TEXTS)
+def test_other_streamstats_warnings_do_not_class_the_site_regulated(monkeypatch, message):
+    import flowfreq.streamstats as ss
+
+    monkeypatch.setattr(ss.requests, "get", _sshydro_warning_get(message))
+    c = classify_site(ABSENT_SITE, use_current_impervious=True, region="ME", lat=45.0, lon=-69.0)
+    assert c.site_class is SiteClass.UNKNOWN
+    assert "streamstats_regulated" not in c.current
 
 
 def test_delineation_failure_leaves_class_and_warns(monkeypatch, caplog):

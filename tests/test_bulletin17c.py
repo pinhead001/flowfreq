@@ -528,10 +528,10 @@ class TestRegionalSkewInTheFixedPoint:
         ema = self._big_sandy(regional_skew=None, regional_skew_mse=None)._analyzer
         assert ema._regional_skew_equivalent_years(3.7, 0.09, 0.0066, 84) == 0.0
 
-    @pytest.mark.parametrize("mse", [0.0, 1e11])
-    def test_generalized_and_station_only_get_no_pseudo_observations(self, mse):
-        """MSE 0 is 'generalized, no error'; >= 1e10 is station-only."""
-        ema = self._big_sandy(regional_skew_mse=mse)._analyzer
+    def test_station_only_gets_no_pseudo_observations(self):
+        """An MSE of 1e10 or more is emafitpr's station-only encoding. (MSE 0, its
+        'generalized, no error', is refused: emafitpr stops the process on it.)"""
+        ema = self._big_sandy(regional_skew_mse=1e11)._analyzer
         assert ema._regional_skew_equivalent_years(3.7, 0.09, 0.0066, 84) == 0.0
 
     def test_bias_correction_applies_to_exact_peaks_only(self):
@@ -1189,3 +1189,296 @@ def test_return_period_axis_lines_up_with_the_aep_axis():
         assert [t.get_text() for t in ax2.get_xticklabels()][0] == "1.01"
     finally:
         plt.close(fig)
+
+
+class TestMonotoneConfidenceLimits:
+    """``emafit.f:485-491``: peakfq's last step on the limits keeps them from reversing.
+
+    Working outward from the middle of the AEP list (sorted as ``emafitpr`` has it,
+    rare floods last), each limit at a more frequent AEP is held at or below its
+    neighbour's, and each at a rarer AEP at or above it. Without it the native upper
+    limit on this record rose again toward frequent floods -- 295.2, 286.0, 282.1 cfs at
+    AEP 0.995, 0.99, 0.95 -- where ``emafitpr`` gives 282.1 throughout
+    (``tests/fortran_parity/test_monotone_limits_live.py``).
+    """
+
+    # Seed 14 of the review's random records: 26 years, one zero, at-site skew 1.336.
+    FLOWS = np.array(
+        [488.0, 710.0, 2300.0, 34300.0, 1030.0, 612.0, 423.0, 145.0, 6190.0, 542.0, 1080.0,
+         1300.0, 1320.0, 1690.0, 286.0, 284.0, 667.0, 263.0, 512.0, 1840.0, 970.0, 1070.0,
+         1490.0, 253.0, 0.0, 386.0]
+    )  # fmt: skip
+    YEARS = np.arange(1949, 1975)
+
+    def test_the_upper_limit_does_not_rise_toward_frequent_floods(self):
+        b = Bulletin17C(self.FLOWS, self.YEARS)
+        b.run_analysis()
+        cl = b.confidence_limits.set_index("aep")
+        for aep in (0.995, 0.99, 0.95):
+            assert cl.upper_5pct[aep] == pytest.approx(282.1, abs=0.1)
+        ordered = b.confidence_limits.sort_values("aep", ascending=False)
+        assert np.all(np.diff(ordered.lower_5pct) >= 0)
+        assert np.all(np.diff(ordered.upper_5pct) >= 0)
+
+    def test_the_step_does_not_depend_on_the_order_aeps_are_given_in(self):
+        b = Bulletin17C(self.FLOWS, self.YEARS)
+        b.run_analysis()
+        aeps = b.confidence_limits.aep.to_numpy()
+        want = b.compute_confidence_limits(aeps).set_index("aep")
+        shuffled = np.random.default_rng(1).permutation(aeps)
+        got = b.compute_confidence_limits(shuffled)
+        assert list(got.aep) == list(shuffled)  # rows in the order asked for
+        got = got.set_index("aep")
+        for col in ("lower_5pct", "upper_5pct"):
+            assert got[col][aeps].to_numpy() == pytest.approx(want[col][aeps].to_numpy())
+
+    def test_the_step_works_outward_from_the_middle_index(self):
+        from flowfreq.bulletin17c import _emafit_monotone_step
+
+        # AEPs falling = emafitpr's order. Middle of five is index 2, left alone.
+        aep = np.array([0.9, 0.7, 0.5, 0.1, 0.01])
+        values = np.array([3.0, 2.0, 2.5, 2.4, 4.0])
+        assert _emafit_monotone_step(values, aep).tolist() == [2.0, 2.0, 2.5, 2.5, 4.0]
+        # The same values given rare-first come back the same, in that order.
+        assert _emafit_monotone_step(values[::-1], aep[::-1]).tolist() == [4.0, 2.5, 2.5, 2.0, 2.0]
+
+
+class TestRegionalSkewPairRefused:
+    """A regional skew MSE of zero, or half of the skew/MSE pair, used to pass.
+
+    An MSE of zero ends the Python process in the Fortran engine (``ERROR STOP`` in
+    ``CHOL33``); a skew without an MSE was silently ignored, and an MSE without a skew
+    narrowed the confidence limits. ``run_ffa`` and reports already refuse all three.
+    """
+
+    FLOWS = np.array([1200.0, 3400.0, 2100.0, 5600.0, 980.0, 2500.0, 4100.0, 1800.0] * 3)
+    YEARS = np.arange(1990, 2014)
+
+    @pytest.mark.parametrize("mse", [0.0, -0.0])
+    def test_a_zero_mse_is_refused(self, mse):
+        with pytest.raises(ValueError, match="regional_skew_mse"):
+            Bulletin17C(self.FLOWS, self.YEARS, regional_skew=-0.1, regional_skew_mse=mse)
+
+    @pytest.mark.parametrize(
+        "kwargs", [dict(regional_skew=-0.1), dict(regional_skew_mse=0.12)]
+    )  # fmt: skip
+    def test_half_of_the_pair_is_refused(self, kwargs):
+        with pytest.raises(ValueError, match="together"):
+            Bulletin17C(self.FLOWS, self.YEARS, **kwargs)
+
+    @pytest.mark.parametrize("cls", [ExpectedMomentsAlgorithm, MethodOfMoments])
+    @pytest.mark.parametrize(
+        "kwargs",
+        [dict(regional_skew=-0.1, regional_skew_mse=0.0),
+         dict(regional_skew=-0.1, regional_skew_mse=-0.09),
+         dict(regional_skew=-0.1),
+         dict(regional_skew_mse=0.12)],
+    )  # fmt: skip
+    def test_the_native_analyzers_refuse_them_too(self, cls, kwargs):
+        with pytest.raises(ValueError, match="regional_skew"):
+            cls(self.FLOWS, **kwargs)
+
+    def test_a_negative_mse_is_refused_by_the_native_engine(self):
+        """A negative MSE is emafitpr's generalized-skew encoding, which only the Fortran
+        engine has (``psf_convert`` passes it on purpose for ``SkewOpt Generalized``)."""
+        b = Bulletin17C(self.FLOWS, self.YEARS, regional_skew=-0.1, regional_skew_mse=-0.09)
+        with pytest.raises(ValueError, match="generalized"):
+            b.run_analysis()
+        with pytest.raises(ValueError, match="generalized"):
+            b.run_analysis(method="mom")
+
+    def test_the_station_only_encoding_still_fits(self):
+        b = Bulletin17C(self.FLOWS, self.YEARS, regional_skew=0.0, regional_skew_mse=1e11)
+        r = b.run_analysis()
+        assert r.skew_used == pytest.approx(r.skew_station, abs=1e-6)
+
+    def test_the_fortran_engine_still_takes_the_generalized_encoding(self):
+        pytest.importorskip("flowfreq.peakfqr", exc_type=ImportError)
+        b = Bulletin17C(self.FLOWS, self.YEARS, regional_skew=-0.1, regional_skew_mse=-0.09)
+        r = b.run_analysis(engine="fortran")
+        assert r.skew_used == pytest.approx(-0.1, abs=1e-6)
+
+
+class TestAfterAFortranFit:
+    """After ``engine="fortran"`` the facade has no native analyzer.
+
+    ``plot_frequency_curve`` and ``get_perception_thresholds_table`` used to take that
+    as "not fitted yet", re-run the native engine and overwrite ``results``, so the
+    plot showed a different fit from the one the caller had asked for. The Fortran
+    call is replaced here, so this runs with or without the extension.
+    """
+
+    FLOWS = TestEngineParameter.FLOWS
+    YEARS = TestEngineParameter.YEARS
+
+    def _fortran_fit(self, monkeypatch):
+        import dataclasses
+
+        import pandas as pd
+
+        from flowfreq import fortran_engine
+
+        native = Bulletin17C(self.FLOWS, self.YEARS).run_analysis()
+        fitted = dataclasses.replace(native, mean_log=native.mean_log + 0.01)
+        monkeypatch.setattr(
+            fortran_engine, "run_fortran_ema", lambda *a, **k: (fitted, "ref", "arrays")
+        )
+        b = Bulletin17C(self.FLOWS, self.YEARS)
+        b.run_analysis(engine="fortran")
+
+        def fake_limits(aep=None, confidence=0.90):
+            aep = np.asarray(aep, dtype=float)
+            flow = 1000.0 / aep
+            limits = pd.DataFrame(
+                {"aep": aep, "flow_cfs": flow, "lower_5pct": 0.5 * flow, "upper_5pct": 2 * flow}
+            )
+            return limits.drop(columns="lower_5pct"), limits
+
+        monkeypatch.setattr(b, "_fortran_quantiles", fake_limits)
+        return b, fitted
+
+    def test_the_plot_draws_the_fortran_fit_and_keeps_its_results(self, monkeypatch):
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        from scipy.stats import norm
+
+        b, fitted = self._fortran_fit(monkeypatch)
+        fig = b.plot_frequency_curve()
+        try:
+            assert b.results is fitted
+            assert b._analyzer is None and b._engine == "fortran"
+            ax = fig.axes[0]
+            bands = [ln for ln in ax.lines if ln.get_linestyle() == "--"]
+            ys = [np.asarray(ln.get_ydata()) for ln in bands]
+            flows = 1000.0 / (1 - norm.cdf(bands[0].get_xdata()))
+            assert any(np.allclose(y, 0.5 * flows) for y in ys)
+            assert any(np.allclose(y, 2 * flows) for y in ys)
+        finally:
+            plt.close(fig)
+
+    def test_the_thresholds_table_refuses_rather_than_refit(self, monkeypatch):
+        b, fitted = self._fortran_fit(monkeypatch)
+        with pytest.raises(ValueError, match="fortran"):
+            b.get_perception_thresholds_table()
+        assert b.results is fitted and b._analyzer is None
+
+
+class TestSilentDropsReported:
+    """Input the native engine used to drop or accept without a word.
+
+    Duplicate water years were fitted twice (the Fortran engine refuses them),
+    negative flows were dropped, and the Method of Moments left zero-flow years out
+    with ``n_zeros`` reported as 0: 30 peaks with or without 15 zeros gave the same
+    quantiles.
+    """
+
+    FLOWS = np.round(10 ** np.random.default_rng(7).normal(3.2, 0.3, 30))
+    YEARS = np.arange(1980, 2010)
+
+    @pytest.mark.parametrize("cls", [Bulletin17C, ExpectedMomentsAlgorithm])
+    def test_duplicate_water_years_are_refused_by_name(self, cls):
+        years = self.YEARS.copy()
+        years[[4, 9]] = [1983, 1987]
+        with pytest.raises(ValueError, match=r"duplicate water year.*1983.*1987"):
+            cls(self.FLOWS, years)
+
+    def test_a_historic_peak_in_a_systematic_year_is_refused(self):
+        with pytest.raises(ValueError, match="1995"):
+            Bulletin17C(self.FLOWS, self.YEARS, historical_peaks=[(1995, 9000.0)])
+        with pytest.raises(ValueError, match="1960"):
+            Bulletin17C(self.FLOWS, self.YEARS, historical_peaks=[(1960, 9000.0), (1960, 8000.0)])
+
+    @pytest.mark.parametrize("cls", [Bulletin17C, ExpectedMomentsAlgorithm])
+    def test_negative_flows_are_refused_by_year(self, cls):
+        flows = self.FLOWS.copy()
+        flows[[3, 20]] = [-5.0, -1.0]
+        with pytest.raises(ValueError, match=r"negative.*1983.*2000"):
+            cls(flows, self.YEARS)
+
+    def test_negative_flows_are_refused_by_the_method_of_moments(self):
+        flows = self.FLOWS.copy()
+        flows[3] = -5.0
+        with pytest.raises(ValueError, match="negative"):
+            MethodOfMoments(flows)
+        with pytest.raises(ValueError, match="negative"):
+            Bulletin17C(flows).run_analysis(method="mom")
+
+    def test_a_negative_historic_peak_is_refused(self):
+        with pytest.raises(ValueError, match="1950"):
+            Bulletin17C(self.FLOWS, self.YEARS, historical_peaks=[(1950, -100.0)])
+
+    def test_the_method_of_moments_reports_the_zeros_it_leaves_out(self, caplog):
+        flows = np.concatenate([self.FLOWS, np.zeros(15)])
+        years = np.arange(1980, 2025)
+        plain = Bulletin17C(self.FLOWS, self.YEARS).run_analysis(method="mom")
+        with caplog.at_level(logging.WARNING, logger="flowfreq.bulletin17c"):
+            zeros = Bulletin17C(flows, years).run_analysis(method="mom")
+        assert zeros.n_zeros == 15
+        assert plain.n_zeros == 0
+        np.testing.assert_allclose(zeros.quantiles.flow_cfs, plain.quantiles.flow_cfs)
+        assert any("15 zero-flow" in rec.getMessage() for rec in caplog.records)
+
+
+class TestHistoricPeaksWithoutAThreshold:
+    """Historic peaks given with no perception threshold.
+
+    The native engine derives a historic period whose threshold is the largest
+    historic peak -- above two of Big Sandy's three historic peaks themselves -- and
+    censors the empty years below it; the Fortran engine got only the peaks. The two
+    fitted different records (1 % flood 26,380 against 28,849 cfs). peakfq has no
+    such rule: ``siteQT`` stops on a year with no threshold. So the Fortran paths
+    refuse, and the native engine, whose results are unchanged, says what it derived.
+    """
+
+    @staticmethod
+    def _record():
+        from tests.fixtures.big_sandy import HISTORICAL_PEAKS, SYSTEMATIC_PEAKS
+
+        flows = np.array(list(SYSTEMATIC_PEAKS.values()))
+        years = np.array(list(SYSTEMATIC_PEAKS))
+        return flows, years, list(HISTORICAL_PEAKS.items())
+
+    def test_the_native_engine_names_the_period_and_threshold_it_derives(self, caplog):
+        flows, years, hist = self._record()
+        with caplog.at_level(logging.WARNING, logger="flowfreq.bulletin17c"):
+            b = Bulletin17C(
+                flows, years, historical_peaks=hist, regional_skew=-0.3, regional_skew_mse=0.3
+            )
+            r = b.run_analysis()
+        text = " ".join(rec.getMessage() for rec in caplog.records)
+        assert "1897-1929" in text and "25,000 cfs" in text
+        assert "2 of the 3 historic peaks" in text
+        assert r.n_censored == 30  # the derivation itself is unchanged
+
+    def test_declared_thresholds_draw_no_warning(self, caplog):
+        flows, years, hist = self._record()
+        with caplog.at_level(logging.WARNING, logger="flowfreq.bulletin17c"):
+            Bulletin17C(
+                flows, years, historical_peaks=hist, perception_thresholds={(1897, 1929): 18000.0}
+            )
+        assert not [r for r in caplog.records if "perception threshold" in r.getMessage()]
+
+    def test_the_fortran_engine_refuses(self):
+        flows, years, hist = self._record()
+        b = Bulletin17C(flows, years, historical_peaks=hist)
+        with pytest.raises(ValueError, match=r"1897, 1919, 1927.*perception threshold"):
+            b.run_analysis(engine="fortran")
+        assert b.results is None
+
+    def test_compare_engines_refuses_before_fitting(self):
+        from flowfreq.workflow import compare_engines
+
+        flows, years, hist = self._record()
+        with pytest.raises(ValueError, match="perception threshold"):
+            compare_engines(flows, years, historical_peaks=hist, station_skew_only=True)
+
+    def test_a_historic_peak_outside_every_declared_period_is_refused_too(self):
+        from flowfreq.fortran_engine import build_emafit_arrays
+
+        flows, years, hist = self._record()
+        with pytest.raises(ValueError, match=r"\[1897\]"):
+            build_emafit_arrays(
+                flows, years, historical_peaks=hist, perception_thresholds={(1900, 1929): 18000.0}
+            )

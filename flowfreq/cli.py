@@ -12,8 +12,11 @@ from typing import Dict, List, Optional, Tuple, Union
 
 import click
 
+from flowfreq import __version__
+
 
 @click.group()
+@click.version_option(__version__, prog_name="flowfreq", message="%(prog)s %(version)s")
 def cli() -> None:
     """FlowFreq - Hydrologic frequency analysis tools."""
     pass
@@ -35,9 +38,20 @@ def validate() -> None:
 
 
 @cli.command()
-@click.option("--format", "fmt", type=click.Choice(["text", "json"]), default="text")
+@click.option(
+    "--format",
+    "fmt",
+    type=click.Choice(["text", "json"]),
+    default="text",
+    show_default=True,
+    help="Report format; json writes nothing else to stdout.",
+)
 def benchmark(fmt: str) -> None:
     """Run benchmarks and generate a report.
+
+    Progress goes to stderr, so stdout is the report alone: with --format json
+    it can be piped or saved as JSON.
+    \f
 
     Parameters
     ----------
@@ -47,7 +61,7 @@ def benchmark(fmt: str) -> None:
     from flowfreq.validation.benchmarks import run_all_benchmarks
     from flowfreq.validation.reports import generate_json_report, generate_text_report
 
-    click.echo("Running benchmarks...")
+    click.echo("Running benchmarks...", err=True)
     results = run_all_benchmarks()
 
     if fmt == "json":

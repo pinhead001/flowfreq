@@ -146,6 +146,29 @@ class TestParseCodesEncodings:
         assert peak_interval(9000.0, "7.0").is_historic
         assert peak_interval(12.0, 4.0).treatment is PeakTreatment.LESS_THAN
 
+    @pytest.mark.parametrize("code", [7, np.int64(7), np.int32(7), np.float32(7.0)], ids=repr)
+    def test_integer_code_is_read_as_its_digit(self, code):
+        """read_csv gives int64 when every peak has a one-digit code: 7 crashed, 7.0 did not."""
+        assert parse_codes(code) == frozenset({"7"})
+        assert peak_interval(9000.0, code).is_historic
+
+    def test_an_int64_code_column_from_read_csv(self):
+        import io
+
+        text = "water_year,peak_flow_cfs,qualification_code\n2001,100,5\n2002,200,6\n2003,50,4\n"
+        peaks = pd.read_csv(io.StringIO(text))
+        assert peaks["qualification_code"].dtype == np.int64
+        out = peak_frame_intervals(peaks, include_urban_regulated=True)
+        assert list(out["treatment"]) == [
+            PeakTreatment.SYSTEMATIC,
+            PeakTreatment.SYSTEMATIC,
+            PeakTreatment.LESS_THAN,
+        ]
+        assert classify_from_codes(peaks["qualification_code"])[0] is RegulationClass.REGULATED
+
+    def test_iterable_of_float_codes_is_read_as_digits(self):
+        assert parse_codes([7.0, np.int64(2)]) == frozenset({"7", "2"})
+
 
 class TestCountActedOnCodes:
     def test_counts(self):

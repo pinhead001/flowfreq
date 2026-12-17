@@ -135,7 +135,7 @@ class _FakeGet:
 
 def _fetch(monkeypatch, *payloads, site="03606500", status=200):
     fake = _FakeGet(*payloads, status=status)
-    monkeypatch.setattr("flowfreq.peak_sources.requests.get", fake)
+    monkeypatch.setattr("flowfreq.waterdata.requests.get", fake)
     return WaterDataApiBackend().fetch_peaks(site), fake
 
 
@@ -209,11 +209,45 @@ def test_waterdata_http_error_names_site_and_url(monkeypatch, pages):
         _fetch(monkeypatch, pages[0], status=400)
 
 
+ERROR_BODY = {"code": "ServerError", "description": "upstream request timed out"}
+
+
+def test_waterdata_error_body_is_a_fault_not_no_peaks(monkeypatch):
+    """An HTTP 200 error body was taken for an empty page: "No discharge peaks found"."""
+    with pytest.raises(requests.RequestException, match="not a feature collection") as info:
+        _fetch(monkeypatch, ERROR_BODY)
+    assert not isinstance(info.value, ValueError)
+
+
+def test_waterdata_error_body_on_page_two_is_not_a_short_record(monkeypatch, pages):
+    """Page 2 failing returned page 1's 3 peaks as the whole record (it is 7)."""
+    with pytest.raises(requests.RequestException, match="page 2"):
+        _fetch(monkeypatch, pages[0], ERROR_BODY)
+
+
+def test_waterdata_repeated_next_link_stops_at_once(monkeypatch, pages):
+    """A next link that repeats itself sent 1,000 requests before giving up."""
+    loop = copy.deepcopy(pages[0])
+    fake = _FakeGet(*[copy.deepcopy(loop) for _ in range(5)])
+    monkeypatch.setattr("flowfreq.waterdata.requests.get", fake)
+    with pytest.raises(requests.RequestException, match="next link repeated"):
+        WaterDataApiBackend().fetch_peaks("03606500")
+    assert len(fake.calls) == 2
+
+
+def test_waterdata_page_shorter_than_number_returned_is_refused(monkeypatch, pages):
+    page1, page2 = copy.deepcopy(pages)
+    del page2["features"][-1]  # numberReturned still says 4
+    with pytest.raises(requests.RequestException, match="3 of the 4"):
+        _fetch(monkeypatch, page1, page2)
+
+
 def test_waterdata_skips_gage_height_rows(monkeypatch, pages, caplog):
     page1, page2 = copy.deepcopy(pages)
     gh = copy.deepcopy(page2["features"][0])
     gh["properties"].update(parameter_code="00065", unit_of_measure="ft", value="30.1")
     page2["features"].append(gh)
+    page2["numberReturned"] = len(page2["features"])
     with caplog.at_level(logging.WARNING, logger="flowfreq.peak_sources"):
         df, _ = _fetch(monkeypatch, page1, page2)
     assert len(df) == 7  # no duplicate WY 1927
@@ -227,6 +261,7 @@ def test_waterdata_same_peak_from_two_time_series_is_kept_once(monkeypatch, page
     twin["id"] = "another-series-row"
     twin["properties"]["time_series_id"] = "another-series"
     page2["features"].append(twin)
+    page2["numberReturned"] = len(page2["features"])
     with caplog.at_level(logging.WARNING, logger="flowfreq.peak_sources"):
         df, _ = _fetch(monkeypatch, page1, page2)
     assert len(df) == 7 and df["water_year"].is_unique
@@ -242,6 +277,7 @@ def test_waterdata_secondary_peak_keeps_the_annual_one(monkeypatch, pages, caplo
         value=str(float(annual["value"]) / 3), time="1927-03-01", qualifier=["ESTIMATED"]
     )
     page2["features"].insert(0, second)  # ahead of the annual peak in API order
+    page2["numberReturned"] = len(page2["features"])
     with caplog.at_level(logging.WARNING, logger="flowfreq.peak_sources"):
         df, _ = _fetch(monkeypatch, page1, page2)
     row = df.set_index("water_year").loc[annual["water_year"]]

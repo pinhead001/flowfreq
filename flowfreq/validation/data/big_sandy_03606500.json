@@ -149,9 +149,5 @@
         15218.32
       ]
     }
-  },
-  "known_deviations": {
-    "skew_weighted": "peakfq 8.1.0 weights skew by the Halloween method (HWN), an optimized adjustment factor for censored records; hydrolib uses standard Bulletin 17C weighting. -0.1009 vs -0.1563. Open: TODO.md P3.",
-    "skew_at_site": "Follows from the same weighting difference. The reference at-site skew is 0.0066, near enough zero that percent difference is not a useful measure of the gap. Open: TODO.md P3."
   }
 }

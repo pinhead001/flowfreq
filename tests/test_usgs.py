@@ -11,6 +11,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+import numpy as np
 import pandas as pd
 import pytest
 import requests
@@ -548,6 +549,36 @@ class TestFlowFrameIO:
         df = _parse_iv_rdb(IV_BASIC)
         with pytest.raises(ValueError, match="Unsupported flow-frame format"):
             save_flow_frame(df, tmp_path / "iv.xlsx")
+
+    @staticmethod
+    def _local(start: str, end: str, tz: str) -> pd.DataFrame:
+        idx = pd.date_range(start, end, freq="6h", tz="UTC", name="datetime").tz_convert(tz)
+        return pd.DataFrame({"flow_cfs": np.arange(len(idx), dtype=float)}, index=idx)
+
+    @pytest.mark.parametrize("suffix", ["csv", "csv.gz"])
+    def test_csv_across_a_clock_change_comes_back_in_utc(self, tmp_path, suffix) -> None:
+        """Local time across DST holds two offsets; read_csv's parse_dates gave a text index."""
+        df = self._local("2024-01-01", "2024-12-31", "America/Los_Angeles")
+        loaded = load_flow_frame(save_flow_frame(df, tmp_path / f"iv.{suffix}"))
+
+        assert isinstance(loaded.index, pd.DatetimeIndex)
+        assert str(loaded.index.tz) == "UTC"
+        assert (loaded.index == df.index).all()
+        assert len(loaded["flow_cfs"].resample("1D").mean()) == 366
+
+    def test_csv_with_one_offset_comes_back_in_utc(self, tmp_path) -> None:
+        """The docstring promises UTC; a June-only Pacific file came back in UTC-07:00."""
+        df = self._local("2024-06-01", "2024-06-30", "America/Los_Angeles")
+        loaded = load_flow_frame(save_flow_frame(df, tmp_path / "iv.csv"))
+        assert str(loaded.index.tz) == "UTC"
+        assert (loaded.index == df.index).all()
+
+    def test_csv_of_naive_daily_dates_stays_naive(self, tmp_path) -> None:
+        idx = pd.date_range("2024-01-01", periods=5, freq="D", name="date")
+        df = pd.DataFrame({"flow_cfs": [1.0, 2.0, 3.0, 4.0, 5.0]}, index=idx)
+        loaded = load_flow_frame(save_flow_frame(df, tmp_path / "daily.csv"))
+        assert isinstance(loaded.index, pd.DatetimeIndex) and loaded.index.tz is None
+        assert (loaded.index == idx).all()
 
 
 @pytest.mark.requires_network

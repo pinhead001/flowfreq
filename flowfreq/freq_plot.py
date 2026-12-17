@@ -68,6 +68,150 @@ def _lp3_ci(
     return 10.0 ** (log_Q - z_alpha * se_log), 10.0 ** (log_Q + z_alpha * se_log)
 
 
+def hirsch_stedinger_positions(
+    ql: np.ndarray,
+    qu: np.ndarray,
+    tl: np.ndarray,
+    alpha: float = 0.0,
+) -> np.ndarray:
+    """Hirsch-Stedinger plotting positions for a record with perception thresholds.
+
+    A port of peakfq's ``plotposHS`` (``vendor/peakfqr/src/probfun.f``: ``ARRANGE2``,
+    ``PPLOT2`` and ``PLPOS``; Hirsch and Stedinger, 1987), which peakfq applies to
+    ``siteQT``'s rows (``vendor/peakfqr/R/main.R``, ``plotPosHS``). Each row is an
+    observation at the midpoint of ``[ql, qu]`` with lower perception threshold
+    ``tl``. Thresholds are grouped; the exceedance probability of each threshold is
+    estimated from the counts of observations above and below it, and observations
+    are spread inside each band with ``(i - alpha) / (n + 1 - 2 alpha)``. With one
+    threshold for every row this is ``i / (n + 1)`` for ``alpha = 0`` (Weibull).
+
+    Parameters
+    ----------
+    ql, qu, tl : numpy.ndarray
+        One row per year in log10, as ``emafitpr`` takes them. A ``qu`` of ``Qmax``
+        or more (a greater-than peak) should be replaced by ``ql`` first, as
+        ``plotPosHS`` does.
+    alpha : float, default 0.0
+        Plotting-position parameter; 0 is Weibull, peakfq's default.
+
+    Returns
+    -------
+    numpy.ndarray
+        Exceedance probability of each row, in the order given. A row below its own
+        threshold (a censored year) gets the position ``PLPOS`` gives it among the
+        censored rows of its threshold.
+    """
+    ql = np.asarray(ql, dtype=float)
+    qu = np.asarray(qu, dtype=float)
+    xd = np.asarray(tl, dtype=float)
+    x = (ql + qu) / 2.0
+    n = len(x)
+    if n == 0:
+        return np.array([], dtype=float)
+
+    # ARRANGE2: thresholds ascending; detects are rows at or above their threshold.
+    ip = np.argsort(xd, kind="stable")
+    thresh: List[float] = [float(xd[ip[0]])]
+    nbt: List[int] = [0]
+    detects: List[float] = []
+    for i in ip:
+        if xd[i] != thresh[-1]:
+            thresh.append(float(xd[i]))
+            nbt.append(0)
+        if x[i] >= thresh[-1]:
+            detects.append(float(x[i]))
+        else:
+            nbt[-1] += 1
+    nt = len(thresh)
+    y = np.sort(np.array(detects, dtype=float))
+    upper = thresh[1:] + [math.inf]
+    nd = [0] * nt
+    j = 0
+    for value in y:
+        while value >= upper[j]:
+            j += 1
+        nd[j] += 1
+    nb = [nbt[0]]
+    for i in range(1, nt):
+        nb.append(nb[i - 1] + nbt[i] + nd[i - 1])
+
+    # PPLOT2: exceedance probability of each threshold, then positions inside bands.
+    pe = [0.0] * (nt + 1)  # pe[i] for threshold i (0-based); pe[nt] = 0
+    for i in range(nt - 1, -1, -1):
+        # ND(I)/FLOAT(...): the Fortran divides in single precision.
+        pd_ = float(np.float32(nd[i]) / np.float32(max(1, nd[i]) + nb[i]))
+        pe[i] = pe[i + 1] + (1.0 - pe[i + 1]) * pd_
+    pp: List[float] = []
+    ppc: List[float] = []
+    for i in range(nt):
+        for k in range(1, nd[i] + 1):
+            ppt = (k - alpha) / (nd[i] + 1.0 - 2.0 * alpha)
+            pp.append((1.0 - pe[i]) + (pe[i] - pe[i + 1]) * ppt)
+        n_below = nb[0] if i == 0 else nb[i] - nb[i - 1] - nd[i - 1]
+        for k in range(1, n_below + 1):
+            ppc.append((1.0 - pe[i]) * (k - alpha) / (n_below + 1.0 - 2.0 * alpha))
+
+    # PLPOS: detects take pp in rising order of value, censored rows ppc in rising
+    # order of threshold.
+    non_exceedance = np.empty(n, dtype=float)
+    detected = x >= xd
+    for rank, i in enumerate(i for i in np.argsort(x, kind="stable") if detected[i]):
+        non_exceedance[i] = pp[rank]
+    for rank, i in enumerate(i for i in np.argsort(xd, kind="stable") if not detected[i]):
+        non_exceedance[i] = ppc[rank]
+    return 1.0 - non_exceedance
+
+
+def _observed_points(b17c: "Bulletin17C") -> pd.DataFrame:
+    """The plotted peaks: ``flow``, exceedance probability ``aep`` and ``historic``.
+
+    Positions are :func:`hirsch_stedinger_positions` of the rows the fit used, before
+    low-outlier censoring, as peakfq plots them: ``siteQT``'s rows for an EMA fit
+    (native, or the Fortran engine's own arrays), so historic peaks and censored
+    years count. Only exact peaks above zero are returned; censored and interval rows
+    and zero flows take part in the positions but are not drawn. A Method of Moments
+    fit has no such rows, and its peaks get Weibull positions, ``i / (n + 1)``.
+    """
+    from .bulletin17c import _PERCEPTION_QMAX, _PERCEPTION_QMIN, ExpectedMomentsAlgorithm
+
+    rows: Optional[Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = None
+    arrays = getattr(b17c, "_fortran_arrays", None)
+    analyzer = (
+        b17c if isinstance(b17c, ExpectedMomentsAlgorithm) else getattr(b17c, "_analyzer", None)
+    )
+    if getattr(b17c, "_engine", "native") == "fortran" and arrays is not None:
+        rows = (arrays.ql, arrays.qu, arrays.tl, arrays.dtype.astype(bool), 10.0**arrays.ql)
+    elif isinstance(analyzer, ExpectedMomentsAlgorithm):
+        intervals = analyzer._site_rows()  # noqa: SLF001
+        ql = np.log10([max(i.lower, _PERCEPTION_QMIN) for i in intervals])
+        qu = np.log10([min(max(i.upper, _PERCEPTION_QMIN), _PERCEPTION_QMAX) for i in intervals])
+        tl = np.log10([max(i.perception_threshold, _PERCEPTION_QMIN) for i in intervals])
+        historic_rows = np.array([i.is_historical for i in intervals], dtype=bool)
+        rows = (ql, qu, tl, historic_rows, np.array([i.lower for i in intervals], dtype=float))
+    if rows is None:
+        flows = np.asarray(b17c._peak_flows, dtype=float)  # noqa: SLF001
+        flows = np.sort(flows[np.isfinite(flows) & (flows > 0)])[::-1]
+        weibull = np.arange(1, len(flows) + 1) / (len(flows) + 1)
+        return pd.DataFrame(
+            {"flow": flows, "aep": weibull, "historic": np.zeros(len(flows), dtype=bool)}
+        )
+
+    ql, qu, tl, historic, flow = rows
+    log_qmax = math.log10(_PERCEPTION_QMAX)
+    # plotPosHS: a greater-than peak (upper bound Qmax) plots at its lower bound.
+    qu_adj = np.where(qu >= log_qmax, ql, qu)
+    aep = hirsch_stedinger_positions(ql, qu_adj, tl)
+    exact = (ql == qu) & (ql > math.log10(_PERCEPTION_QMIN))
+    order = np.argsort(-ql[exact], kind="stable")
+    return pd.DataFrame(
+        {
+            "flow": flow[exact][order],
+            "aep": aep[exact][order],
+            "historic": historic[exact][order],
+        }
+    )
+
+
 def plot_frequency_curve(
     b17c: "Bulletin17C",
     site_name: Optional[str] = None,
@@ -130,26 +274,29 @@ def plot_frequency_curve(
 
     fig, ax = plt.subplots(figsize=figsize)
 
-    # --- Observed peaks (Weibull plotting positions) ---
-    # Separate PILF (below low-outlier threshold) from normal peaks for markers
-    peak_flows = b17c._peak_flows  # noqa: SLF001
-    pilf_set = set(r.pilf_flows) if r.pilf_flows else set()
-    # Peaks the low-outlier test flagged; n_low_outliers (peakfq's gbnlow) also
-    # counts censored gap-year rows, which are not plotted peaks.
+    # --- Observed peaks (Hirsch-Stedinger plotting positions, as peakfq) ---
+    # PILFs (below the low-outlier threshold) and historic peaks get their own markers.
+    # n_low_outliers (peakfq's gbnlow) also counts censored gap-year rows, which are
+    # not plotted peaks; the peaks the test flagged are n_mgbt_outliers.
     n_flagged = r.n_mgbt_outliers if r.n_mgbt_outliers is not None else r.n_low_outliers
     pilf_threshold = r.low_outlier_threshold if n_flagged > 0 else None
 
-    sorted_flows = np.sort(peak_flows)[::-1]
-    n_obs = len(sorted_flows)
-    weibull_aep = np.arange(1, n_obs + 1) / (n_obs + 1)
-    x_obs = [aep_to_x(p) for p in weibull_aep]
+    points = _observed_points(b17c)
+    systematic = points[~points["historic"]]
+    historic = points[points["historic"]]
+    n_obs = len(systematic)
+    sorted_flows = np.sort(points["flow"].to_numpy())[::-1]
 
-    # Normal peaks (above PILF threshold) → filled circles
-    normal_mask = np.array([pilf_threshold is None or f >= pilf_threshold for f in sorted_flows])
-    if np.any(normal_mask):
+    is_pilf = np.array(
+        [pilf_threshold is not None and f < pilf_threshold for f in systematic["flow"]],
+        dtype=bool,
+    )
+    normal = systematic[~is_pilf]
+    pilfs = systematic[is_pilf]
+    if len(normal):
         ax.scatter(
-            [x for x, m in zip(x_obs, normal_mask) if m],
-            sorted_flows[normal_mask],
+            [aep_to_x(p) for p in normal["aep"]],
+            normal["flow"],
             c="steelblue",
             s=20,
             alpha=0.5,
@@ -158,11 +305,11 @@ def plot_frequency_curve(
             edgecolors="navy",
             linewidth=0.5,
         )
-    # PILF peaks → red × markers
-    if np.any(~normal_mask):
+    # PILF peaks -> red x markers
+    if len(pilfs):
         ax.scatter(
-            [x for x, m in zip(x_obs, normal_mask) if not m],
-            sorted_flows[~normal_mask],
+            [aep_to_x(p) for p in pilfs["aep"]],
+            pilfs["flow"],
             c="red",
             s=40,
             alpha=0.8,
@@ -170,6 +317,20 @@ def plot_frequency_curve(
             label="PILF (below MGBT threshold)",
             marker="x",
             linewidths=1.2,
+        )
+    # Historic peaks -> orange triangles, at positions that count the historic period
+    if len(historic):
+        ax.scatter(
+            [aep_to_x(p) for p in historic["aep"]],
+            historic["flow"],
+            c="darkorange",
+            s=36,
+            alpha=0.85,
+            zorder=6,
+            label="Historic Peaks",
+            marker="^",
+            edgecolors="saddlebrown",
+            linewidth=0.6,
         )
 
     # --- Max flow label annotation ---
@@ -181,8 +342,10 @@ def plot_frequency_curve(
             # Convert to Python native types
             max_flow = float(max_flow)
             max_year = int(max_year)
-            # Find the x position for the max flow (it's at rank 1, so AEP = 1/(n+1))
-            max_aep = 1 / (n_obs + 1)
+            # At the plotted point with that flow, or rank 1 of the systematic record
+            # when the flow is not one of the plotted peaks.
+            match = points[np.isclose(points["flow"], max_flow, rtol=1e-6)]
+            max_aep = float(match["aep"].min()) if len(match) else 1 / (n_obs + 1)
             max_x = aep_to_x(max_aep)
             # Build label text
             if max_ri is not None:
@@ -206,7 +369,9 @@ def plot_frequency_curve(
             )
 
     # --- LP3 curves (one per skew option) ---
-    aep_fine = np.linspace(0.001, 0.999, 300)
+    # Evenly spaced on the probability axis, and no more than the 100 AEPs one
+    # emafitpr call takes (emafit.f's nn), for a fit made with engine="fortran".
+    aep_fine = norm.sf(np.linspace(norm.isf(0.999), norm.isf(0.001), 99))
     aep_ci = np.array(
         [0.999, 0.995, 0.99, 0.95, 0.90, 0.80, 0.50, 0.20, 0.10, 0.04, 0.02, 0.01, 0.005, 0.002]
     )
@@ -232,12 +397,23 @@ def plot_frequency_curve(
         if not multi:
             color, ls = "k", "-"
 
-        Q_curve = _lp3_quantiles(mean_log, std_log, skew_val, aep_fine)
+        if math.isclose(skew_val, r.skew_used, rel_tol=0.0, abs_tol=1e-12):
+            # The fitted curve: the fit's own quantiles (a Method of Moments fit's
+            # conditional probability adjustment included) and its own limits (EMA's
+            # asymmetric ones, or the Fortran engine's).
+            Q_curve = b17c.compute_quantiles(aep_fine)["flow_cfs"].to_numpy()
+            limits = b17c.compute_confidence_limits(aep_ci)
+            lower = limits["lower_5pct"].to_numpy()
+            upper = limits["upper_5pct"].to_numpy()
+        else:
+            # Another skew on the fit's mean and standard deviation: no fit has it, so
+            # its band is the textbook approximation.
+            Q_curve = _lp3_quantiles(mean_log, std_log, skew_val, aep_fine)
+            lower, upper = _lp3_ci(mean_log, std_log, skew_val, n_sys, aep_ci)
         ax.plot(
             x_curve, Q_curve, color=color, linestyle=ls, linewidth=1, label=curve_label, zorder=4
         )
 
-        lower, upper = _lp3_ci(mean_log, std_log, skew_val, n_sys, aep_ci)
         ax.fill_between(x_cl, lower, upper, alpha=0.12, color=color)
         ax.plot(x_cl, lower, color=color, linestyle="--", linewidth=0.7, alpha=0.55)
         ax.plot(x_cl, upper, color=color, linestyle="--", linewidth=0.7, alpha=0.55)
@@ -320,8 +496,9 @@ def plot_frequency_curve(
         f"\u03b3 {lbl.replace(' Skew', '').lower():<8} = {val:.3f}"
         for lbl, val in skew_curves.items()
     )
+    n_line = f"n = {n_obs}" + (f" + {len(historic)} historic" if len(historic) else "")
     stats_text = (
-        f"n = {n_obs}\n"
+        f"{n_line}\n"
         f"\u03bc(log Q) = {mean_log:.4f}\n"
         f"\u03c3(log Q) = {std_log:.4f}\n"
         f"{skew_lines}"

@@ -11,10 +11,13 @@ built).
 
 from __future__ import annotations
 
+import json
+
 import pandas as pd
 import pytest
 from click.testing import CliRunner
 
+import flowfreq
 from flowfreq.cli import cli
 from flowfreq.validation.comparisons import ComparisonResult
 
@@ -73,6 +76,46 @@ class TestBenchmark:
         runner = CliRunner()
         result = runner.invoke(cli, ["benchmark", "--format", "xml"])
         assert result.exit_code != 0
+
+    def test_json_output_is_json(self):
+        """Unmocked: the packaged benchmark run and its report, stdout alone.
+
+        "Running benchmarks..." went to stdout ahead of the JSON, so
+        ``flowfreq benchmark --format json > out.json`` wrote a file no JSON
+        parser reads. The test above replaces the runner and the report and
+        looks for a substring, so it never saw that.
+        """
+        result = _separate_streams().invoke(cli, ["benchmark", "--format", "json"])
+        assert result.exit_code == 0, result.output
+        report = json.loads(result.stdout)
+        assert report["big_sandy"]["passed"] is True
+        assert "Running benchmarks" in result.stderr
+
+    def test_help_shows_no_docstring_markup(self):
+        result = CliRunner().invoke(cli, ["benchmark", "--help"])
+        assert result.exit_code == 0
+        assert "Run benchmarks and generate a report." in result.output
+        assert "----------" not in result.output
+        assert "fmt : str" not in result.output
+
+
+def _separate_streams() -> CliRunner:
+    """A runner whose ``stdout`` holds stdout alone, on every supported click.
+
+    click 8.2 keeps the streams apart by default and dropped ``mix_stderr``;
+    before 8.2 they are mixed unless ``mix_stderr=False``.
+    """
+    try:
+        return CliRunner(mix_stderr=False)  # type: ignore[call-arg]
+    except TypeError:
+        return CliRunner()
+
+
+class TestVersion:
+    def test_version_option(self):
+        result = CliRunner().invoke(cli, ["--version"])
+        assert result.exit_code == 0, result.output
+        assert result.output.strip() == f"flowfreq {flowfreq.__version__}"
 
 
 class TestCompare:

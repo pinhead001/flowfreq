@@ -32,7 +32,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -137,6 +137,75 @@ def _gbthrsh0(user_low_outlier_threshold: Optional[float]) -> float:
     return float(np.log10(QMIN))
 
 
+def historic_years_without_threshold(
+    historical_peaks: Optional[Sequence[Tuple[int, float]]],
+    perception_thresholds: Optional[Mapping[Tuple[int, int], PerceptionBound]] = None,
+    ema_params: Optional[EMAParameters] = None,
+) -> List[int]:
+    """Water years of historic peaks that no declared perception threshold covers.
+
+    A year is covered by a ``perception_thresholds`` period (whatever its value) or by
+    ``ema_params``' historical period when that carries a threshold.
+
+    Parameters
+    ----------
+    historical_peaks : sequence of (int, float) or None
+        ``(water_year, flow_cfs)``.
+    perception_thresholds : dict of (int, int) to bound, optional
+        As for :func:`build_emafit_arrays`.
+    ema_params : EMAParameters, optional
+        As for :func:`build_emafit_arrays`.
+
+    Returns
+    -------
+    list of int
+        The uncovered years, sorted; empty when every historic peak is covered.
+    """
+    covered: Set[int] = set()
+    for start, end in perception_thresholds or {}:
+        covered.update(range(int(start), int(end) + 1))
+    if (
+        ema_params is not None
+        and ema_params.historical_start is not None
+        and ema_params.historical_end is not None
+        and ema_params.historical_threshold
+    ):
+        covered.update(range(int(ema_params.historical_start), int(ema_params.historical_end) + 1))
+    return sorted({int(y) for y, _ in historical_peaks or [] if int(y) not in covered})
+
+
+def require_historic_thresholds(
+    historical_peaks: Optional[Sequence[Tuple[int, float]]],
+    perception_thresholds: Optional[Mapping[Tuple[int, int], PerceptionBound]] = None,
+    ema_params: Optional[EMAParameters] = None,
+) -> None:
+    """Refuse historic peaks that no perception threshold covers.
+
+    peakfq has no default for them: ``siteQT`` stops on any year of the analysis
+    without a threshold, and drops peaks outside every threshold period
+    (``vendor/peakfqr/R/readInputs.R``). Without a rule the two engines fitted
+    different records: the native engine derives a historic period whose threshold is
+    the largest historic peak, the Fortran engine took the peaks alone (Big Sandy's
+    1 % flood 26,380 against 28,849 cfs).
+
+    Raises
+    ------
+    ValueError
+        Naming the uncovered years (:func:`historic_years_without_threshold`).
+    """
+    years = historic_years_without_threshold(historical_peaks, perception_thresholds, ema_params)
+    if years:
+        raise ValueError(
+            f"historical peak(s) in water year(s) {years} have no perception threshold. "
+            "peakfq needs one for every year it analyses (siteQT, "
+            "vendor/peakfqr/R/readInputs.R), and without one the native and Fortran "
+            "engines fit different records. Pass perception_thresholds covering the "
+            "historic period, {(first_year, last_year): the smallest flood that would "
+            "have been recorded}. A threshold of 0.0 is PeakFQ's default line for a new "
+            "site, which gives the historic peaks no perception information."
+        )
+
+
 def build_emafit_arrays(
     peak_flows: Union[Sequence[float], np.ndarray],
     water_years: Union[Sequence[int], np.ndarray, None] = None,
@@ -218,8 +287,10 @@ def build_emafit_arrays(
     ------
     ValueError
         Mismatched ``peak_flows``/``water_years`` lengths, a duplicate water
-        year, a negative discharge, an invalid interval peak or perception
-        threshold, or a year given both an exact and an interval peak.
+        year (a historical peak in a systematic year included), a negative
+        discharge, an invalid interval peak or perception threshold, or a year
+        given both an exact and an interval peak; or a historic peak no
+        perception threshold covers (:func:`require_historic_thresholds`).
     """
     flows_arr = np.asarray(peak_flows, dtype=float)
     if water_years is None:
@@ -274,7 +345,14 @@ def build_emafit_arrays(
         flow = float(hist_flow)
         if flow < 0:
             raise ValueError(f"negative historical discharge {flow} for water year {year}")
+        if year in peak_by_year or year in historical_by_year:
+            raise ValueError(
+                f"duplicate water year {year}: each water year takes one peak, "
+                "systematic or historical"
+            )
         historical_by_year[year] = flow
+
+    require_historic_thresholds(historical_peaks_list, perception_thresholds, ema_params)
 
     interval_by_year: Dict[int, Tuple[float, float]] = {}
     for year, lower, upper in intervals:
@@ -310,12 +388,8 @@ def build_emafit_arrays(
         if year in historical_by_year:
             flow = historical_by_year[year]
             row_ql = row_qu = QMIN if flow == 0.0 else flow
-            # No declared threshold for this specific historic year: the
-            # flood's own value is the smallest flow that would have been
-            # noticed, the same fallback
-            # ExpectedMomentsAlgorithm._build_flow_intervals uses
-            # (`threshold = self._ema_params.historical_threshold or flow`).
-            row_tl, row_tu = threshold_by_year.get(year, (flow if flow > 0.0 else QMIN, QMAX))
+            # require_historic_thresholds has made sure a period covers it.
+            row_tl, row_tu = threshold_by_year[year]
             # siteQT clamps every tl below Qmin up to Qmin (readInputs.R line
             # 1046) unconditionally -- not only for gap-filled rows -- so a
             # historic peak sitting inside a declared-but-vacuous (0.0)

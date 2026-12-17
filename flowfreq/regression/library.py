@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
+from flowfreq.aep import match_aep
 from flowfreq.regression.equations import RegressionEquation
 from flowfreq.regression.jurisdictions import jurisdiction
 
@@ -603,6 +604,9 @@ class StateLibrary:
     def equation(self, region_code: str, aep: float) -> RegressionEquation:
         """Return the equation for one region and AEP.
 
+        ``aep`` is matched with :func:`flowfreq.aep.match_aep`, so 0.67 finds a published
+        0.667.
+
         Raises
         ------
         EquationsUnavailable
@@ -614,8 +618,11 @@ class StateLibrary:
                 + (f", issue #{self.issue}" if self.issue else "")
                 + ")"
             )
+        # An AEP written as a Bulletin 17C fit writes it (0.67, 0.43) is the report's 0.667
+        # or 0.429: flowfreq.aep pairs them, nearest first.
+        published = match_aep(self.aeps(region_code), aep)
         for e in self.equations:
-            if e.region_code == region_code and abs(e.aep - aep) < 1e-12:
+            if e.region_code == region_code and e.aep == published:
                 return e
         raise EquationsUnavailable(
             f"{self.state}: no equation for region {region_code!r} at AEP {aep}"

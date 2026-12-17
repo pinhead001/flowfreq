@@ -638,7 +638,14 @@ def station_skew(site_no: str, peaks: "pd.DataFrame") -> StationSkew:
     )
     if res.pseudo_record_length is None:
         raise ValueError(f"{site_no}: no pseudo record length")
-    yb, ye = int(years.min()), int(years.max())
+    # The period of the peaks the fit kept (historic and interval peaks included), not of
+    # every input row: regulated (code 6) or removed (3, O, C) peaks are not in the fit,
+    # and counting their years would overstate PH and the concurrent record lengths of
+    # eqs. B9-B10.
+    kept = [int(y) for y in np.asarray(kwargs["water_years"])]
+    for key in ("historical_peaks", "interval_peaks", "historical_interval_peaks"):
+        kept.extend(int(item[0]) for item in kwargs.get(key) or ())
+    yb, ye = min(kept), max(kept)
     ph = ye - yb + 1
     n_sys = int(res.n_systematic)
     prl = float(min(max(res.pseudo_record_length, n_sys), ph))

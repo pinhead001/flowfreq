@@ -176,7 +176,9 @@ class ReportSession:
             _check_narrative(spec.narrative)
         elif spec.kind == "text":
             raise ReportError("a text section needs a narrative")
-        content = build_section(spec.kind, spec.options)
+        # A deep copy: a caller that goes on to change a nested dict (its peaks, for the next
+        # scenario) must not change a section already in the report.
+        content = build_section(spec.kind, copy.deepcopy(spec.options))
         if not (spec.title or content.title):
             raise ReportError(f"a {spec.kind} section needs a title")
         self._issued += 1

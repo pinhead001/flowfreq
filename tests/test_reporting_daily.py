@@ -426,6 +426,15 @@ class TestFutureFlow:
         ]
         assert "nearest published factor" in _text(built.blocks)
 
+    def test_an_aep_written_as_a_report_writes_it_finds_the_fits(self):
+        """The fit tabulates 0.67; asking for 0.667 used to find no quantile there."""
+        built = build_section(
+            "future_flow",
+            {"gage": dict(GAGE), "factor_set": dict(FACTORS), "aeps": [0.667, 0.01]},
+        )
+        table = _table(built.blocks, FUTURE_FLOW_CAPTION)
+        assert [row[0] for row in table.rows] == ["67", "1"]
+
     def test_detail_carries_the_present_analysis(self, built):
         headings = [b.text for b in built.blocks if isinstance(b, Heading)]
         assert headings[0] == "Present-condition analysis"

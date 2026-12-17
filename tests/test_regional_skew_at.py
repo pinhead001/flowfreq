@@ -220,6 +220,35 @@ def test_edges_raise(huc, state, match):
         regional_skew_at_huc(huc, state)
 
 
+@pytest.mark.parametrize(
+    "huc, state, touched",
+    [
+        ("10190003", "IA", "CO"),  # gave Iowa's statewide skew to a Colorado unit
+        ("12040104", "AZ", "TX"),  # gave Arizona's to a Texas one
+        ("030501020000", "IA", "NC"),  # an NC/SC unit, asked as IA: Iowa's statewide skew
+    ],
+)
+def test_a_state_the_huc_is_not_in_is_refused(huc, state, touched):
+    """A wrong state returned that state's skew (a STATE-LEVEL FALLBACK advisory, no
+    word of the mismatch): in a sample of every 25th HUC8, 1,332 of 2,814 such pairs."""
+    with pytest.raises(RegionalSkewUnavailable, match=f"lies in {touched}.*not in {state}"):
+        regional_skew_at_huc(huc, state)
+
+
+@pytest.mark.parametrize(
+    "huc, state, region, skew",
+    [
+        # A WA unit; the Pacific Northwest study covers WA and OR.
+        ("17020008", "OR", "Pacific Northwest", PNW_SKEW),
+        # An OH/PA/WV unit; the Great Lakes and Ohio study covers NY too.
+        ("05030101", "NY", "Great Lakes and Ohio River Basins", 0.086),
+    ],
+)
+def test_a_study_shared_with_the_hucs_states_still_answers(huc, state, region, skew):
+    rs = regional_skew_at_huc(huc, state)
+    assert (rs.skew_region, rs.skew) == (region, skew)
+
+
 def test_border_hu_resolves_with_state():
     assert regional_skew_at_huc("170402100403", "ID").skew == PNW_SKEW
 

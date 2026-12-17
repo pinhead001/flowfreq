@@ -191,6 +191,33 @@ class TestColumnWidths:
         assert bold == _column_widths(Table(("A",), (("12,345",),)))
 
 
+def test_control_characters_and_long_properties_still_write(tmp_path):
+    """One U+0002 (a hyphen copied from a PDF) or a 256-character title failed every .docx."""
+    docx = pytest.importorskip("docx")
+    title = "T" * 300
+    report = build_report(
+        ReportSpec(
+            title=title,
+            author="A" * 300,
+            date="2026-12-16",
+            sections=[
+                SectionSpec(
+                    "text",
+                    title="Basin\x0bsetting",
+                    narrative="A non\x02breaking hyphen\x00.\n\n- one\x1f",
+                    narrative_status="reviewed",
+                )
+            ],
+        )
+    )
+    document = docx.Document(str(report.save(tmp_path / "report.docx")))
+    assert document.core_properties.title == title[:255]
+    assert document.core_properties.author == "A" * 255
+    text = "\n".join(p.text for p in document.paragraphs)
+    assert "Basinsetting" in text and "A nonbreaking hyphen." in text and "one" in text
+    assert not any(ch in text for ch in "\x00\x02\x0b\x1f")
+
+
 def test_missing_python_docx_says_which_extra(report, tmp_path, monkeypatch):
     real_import = builtins.__import__
 

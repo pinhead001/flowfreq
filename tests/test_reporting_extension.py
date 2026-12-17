@@ -117,21 +117,41 @@ def test_the_index_record_is_downloaded_once_and_stored(monkeypatch):
 
 
 def test_a_weak_relation_carries_its_caution():
+    """Seed 19 with sigma 0.12: r = 0.762, extended, with the 0.80 caution.
+
+    The draw used before (seed 11, sigma 0.18) was always refused, so the caution was
+    never checked.
+    """
     import numpy as np
 
-    rng = np.random.default_rng(11)
+    rng = np.random.default_rng(19)
     noisy = dict(SUWANEE["peaks"])
     noisy["peak_flow_cfs"] = [
-        float(q * 10 ** rng.normal(0.0, 0.18)) for q in noisy["peak_flow_cfs"]
+        float(q * f) for q, f in zip(noisy["peak_flow_cfs"], 10 ** rng.normal(0.0, 0.12, 20))
     ]
-    try:
-        built = build_section("gaged_ffa", {**SUWANEE, "peaks": noisy, "extension": EXTENSION})
-    except ReportError as exc:
-        assert "could not be extended" in str(exc)
-    else:
-        facts = dict(_table(built.blocks, "Record extension from the index gage.").rows)
-        if float(facts["Correlation of the concurrent log10 peaks"]) <= 0.80:
-            assert any(isinstance(b, Bullets) and "0.80" in b.items[0] for b in built.blocks)
+    built = build_section("gaged_ffa", {**SUWANEE, "peaks": noisy, "extension": EXTENSION})
+    facts = dict(_table(built.blocks, "Record extension from the index gage.").rows)
+    assert float(facts["Correlation of the concurrent log10 peaks"]) == pytest.approx(
+        0.7615, abs=1e-4
+    )
+    assert any(
+        isinstance(b, Bullets) and any("not above the 0.80" in item for item in b.items)
+        for b in built.blocks
+    )
+
+
+def test_a_small_gain_in_effective_record_carries_its_caution():
+    """An index record from 1979 adds an effective 2.5 years, under the Bulletin's 4 or 5."""
+    late = {
+        key: [v for y, v in zip(ETOWAH["water_year"], values) if y >= 1979]
+        for key, values in ETOWAH.items()
+    }
+    extension = {"index": {**EXTENSION["index"], "peaks": late}}
+    built = build_section("gaged_ffa", {**SUWANEE, "extension": extension})
+    assert any(
+        isinstance(b, Bullets) and any("fewer than the 4 or 5" in item for item in b.items)
+        for b in built.blocks
+    )
 
 
 @pytest.mark.parametrize(

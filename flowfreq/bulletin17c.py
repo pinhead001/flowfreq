@@ -12,12 +12,14 @@ from datetime import datetime
 from functools import cached_property, lru_cache
 from typing import (
     TYPE_CHECKING,
+    Callable,
     ClassVar,
     Dict,
     List,
     Mapping,
     NamedTuple,
     Optional,
+    Sequence,
     Tuple,
     Union,
     cast,
@@ -218,6 +220,135 @@ def _require_whole_years(years: np.ndarray) -> None:
         raise ValueError(f"water_years must be whole numbers, got {numeric[~ok][:5].tolist()}")
 
 
+def _emafit_monotone_step(values: np.ndarray, aep: np.ndarray) -> np.ndarray:
+    """``emafit.f:485-491``: keep confidence limits from reversing toward either tail.
+
+    ``emafitpr`` ends with this step (its comment: "correction to adjust for small
+    sample sizes"). On the AEPs sorted as it has them, falling (non-exceedance
+    probability rising), and 1-based index ``i`` of ``nq``, it works outward from the
+    middle: for ``i`` from ``(nq-1)/2`` down to 1 a limit becomes the smaller of itself
+    and the next one, and for ``i`` from ``(nq+3)/2`` up to ``nq`` the larger of itself
+    and the previous one. Repeated AEPs count once, as ``emafitpr`` gets them once
+    (``ReferenceResult.from_emafit`` passes ``np.unique`` of the list).
+
+    Parameters
+    ----------
+    values : numpy.ndarray
+        One limit per AEP, in any order (log10 or cfs: the step only compares them).
+    aep : numpy.ndarray
+        The AEPs, in the same order as *values*.
+
+    Returns
+    -------
+    numpy.ndarray
+        The limits after the step, in the order given. A NaN is left where it is and
+        does not spread to its neighbours.
+    """
+    values = np.asarray(values, dtype=float)
+    aep = np.asarray(aep, dtype=float)
+    _, first, inverse = np.unique(aep, return_index=True, return_inverse=True)
+    x = values[first][::-1].copy()  # AEP falling, as emafitpr has them
+    nq = len(x)
+
+    def pick(func: Callable[[float, float], float], a: float, b: float) -> float:
+        return func(a, b) if np.isfinite(a) and np.isfinite(b) else a
+
+    for i in range((nq - 1) // 2, 0, -1):  # 1-based i, as the Fortran
+        x[i - 1] = pick(min, x[i - 1], x[i])
+    for i in range((nq + 3) // 2, nq + 1):
+        x[i - 1] = pick(max, x[i - 1], x[i - 2])
+    return np.asarray(x[::-1][inverse.reshape(-1)], dtype=float)
+
+
+def _require_regional_skew_pair(
+    regional_skew: Optional[float],
+    regional_skew_mse: Optional[float],
+    *,
+    generalized_ok: bool,
+) -> None:
+    """Refuse a regional skew the fit would misread.
+
+    Refused: half of the pair (a skew without an MSE was silently ignored, and an MSE
+    without a skew narrowed the confidence limits); a NaN or infinite skew; a NaN MSE;
+    and an MSE of zero, which ``emafitpr`` cannot take (it stops the process with
+    ``ERROR STOP`` in ``CHOL33``). A negative MSE is ``emafitpr``'s generalized-skew
+    encoding (the skew used as is, with MSE ``-value``), which only the Fortran engine
+    has; it is refused unless *generalized_ok*. An MSE above 1e10 is its station-only
+    encoding and is accepted.
+    """
+    if (regional_skew is None) != (regional_skew_mse is None):
+        raise ValueError(
+            "regional_skew and regional_skew_mse go together: got regional_skew="
+            f"{regional_skew} and regional_skew_mse={regional_skew_mse}. Give both to "
+            "weight a regional skew, or neither for the station skew alone."
+        )
+    if regional_skew is None or regional_skew_mse is None:
+        return
+    if not np.isfinite(float(regional_skew)):
+        raise ValueError(f"regional_skew must be a finite number, got {regional_skew}")
+    mse = float(regional_skew_mse)
+    if np.isnan(mse):
+        raise ValueError("regional_skew_mse is NaN")
+    if mse == 0.0:
+        raise ValueError(
+            "regional_skew_mse must be positive, got 0: a regional skew with no error "
+            "cannot be weighted, and peakfq's emafitpr stops the process on it"
+        )
+    if mse < 0.0 and not generalized_ok:
+        raise ValueError(
+            f"regional_skew_mse of {mse} is emafitpr's generalized-skew encoding (the skew "
+            f"used unweighted, MSE {-mse}); only engine='fortran' has that path. Pass a "
+            "positive MSE to weight the regional skew."
+        )
+
+
+def _require_one_nonnegative_peak_per_year(
+    peak_flows: np.ndarray,
+    water_years: Optional[np.ndarray] = None,
+    historical_peaks: Optional[Sequence[Tuple[int, float]]] = None,
+) -> None:
+    """Refuse negative flows and a water year given more than one peak.
+
+    The native engine used to fit a repeated year twice (the Fortran engine refuses
+    it) and drop a negative flow without a word; peakfq's ``siteQT`` stops on both
+    (``vendor/peakfqr/R/readInputs.R``: "Duplicated water year", "Negative
+    discharge"). Messages name the years, or the positions when there are none.
+    A NaN flow is a missing year and is not checked here.
+    """
+    flows = np.asarray(peak_flows, dtype=float)
+    years: Optional[np.ndarray] = None
+    if water_years is not None and len(water_years) == len(flows):
+        years = np.asarray(water_years, dtype=float).astype(int)
+    negative = flows < 0
+    if np.any(negative):
+        where = (
+            f"water year(s) {years[negative].tolist()}"
+            if years is not None
+            else f"position(s) {np.flatnonzero(negative).tolist()}"
+        )
+        raise ValueError(
+            f"negative peak flow(s) {flows[negative].tolist()} in {where}: a peak cannot "
+            "be negative; correct or remove them"
+        )
+    hist = [(int(y), float(q)) for y, q in (historical_peaks or [])]
+    bad_hist = sorted(y for y, q in hist if q < 0)
+    if bad_hist:
+        raise ValueError(f"negative historical peak flow(s) in water year(s) {bad_hist}")
+    all_years = [y for y, _ in hist]
+    if years is not None:
+        all_years += years[~np.isnan(flows)].tolist()
+        # A year repeated in water_years is a duplicate even where a flow is missing.
+        repeated, counts = np.unique(years, return_counts=True)
+        all_years += repeated[(counts > 1)].tolist()
+    unique, counts = np.unique(np.array(all_years, dtype=int), return_counts=True)
+    duplicates = unique[counts > 1].tolist()
+    if duplicates:
+        raise ValueError(
+            f"duplicate water year(s) {duplicates}: each water year takes one peak, "
+            "systematic or historical"
+        )
+
+
 #: How a fit's confidence limits were computed (``FrequencyResults.ci_method``, and the
 #: ``ci_method`` entry of the limits frame's ``attrs``). The Method of Moments and
 #: Bulletin 17B use the symmetric approximation by design.
@@ -237,6 +368,184 @@ CI_SYMMETRIC_FALLBACK = "symmetric fallback (the asymmetric computation failed)"
 EMA_MIN_SKEW: float = -1.41
 
 
+def _draw_frequency_curve(
+    results: FrequencyResults,
+    peak_flows: np.ndarray,
+    confidence_limits: Callable[[np.ndarray], pd.DataFrame],
+    site_name: Optional[str] = None,
+    site_no: Optional[str] = None,
+    save_path: Optional[str] = None,
+    figsize: Tuple[int, int] = (10, 7),
+    show_confidence: bool = True,
+    yscale: str = "log",
+) -> plt.Figure:
+    """Draw a fitted frequency curve: the peaks, the curve and the fit's own limits.
+
+    Shared by :meth:`FloodFrequencyAnalysis.plot_frequency_curve` and, for a fit made
+    with ``engine="fortran"``, :meth:`Bulletin17C.plot_frequency_curve`.
+    *confidence_limits* maps an AEP array to the fit's limits frame.
+    """
+    fig, ax = plt.subplots(figsize=figsize)
+
+    def prob_to_x(p):
+        return ndtri(1 - p)
+
+    # Plot observed data
+    sorted_flows = np.sort(peak_flows)[::-1]
+    n = len(sorted_flows)
+    plotting_position = np.arange(1, n + 1) / (n + 1)
+
+    x_data = [prob_to_x(p) for p in plotting_position]
+    ax.scatter(
+        x_data,
+        sorted_flows,
+        c="blue",
+        s=40,
+        zorder=5,
+        label="Observed Annual Peaks",
+        edgecolors="darkblue",
+        linewidth=0.5,
+    )
+
+    # Plot fitted curve
+    aep_curve = np.array(
+        [
+            0.999,
+            0.995,
+            0.99,
+            0.95,
+            0.90,
+            0.80,
+            0.50,
+            0.20,
+            0.10,
+            0.04,
+            0.02,
+            0.01,
+            0.005,
+            0.002,
+            0.001,
+        ]
+    )
+    K_curve = kfactor_array(results.skew_used, aep_curve)
+    Q_curve = 10 ** (results.mean_log + K_curve * results.std_log)
+    x_curve = [prob_to_x(p) for p in aep_curve]
+
+    method_label = "EMA" if results.method == AnalysisMethod.EMA else "MOM"
+    ax.plot(
+        x_curve,
+        Q_curve,
+        "b-",
+        linewidth=2,
+        label=f"LP3 Fitted Curve ({method_label})",
+        zorder=4,
+    )
+
+    # Confidence limits
+    if show_confidence:
+        cl = confidence_limits(aep_curve)
+        x_cl = [prob_to_x(p) for p in cl["aep"]]
+        ax.fill_between(
+            x_cl,
+            cl["lower_5pct"],
+            cl["upper_5pct"],
+            alpha=0.2,
+            color="blue",
+            label="90% Confidence Interval",
+        )
+        ax.plot(x_cl, cl["lower_5pct"], "b--", linewidth=1, alpha=0.7)
+        ax.plot(x_cl, cl["upper_5pct"], "b--", linewidth=1, alpha=0.7)
+
+    # Low outliers
+    n_flagged = results.n_mgbt_outliers or 0
+    if results.low_outlier_threshold > 0 and n_flagged > 0:
+        threshold = results.low_outlier_threshold
+        low_outliers = peak_flows[peak_flows < threshold]
+        for lo in low_outliers:
+            idx = np.where(sorted_flows == lo)[0]
+            if len(idx) > 0:
+                ax.scatter(
+                    [x_data[i] for i in idx],
+                    [lo] * len(idx),
+                    c="red",
+                    s=60,
+                    marker="x",
+                    zorder=6,
+                )
+        ax.axhline(
+            threshold,
+            color="red",
+            linestyle=":",
+            alpha=0.7,
+            label=f"Low Outlier Threshold ({n_flagged})",
+        )
+
+    ax.set_yscale(yscale)
+    ax.set_ylabel("Peak Discharge (cfs)", fontsize=11)
+    ax.set_xlabel("Annual Exceedance Probability", fontsize=11)
+
+    # X-axis ticks
+    prob_ticks = [0.99, 0.95, 0.90, 0.80, 0.50, 0.20, 0.10, 0.04, 0.02, 0.01, 0.005, 0.002]
+    x_ticks = [prob_to_x(p) for p in prob_ticks]
+    ax.set_xticks(x_ticks)
+    ax.set_xticklabels(
+        [f"{p*100:.1f}%" if p >= 0.01 else f"{p*100:.2f}%" for p in prob_ticks],
+        fontsize=9,
+        rotation=45,
+        ha="right",
+    )
+
+    # Secondary axis for return period. The limits are set first: the twin copies them,
+    # and copied before they were set it put the 100-year label at 1.7 % AEP.
+    ax.set_xlim(prob_to_x(0.999), prob_to_x(0.001))
+    ax2 = ax.twiny()
+    ax2.set_xlim(ax.get_xlim())
+    rp_ticks = [1.01, 2, 5, 10, 25, 50, 100, 200, 500]
+    rp_x = [prob_to_x(1 / rp) for rp in rp_ticks]
+    ax2.set_xticks(rp_x)
+    ax2.set_xticklabels([f"{rp:g}" for rp in rp_ticks], fontsize=9)
+    ax2.set_xlabel("Return Period (years)", fontsize=11)
+
+    # Title
+    title = f"Flood Frequency Analysis (Bulletin 17C - {method_label})"
+    if site_name and site_no:
+        title = f"Flood Frequency Analysis (Bulletin 17C - {method_label})\nUSGS {site_no} - {site_name}"
+    ax.set_title(title, fontsize=12, fontweight="bold", pad=35, parse_math=False)
+
+    # Stats annotation
+    r = results
+    stats_text = f"n = {r.n_peaks}"
+    if r.n_historical > 0:
+        stats_text += f" ({r.n_systematic} sys + {r.n_historical} hist)"
+    stats_text += f"\nMean(log Q) = {r.mean_log:.4f}"
+    stats_text += f"\nStd(log Q) = {r.std_log:.4f}"
+    stats_text += f"\nStation Skew = {r.skew_station:.3f}"
+    if r.skew_weighted is not None:
+        stats_text += f"\nWeighted Skew = {r.skew_weighted:.3f}"
+
+    ax.annotate(
+        stats_text,
+        xy=(0.02, 0.98),
+        xycoords="axes fraction",
+        fontsize=9,
+        ha="left",
+        va="top",
+        family="monospace",
+        bbox=dict(boxstyle="round", facecolor="white", alpha=0.9),
+    )
+
+    for text in ax.legend(loc="lower right", fontsize=9).get_texts():
+        text.set_parse_math(False)  # labels are drawn as written
+    ax.grid(True, which="both", alpha=0.3)
+
+    plt.tight_layout()
+
+    if save_path:
+        fig.savefig(save_path, dpi=300, bbox_inches="tight")
+
+    return fig
+
+
 class FloodFrequencyAnalysis(ABC):
     """Abstract base class for flood frequency analysis methods."""
 
@@ -250,10 +559,8 @@ class FloodFrequencyAnalysis(ABC):
         regional_skew: Optional[float] = None,
         regional_skew_mse: Optional[float] = None,
     ):
-        if regional_skew is not None and not np.isfinite(float(regional_skew)):
-            raise ValueError(f"regional_skew must be a finite number, got {regional_skew}")
-        if regional_skew_mse is not None and np.isnan(float(regional_skew_mse)):
-            raise ValueError("regional_skew_mse is NaN")
+        _require_regional_skew_pair(regional_skew, regional_skew_mse, generalized_ok=False)
+        _require_one_nonnegative_peak_per_year(peak_flows)
         self._peak_flows = np.array(peak_flows)
         self._peak_flows = self._peak_flows[~np.isnan(self._peak_flows)]
         self._n_zeros = int(np.sum(self._peak_flows == 0))
@@ -435,166 +742,17 @@ class FloodFrequencyAnalysis(ABC):
         if self._results is None:
             self.run_analysis()
         assert self._results is not None  # run_analysis sets it
-
-        fig, ax = plt.subplots(figsize=figsize)
-
-        def prob_to_x(p):
-            return ndtri(1 - p)
-
-        # Plot observed data
-        sorted_flows = np.sort(self._peak_flows)[::-1]
-        n = len(sorted_flows)
-        plotting_position = np.arange(1, n + 1) / (n + 1)
-
-        x_data = [prob_to_x(p) for p in plotting_position]
-        ax.scatter(
-            x_data,
-            sorted_flows,
-            c="blue",
-            s=40,
-            zorder=5,
-            label="Observed Annual Peaks",
-            edgecolors="darkblue",
-            linewidth=0.5,
+        return _draw_frequency_curve(
+            self._results,
+            self._peak_flows,
+            self.compute_confidence_limits,
+            site_name,
+            site_no,
+            save_path,
+            figsize,
+            show_confidence,
+            yscale,
         )
-
-        # Plot fitted curve
-        aep_curve = np.array(
-            [
-                0.999,
-                0.995,
-                0.99,
-                0.95,
-                0.90,
-                0.80,
-                0.50,
-                0.20,
-                0.10,
-                0.04,
-                0.02,
-                0.01,
-                0.005,
-                0.002,
-                0.001,
-            ]
-        )
-        K_curve = kfactor_array(self._results.skew_used, aep_curve)
-        Q_curve = 10 ** (self._results.mean_log + K_curve * self._results.std_log)
-        x_curve = [prob_to_x(p) for p in aep_curve]
-
-        method_label = "EMA" if self._results.method == AnalysisMethod.EMA else "MOM"
-        ax.plot(
-            x_curve,
-            Q_curve,
-            "b-",
-            linewidth=2,
-            label=f"LP3 Fitted Curve ({method_label})",
-            zorder=4,
-        )
-
-        # Confidence limits
-        if show_confidence:
-            cl = self.compute_confidence_limits(aep_curve)
-            x_cl = [prob_to_x(p) for p in cl["aep"]]
-            ax.fill_between(
-                x_cl,
-                cl["lower_5pct"],
-                cl["upper_5pct"],
-                alpha=0.2,
-                color="blue",
-                label="90% Confidence Interval",
-            )
-            ax.plot(x_cl, cl["lower_5pct"], "b--", linewidth=1, alpha=0.7)
-            ax.plot(x_cl, cl["upper_5pct"], "b--", linewidth=1, alpha=0.7)
-
-        # Low outliers
-        n_flagged = self._results.n_mgbt_outliers or 0
-        if self._results.low_outlier_threshold > 0 and n_flagged > 0:
-            threshold = self._results.low_outlier_threshold
-            low_outliers = self._peak_flows[self._peak_flows < threshold]
-            for lo in low_outliers:
-                idx = np.where(sorted_flows == lo)[0]
-                if len(idx) > 0:
-                    ax.scatter(
-                        [x_data[i] for i in idx],
-                        [lo] * len(idx),
-                        c="red",
-                        s=60,
-                        marker="x",
-                        zorder=6,
-                    )
-            ax.axhline(
-                threshold,
-                color="red",
-                linestyle=":",
-                alpha=0.7,
-                label=f"Low Outlier Threshold ({n_flagged})",
-            )
-
-        ax.set_yscale(yscale)
-        ax.set_ylabel("Peak Discharge (cfs)", fontsize=11)
-        ax.set_xlabel("Annual Exceedance Probability", fontsize=11)
-
-        # X-axis ticks
-        prob_ticks = [0.99, 0.95, 0.90, 0.80, 0.50, 0.20, 0.10, 0.04, 0.02, 0.01, 0.005, 0.002]
-        x_ticks = [prob_to_x(p) for p in prob_ticks]
-        ax.set_xticks(x_ticks)
-        ax.set_xticklabels(
-            [f"{p*100:.1f}%" if p >= 0.01 else f"{p*100:.2f}%" for p in prob_ticks],
-            fontsize=9,
-            rotation=45,
-            ha="right",
-        )
-
-        # Secondary axis for return period. The limits are set first: the twin copies them,
-        # and copied before they were set it put the 100-year label at 1.7 % AEP.
-        ax.set_xlim(prob_to_x(0.999), prob_to_x(0.001))
-        ax2 = ax.twiny()
-        ax2.set_xlim(ax.get_xlim())
-        rp_ticks = [1.01, 2, 5, 10, 25, 50, 100, 200, 500]
-        rp_x = [prob_to_x(1 / rp) for rp in rp_ticks]
-        ax2.set_xticks(rp_x)
-        ax2.set_xticklabels([f"{rp:g}" for rp in rp_ticks], fontsize=9)
-        ax2.set_xlabel("Return Period (years)", fontsize=11)
-
-        # Title
-        title = f"Flood Frequency Analysis (Bulletin 17C - {method_label})"
-        if site_name and site_no:
-            title = f"Flood Frequency Analysis (Bulletin 17C - {method_label})\nUSGS {site_no} - {site_name}"
-        ax.set_title(title, fontsize=12, fontweight="bold", pad=35, parse_math=False)
-
-        # Stats annotation
-        r = self._results
-        stats_text = f"n = {r.n_peaks}"
-        if r.n_historical > 0:
-            stats_text += f" ({r.n_systematic} sys + {r.n_historical} hist)"
-        stats_text += f"\nMean(log Q) = {r.mean_log:.4f}"
-        stats_text += f"\nStd(log Q) = {r.std_log:.4f}"
-        stats_text += f"\nStation Skew = {r.skew_station:.3f}"
-        if r.skew_weighted is not None:
-            stats_text += f"\nWeighted Skew = {r.skew_weighted:.3f}"
-
-        ax.annotate(
-            stats_text,
-            xy=(0.02, 0.98),
-            xycoords="axes fraction",
-            fontsize=9,
-            ha="left",
-            va="top",
-            family="monospace",
-            bbox=dict(boxstyle="round", facecolor="white", alpha=0.9),
-        )
-
-        for text in ax.legend(loc="lower right", fontsize=9).get_texts():
-            text.set_parse_math(False)  # labels are drawn as written
-        ax.grid(True, which="both", alpha=0.3)
-
-        plt.tight_layout()
-
-        if save_path:
-            fig.savefig(save_path, dpi=300, bbox_inches="tight")
-
-        return fig
 
 
 class MethodOfMoments(FloodFrequencyAnalysis):
@@ -663,6 +821,16 @@ class MethodOfMoments(FloodFrequencyAnalysis):
                 n_conditional,
             )
 
+        if self._n_zeros:
+            logger.warning(
+                "Method of Moments leaves out %d zero-flow year(s) and fits the %d positive "
+                "peak(s) alone; it has no adjustment for them (Bulletin 17B's conditional "
+                "probability is flowfreq.bulletin17b.Bulletin17B). method='ema' keeps zero "
+                "years, as peakfq does.",
+                self._n_zeros,
+                n,
+            )
+
         conditional_log_flows = log_flows[~is_pilf]
         mean_log = np.mean(conditional_log_flows)
         std_log = np.std(conditional_log_flows, ddof=1)
@@ -696,6 +864,7 @@ class MethodOfMoments(FloodFrequencyAnalysis):
             low_outlier_threshold=low_outlier_threshold,
             mgb_critical_value=k_n,
             method=AnalysisMethod.MOM,
+            n_zeros=self._n_zeros,
         )
 
         self._results.quantiles = self.compute_quantiles()
@@ -793,7 +962,10 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
     ema_params : EMAParameters, optional
         Record configuration; derived from the data when omitted.
     historical_peaks : list of (int, float), optional
-        Exactly known historic peaks, ``(water_year, flow_cfs)``.
+        Exactly known historic peaks, ``(water_year, flow_cfs)``. Give
+        ``perception_thresholds`` for their period. Without one this engine derives a
+        historic period whose threshold is the largest historic peak and logs a
+        warning naming it; peakfq has no such rule, and ``engine="fortran"`` refuses.
     perception_thresholds : dict of (int, int) to float or (float, float), optional
         Perception-threshold periods, later entries winning for the years
         they share, as in ``siteQT``. A float is the lower bound, with no
@@ -838,6 +1010,9 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
         interval_peaks: Optional[List[Tuple[int, float, float]]] = None,
         historical_interval_peaks: Optional[List[Tuple[int, float, float]]] = None,
     ):
+        if water_years is not None:
+            _require_whole_years(np.asarray(water_years))
+        _require_one_nonnegative_peak_per_year(peak_flows, water_years, historical_peaks)
         super().__init__(peak_flows, regional_skew, regional_skew_mse)
 
         raw_flows = np.asarray(peak_flows, dtype=float)
@@ -901,7 +1076,12 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
         # caller supplied it, or when _auto_configure_ema_params derived it from the
         # historical peaks alone. Set by _auto_configure_ema_params otherwise.
         self._historical_period_is_perception = ema_params is not None
+        # Whether that period was derived from historical peaks given with no
+        # threshold, a rule peakfq does not have (see _warn_undeclared_thresholds).
+        self._historical_period_derived = False
         self._ema_params = ema_params or self._auto_configure_ema_params()
+        # Years given a perception threshold nobody declared; logged as a warning.
+        self._undeclared_threshold_years = self._warn_undeclared_thresholds()
         self._intervals: List[FlowInterval] = []
         # emafit.f:707-711: 'B17B' when MGBT computed the threshold and found low
         # outliers, else 'ADJE'. Set by run_analysis; read by every at-site skew
@@ -963,6 +1143,7 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
             # No threshold was declared for these years, so this derived period is
             # the only perception information the builder has for them.
             self._historical_period_is_perception = True
+            self._historical_period_derived = True
         elif gaps and hist_threshold is None:
             first_gap = gaps[0]
             pre_gap_mask = self._water_years < first_gap
@@ -979,6 +1160,78 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
             historical_end=hist_end,
             historical_threshold=hist_threshold,
         )
+
+    def _warn_undeclared_thresholds(self) -> List[int]:
+        """Log the perception thresholds this fit gives years nobody declared one for.
+
+        Two cases, neither a peakfq rule (``siteQT`` stops on a year with no
+        threshold, ``vendor/peakfqr/R/readInputs.R``), and both kept as they were:
+
+        * historical peaks with no historic threshold: :meth:`_auto_configure_ema_params`
+          derives a historic period whose threshold is the largest historic peak, and
+          the years of it without a peak are censored below that;
+        * a historical peak outside every period: :meth:`_build_flow_intervals` gives it
+          the historic period's threshold or, without one, its own flow.
+
+        ``engine="fortran"`` refuses both (``fortran_engine.require_historic_thresholds``).
+
+        Returns
+        -------
+        list of int
+            The years concerned, sorted; empty when every threshold was declared.
+        """
+        params = self._ema_params
+        declared = {y for start, end in self._threshold_pairs for y in range(start, end + 1)}
+        out: List[int] = []
+        if (
+            self._historical_period_derived
+            and params.historical_start is not None
+            and params.historical_end is not None
+            and params.historical_threshold
+        ):
+            systematic = set(self._systematic_years.astype(int))
+            years = [
+                y
+                for y in range(int(params.historical_start), int(params.historical_end) + 1)
+                if y not in systematic and y not in declared
+            ]
+            if years:
+                threshold = float(params.historical_threshold)
+                peaks = {int(y): float(q) for y, q in self._historical_peaks}
+                observed = set(peaks) | {int(y) for y, _, _ in self._historical_interval_peaks}
+                logger.warning(
+                    "Historical peaks given with no perception threshold: the native engine "
+                    "takes WY %d-%d as a historic period with a threshold of %s cfs, the "
+                    "largest historic peak, and censors its %d year(s) without a peak below "
+                    "it; %d of the %d historic peaks lie below that threshold. peakfq has no "
+                    "such rule (siteQT needs a threshold for every year), and "
+                    "engine='fortran' refuses this record. Pass perception_thresholds for "
+                    "the historic period.",
+                    int(params.historical_start),
+                    int(params.historical_end),
+                    f"{threshold:,.0f}",
+                    sum(1 for y in years if y not in observed),
+                    sum(1 for q in peaks.values() if q < threshold),
+                    len(peaks),
+                )
+                out += years
+        by_year = self._threshold_by_year()
+        uncovered = sorted({int(y) for y, _ in self._historical_peaks if int(y) not in by_year})
+        if uncovered:
+            logger.warning(
+                "Historical peak(s) in WY %s fall in no perception-threshold period: the "
+                "native engine gives each the historic period's threshold (%s) or, without "
+                "one, its own flow. peakfq has no such rule, and engine='fortran' refuses "
+                "this record. Pass perception_thresholds covering them.",
+                uncovered,
+                (
+                    f"{float(params.historical_threshold):,.0f} cfs"
+                    if params.historical_threshold
+                    else "none"
+                ),
+            )
+            out += uncovered
+        return sorted(set(out))
 
     def _threshold_by_year(self) -> Dict[int, Tuple[float, float]]:
         """Perception thresholds ``(tl, tu)`` for every water year a period covers.
@@ -1070,7 +1323,9 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
         ]
         return [u for u in uppers if u <= smallest]
 
-    def _build_flow_intervals(self, low_threshold: float = 0.0) -> List[FlowInterval]:
+    def _build_flow_intervals(
+        self, low_threshold: float = 0.0, quiet: bool = False
+    ) -> List[FlowInterval]:
         """Build one flow interval per water year, following ``siteQT``.
 
         Every perception-threshold period applies to the years it covers
@@ -1144,7 +1399,7 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
                     )
                 )
             else:
-                logger.warning(
+                (logger.debug if quiet else logger.warning)(
                     "Zero flow in WY %d with no low-outlier threshold: kept as an exact "
                     "observation at Qmin (%g), as peakfq does",
                     year,
@@ -2116,6 +2371,12 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
         on their own ADJE/``detrat`` calls -- if ``var_emab`` raises for any
         reason, rather than let an ancillary correction fail the whole
         analysis.
+
+        Last comes ``emafitpr``'s monotone step (``emafit.f:485-491``,
+        :func:`_emafit_monotone_step`), applied with the AEPs sorted as
+        ``emafitpr`` has them, so the limits do not depend on the order *aep* is
+        given in. The step depends on which AEPs are asked for, as peakfq's does:
+        it works outward from the middle of the list.
         """
         base = super().compute_confidence_limits(aep, confidence)
         assert self._results is not None  # the base class ran the analysis
@@ -2172,11 +2433,26 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
             base.attrs["ci_method"] = CI_SYMMETRIC_FALLBACK
             return base
 
-        base["lower_5pct"] = 10.0**cil
-        base["upper_5pct"] = 10.0**cih
+        # emafit.f:485-491, emafitpr's last step on the limits.
+        aep_arr = np.asarray(aep, dtype=float)
+        base["lower_5pct"] = 10.0 ** _emafit_monotone_step(cil, aep_arr)
+        base["upper_5pct"] = 10.0 ** _emafit_monotone_step(cih, aep_arr)
         base["variance_log"] = var
         base.attrs["ci_method"] = method
         return base
+
+    def _site_rows(self) -> List[FlowInterval]:
+        """``siteQT``'s rows for this record, before any low-outlier censoring.
+
+        What peakfq hands ``plotPosHS`` for the plotting positions
+        (``vendor/peakfqr/R/main.R``). Built as :meth:`_build_flow_intervals` builds
+        them with no cutoff, without touching the fit's own rows or its counts.
+        """
+        saved = (self._intervals, self._n_rows_below_cutoff)
+        try:
+            return self._build_flow_intervals(0.0, quiet=True)
+        finally:
+            self._intervals, self._n_rows_below_cutoff = saved
 
     @property
     def intervals(self) -> List[FlowInterval]:
@@ -2347,10 +2623,10 @@ class Bulletin17C:
     ):
         if water_years is not None:
             _require_whole_years(np.asarray(water_years))
-        if regional_skew is not None and not np.isfinite(float(regional_skew)):
-            raise ValueError(f"regional_skew must be a finite number, got {regional_skew}")
-        if regional_skew_mse is not None and np.isnan(float(regional_skew_mse)):
-            raise ValueError("regional_skew_mse is NaN")
+        _require_one_nonnegative_peak_per_year(peak_flows, water_years, historical_peaks)
+        # A negative MSE (emafitpr's generalized skew) is checked by run_analysis: the
+        # Fortran engine takes it, and psf_convert passes it for SkewOpt Generalized.
+        _require_regional_skew_pair(regional_skew, regional_skew_mse, generalized_ok=True)
         self._peak_flows = np.array(peak_flows)
         self._interval_peaks = interval_peaks
         self._historical_interval_peaks = historical_interval_peaks
@@ -2482,6 +2758,9 @@ class Bulletin17C:
             )
             return self._results
 
+        _require_regional_skew_pair(
+            self._regional_skew, self._regional_skew_mse, generalized_ok=False
+        )
         self._fortran_reference = None
         self._fortran_arrays = None
         if method == AnalysisMethod.MOM:
@@ -2630,9 +2909,30 @@ class Bulletin17C:
         figsize: Tuple[int, int] = (10, 7),
         show_confidence: bool = True,
     ) -> plt.Figure:
-        if self._analyzer is None:
+        """Plot the fitted frequency curve with its confidence limits.
+
+        Draws the fit already made, from either engine: after
+        ``run_analysis(engine="fortran")`` the curve and limits are the Fortran fit's
+        (the limits from :meth:`compute_confidence_limits`, a fresh ``emafitpr``
+        call), and :attr:`results` is left as it is. Only an object never fitted is
+        fitted first, with the native engine.
+        """
+        if self._results is None:
             self.run_analysis()
-        assert self._analyzer is not None  # run_analysis sets it
+        assert self._results is not None  # run_analysis sets it
+        if self._engine == "fortran":
+            flows = np.asarray(self._peak_flows, dtype=float)
+            return _draw_frequency_curve(
+                self._results,
+                flows[np.isfinite(flows) & (flows > 0)],
+                self.compute_confidence_limits,
+                site_name,
+                site_no,
+                save_path,
+                figsize,
+                show_confidence,
+            )
+        assert self._analyzer is not None  # a native fit sets it
         return self._analyzer.plot_frequency_curve(
             site_name, site_no, save_path, figsize, show_confidence
         )
@@ -2660,7 +2960,9 @@ class Bulletin17C:
         Raises
         ------
         ValueError
-            If analysis method is MOM (perception thresholds only apply to EMA)
+            If analysis method is MOM (perception thresholds only apply to EMA), or the
+            last fit used ``engine="fortran"``: the table describes the native
+            engine's rows, and it is not refitted behind the caller's back.
 
         Examples
         --------
@@ -2672,6 +2974,13 @@ class Bulletin17C:
         0        1900      1930               5000             Infinity  Historical Record
         1        1931      2020                  0             Infinity  Systematic Record
         """
+        if self._engine == "fortran":
+            raise ValueError(
+                "get_perception_thresholds_table describes the native engine's EMA rows, "
+                "and this object was fitted with engine='fortran'. Fit it with "
+                "run_analysis(engine='native') for the table; fortran_reference() gives "
+                "the Fortran fit's own inputs."
+            )
         if self._analyzer is None:
             self.run_analysis()
         assert self._analyzer is not None  # run_analysis sets it
@@ -2684,13 +2993,23 @@ class Bulletin17C:
 
         return self._analyzer.get_perception_thresholds_table()
 
-    def to_comparison_dict(self) -> dict:
+    def to_comparison_dict(self, aeps: Optional[Sequence[float]] = None) -> dict:
         """Convert native results to a dict compatible with FrequencyComparator.
+
+        Parameters
+        ----------
+        aeps : sequence of float, optional
+            AEPs to give flows and confidence limits at. By default, those of the
+            fitted results. A comparison passes the reference's own AEPs, so that
+            every reference flow has a native one at the same probability.
 
         Returns
         -------
         dict
-            Keys: 'parameters', 'quantiles', 'confidence_intervals'.
+            Keys: 'parameters', 'quantiles', 'confidence_intervals'. Under
+            'parameters', ``skew_weighted`` is the skew the fit used: the station
+            skew when no regional skew was given, as in ``emafitpr``'s
+            ``cmoms(3,1)``.
 
         Raises
         ------
@@ -2706,20 +3025,27 @@ class Bulletin17C:
             "mean_log": r.mean_log,
             "std_log": r.std_log,
             "skew_at_site": r.skew_station,
+            "skew_weighted": r.skew_weighted if r.skew_weighted is not None else r.skew_station,
         }
-        if r.skew_weighted is not None:
-            parameters["skew_weighted"] = r.skew_weighted
+
+        quantile_table: Optional[pd.DataFrame] = r.quantiles
+        limit_table: Optional[pd.DataFrame] = r.confidence_limits
+        if aeps is not None:
+            # Descending, the order emafitpr's monotone limit step assumes.
+            at = np.array(sorted({float(a) for a in aeps}, reverse=True), dtype=float)
+            quantile_table = self.compute_quantiles(aep=at) if at.size else None
+            limit_table = self.compute_confidence_limits(aep=at) if at.size else None
 
         # Extract quantiles from DataFrame
         quantiles: dict[float, float] = {}
-        if r.quantiles is not None and not r.quantiles.empty:
-            for _, row in r.quantiles.iterrows():
+        if quantile_table is not None and not quantile_table.empty:
+            for _, row in quantile_table.iterrows():
                 quantiles[float(row["aep"])] = float(row["flow_cfs"])
 
         # Extract confidence intervals from DataFrame
         confidence_intervals: dict[float, tuple[float, float]] = {}
-        if r.confidence_limits is not None and not r.confidence_limits.empty:
-            for _, row in r.confidence_limits.iterrows():
+        if limit_table is not None and not limit_table.empty:
+            for _, row in limit_table.iterrows():
                 confidence_intervals[float(row["aep"])] = (
                     float(row["lower_5pct"]),
                     float(row["upper_5pct"]),
@@ -2755,7 +3081,9 @@ class Bulletin17C:
         Returns
         -------
         ComparisonResult
-            Detailed comparison result.
+            Detailed comparison result. Native flows and limits are computed at
+            the reference's own AEPs, so each reference value has a native one
+            to meet; a value that still goes uncompared fails the comparison.
         """
         from flowfreq.validation.comparisons import FrequencyComparator
 
@@ -2763,7 +3091,9 @@ class Bulletin17C:
             self.run_analysis()
         assert self._results is not None  # run_analysis sets it
 
-        native_dict = self.to_comparison_dict()
+        native_dict = self.to_comparison_dict(
+            aeps=[*reference.quantiles, *reference.confidence_intervals]
+        )
         comparator = FrequencyComparator(
             tolerance_pct=tolerance_pct,
             parameter_tolerance_pct=parameter_tolerance_pct,

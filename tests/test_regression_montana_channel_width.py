@@ -327,6 +327,14 @@ class TestWorkedExamples:
         assert w.flow_cfs == pytest.approx(44.7, rel=0.01)
         assert w.sep_log == pytest.approx(0.543, abs=2e-3)
 
+    def test_an_aep_written_as_a_fit_writes_it_finds_the_reports(self, lib):
+        """0.67 is the report's 0.667 (Q66.7): it used to raise KeyError (no cross-correlation)."""
+        site = {"CONTDA": 54.7, "FOREST": 18.2, "ET0306MOD": 1.26, "CHANWD_RS": 15.1}
+        exact = estimate_weighted("SEP", 0.667, site, ["BC", "RS"], lib=lib)
+        short = estimate_weighted("SEP", 0.67, site, ["BC", "RS"], lib=lib)
+        assert short.flow_cfs == pytest.approx(exact.flow_cfs, rel=1e-12)
+        assert short.weights == pytest.approx(exact.weights, rel=1e-12)
+
     def test_rejects_bad_method_lists(self, lib):
         site = {"WACTCH": 12.0, "WBANKFULL": 18.0}
         with pytest.raises(ValueError, match="two or three"):

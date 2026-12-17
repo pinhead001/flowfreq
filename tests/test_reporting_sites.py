@@ -27,6 +27,7 @@ from flowfreq.reporting import (
     build_section,
 )
 from flowfreq.reporting.sections import BULLETIN_17C, cfs
+from flowfreq.streamstats import RegressionRegionLocation
 from flowfreq.workflow import run_ffa
 from tests.fixtures import big_sandy as bs
 from tests.test_ungaged import WA_LAT, WA_LON, Fakes, _wa_site
@@ -179,6 +180,36 @@ class TestUngagedFromStreamStats:
         assert seen["region"] == ["GC1750", "GC1753"]
         assert content.options["streamstats"]["region_choice"] == ["GC1750", "GC1753"]
         assert content.options["region"] == pytest.approx({"1": 0.92, "4": 99.08})
+
+    def test_a_region_choice_a_library_selector_would_override_is_stored(self, monkeypatch):
+        """Indiana: the caller's region 1, against a HIGHREG of region 4, rebuilds as region 1."""
+        site = {
+            "streamstats_region": "IN",
+            "characteristics": {
+                "DRNAREA": 100.0,
+                "CONTDA": 100.0,
+                "CSL10_85": 5.0,
+                "URBAN": 1.0,
+                "WETLAND": 1.0,
+                "HIGHREG": 1008.0,
+            },
+            "region_weights": {},
+        }
+        f = Fakes(site)
+        f.regions = [
+            RegressionRegionLocation(
+                region_id=1, code="GC1005", name="Region 1", percent_weight=100.0, area_sq_mi=100.0
+            )
+        ]
+        monkeypatch.setattr("flowfreq.ungaged.delineate_and_get_characteristics", f.delineate)
+        monkeypatch.setattr("flowfreq.ungaged.locate_regression_regions", f.locate)
+        options = {"state": "IN", "lat": 40.0, "lon": -86.0, "region": "GC1005", "aeps": [0.01]}
+        content = build_section("ungaged", options)
+        assert content.options["region"] == {"1": 100.0}
+        table = _table(content.blocks, "Regression flood quantiles with prediction limits.")
+        assert table.rows[0][-1] == "1"
+        again = build_section("ungaged", content.options)
+        assert again.blocks == content.blocks
 
     def test_a_region_choice_must_be_a_code_or_a_list(self, fakes):
         with pytest.raises(ReportError, match="region is the choice among overlapping NSS"):

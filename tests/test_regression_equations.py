@@ -102,6 +102,16 @@ class TestEvaluate:
         with pytest.raises(KeyError, match="PRECIP"):
             evaluate(_eq(), {"DRNAREA": 100.0})
 
+    @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+    @pytest.mark.parametrize("allow", [False, True])
+    def test_a_non_finite_input_is_refused(self, bad, allow):
+        """NaN compares False with both limits, so it used to pass the range check."""
+        with pytest.raises(ValueError, match="DRNAREA must be a finite number"):
+            evaluate(_eq(), {"DRNAREA": bad, "PRECIP": 30.0}, allow_extrapolation=allow)
+        limited = _eq(applicability=(Variable("LC19IMP", "identity", "%", 0.0, 10.0),))
+        with pytest.raises(ValueError, match="LC19IMP must be a finite number"):
+            evaluate(limited, {"DRNAREA": 100.0, "PRECIP": 30.0, "LC19IMP": bad})
+
     def test_out_of_range_raises_then_records(self):
         with pytest.raises(OutOfRangeError, match="DRNAREA"):
             evaluate(_eq(), {"DRNAREA": 5000.0, "PRECIP": 30.0})

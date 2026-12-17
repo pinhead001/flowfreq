@@ -82,10 +82,14 @@ print(fdc_stats)
 ## Cell 4 — Run Bulletin 17C EMA
 
 ```python
-# Regional skew: nationwide B17C default
-REGIONAL_SKEW    = -0.302
-REGIONAL_SKEW_SE =  0.55      # standard error
-REGIONAL_SKEW_MSE = REGIONAL_SKEW_SE ** 2
+from flowfreq.regional_skew import regional_skew_for
+
+# Regional skew from a published study: Bulletin 17C has no national default.
+# Tennessee is in Skew Region 2 of USGS SIR 2025-5110 (G = 0.048, MSE 0.16).
+tn_skew = regional_skew_for("TN")
+print(tn_skew.citation)
+REGIONAL_SKEW     = tn_skew.skew
+REGIONAL_SKEW_MSE = tn_skew.skew_mse
 
 b17c = Bulletin17C(
     peak_flows=peak_df["peak_flow_cfs"].values,
@@ -99,10 +103,10 @@ results = b17c.run_analysis(method="ema")
 print(f"Method:           {results.method.name}")
 print(f"n peaks:          {results.n_peaks}")
 print(f"EMA converged:    {results.ema_converged} ({results.ema_iterations} iterations)")
-print(f"\nμ (log10 Q):      {results.mean_log:.4f}")
-print(f"σ (log10 Q):      {results.std_log:.4f}")
+print(f"\nMean (log10 Q):   {results.mean_log:.4f}")
+print(f"Std (log10 Q):    {results.std_log:.4f}")
 print(f"Station skew:     {results.skew_station:.4f}")
-print(f"Regional skew:    {results.skew_weighted:.4f}  (weighted)")
+print(f"Weighted skew:    {results.skew_weighted:.4f}")
 print(f"Skew used:        {results.skew_used:.4f}")
 print(f"\nLow outlier threshold: {results.low_outlier_threshold:,.0f} cfs")
 print(f"Low outliers (MGBT):   {results.n_low_outliers}")
@@ -130,20 +134,27 @@ freq_table = freq_table.set_index("Return Interval (yr)")
 print(freq_table.to_string())
 ```
 
-Expected output (approximately):
+Output for the 44 systematic peaks of 1930-1973 that ship with flowfreq
+(`flowfreq.validation.benchmarks.load_case("big_sandy_03606500")["systematic_peaks"]`), with
+the regional skew above. The record you download in Cell 2 is longer, so your numbers will
+differ. Cell 4 then prints a station skew of -0.1874 and a weighted skew of -0.0822.
 ```
-                   AEP (%)  Flow (cfs)  Lower 90% CI  Upper 90% CI
+                     AEP (%)  Flow (cfs)  Lower 90% CI  Upper 90% CI
 Return Interval (yr)
-1.5                  66.7%        8621          7241          9931
-2                    50.0%       12891         11034         14750
-5                    20.0%       24843         21403         28284
-10                   10.0%       36018         30105         42032
-25                    4.0%       54736         43920         66552
-50                    2.0%       71914         55968         88860
-100                   1.0%       92701         70182        115220
-200                   0.5%      118111         87283        148939
-500                   0.2%      160093        113953        206233
+1.5                    66.7%        3790          3177          4457
+2.0                    50.0%        4950          4205          5816
+5.0                    20.0%        8257          6996         10000
+10.0                   10.0%       10739          8963         13600
+25.0                    4.0%       14161         11479         19363
+50.0                    2.0%       16900         13323         24654
+100.0                   1.0%       19787         15118         30894
+200.0                   0.5%       22835         16865         38236
+500.0                   0.2%       27128         19106         49943
 ```
+
+These 44 peaks without the historic floods of 1897, 1919 and 1927 and their perception
+threshold are not the record of the peakfq 8.1.0 reference fit, whose 1% flow is 22,959 cfs
+(`flowfreq validate`).
 
 ---
 
@@ -177,10 +188,10 @@ print(comparison.to_string())
 ## Cell 7 — Frequency Curve Plot
 
 ```python
-from flowfreq.freq_plot import plot_frequency_curve_streamlit
+from flowfreq.freq_plot import plot_frequency_curve
 
 # Single weighted skew curve (default)
-fig = plot_frequency_curve_streamlit(
+fig = plot_frequency_curve(
     b17c,
     site_name=gage.site_name,
     site_no=SITE_NO,
@@ -195,7 +206,7 @@ skew_curves = {
     "Weighted Skew": results.skew_weighted,
     "Regional Skew": REGIONAL_SKEW,
 }
-fig = plot_frequency_curve_streamlit(
+fig = plot_frequency_curve(
     b17c,
     site_name=gage.site_name,
     site_no=SITE_NO,
@@ -230,22 +241,30 @@ for f in os.listdir(output_dir):
 ## Cell 9 — Batch Analysis (multiple gages)
 
 ```python
-from flowfreq.usgs import fetch_nwis_batch
+from flowfreq.regional_skew import RegionalSkewUnavailable
 
-GAGES = ["03606500", "09355500", "11066460"]
+# Each gage weighted with the published regional skew of its own state, where flowfreq
+# has a verified one. New Mexico has none yet, and California's two regions are still
+# pending, so those two are fitted with station skew only here, and say why.
+GAGES = {"03606500": "TN", "09355500": "NM", "11066460": "CA"}
 
-for site_no in GAGES:
+for site_no, state in GAGES.items():
     g = USGSgage(site_no)
     peak_df = g.download_peak_flow()
+    try:
+        skew = regional_skew_for(state)
+        weighting = {"regional_skew": skew.skew, "regional_skew_mse": skew.skew_mse}
+    except RegionalSkewUnavailable as exc:
+        print(f"{site_no}: station skew only. {exc}")
+        weighting = {}
 
     b = Bulletin17C(
         peak_flows=peak_df["peak_flow_cfs"].values,
         water_years=peak_df["water_year"].values.astype(int),
-        regional_skew=-0.302,
-        regional_skew_mse=0.302,
+        **weighting,
     )
     r = b.run_analysis(method="ema")
 
-    q100 = b.compute_quantiles(aep=np.array([0.01]))["flow_cfs"].values[0]
-    print(f"{site_no}  n={r.n_peaks:3d}  γ_w={r.skew_weighted:.3f}  Q100={q100:>10,.0f} cfs")
+    q1 = b.compute_quantiles(aep=np.array([0.01]))["flow_cfs"].values[0]
+    print(f"{site_no}  n={r.n_peaks:3d}  skew used={r.skew_used:.3f}  Q1%={q1:>10,.0f} cfs")
 ```
