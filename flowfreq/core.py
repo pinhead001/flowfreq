@@ -21,6 +21,7 @@ FLOW_QMAX = 1e20
 #: peakfq's ``Qmin``: the flow standing for "no lower bound" (and for zero).
 FLOW_QMIN = 1e-20
 
+
 def normalize_site_no(site_no: object) -> str:
     """A USGS station number as USGS writes it: at least eight digits, leading zeros kept.
 
