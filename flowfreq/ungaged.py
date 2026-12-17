@@ -33,6 +33,11 @@ Assembly rules
   a sequence of codes, one per side of a region boundary, whose ``percent_weight`` sums
   to 100 % (within the same tolerance): they are used together as a partition and the
   rest are ``alternatives``.
+- A basin partly outside the state gives each alternative set only its in-state share, so
+  the sum need not pass 100. Sets the library marks as alternatives (preference tiers,
+  companions, measurement methods, region gates that admit the basin against ones that
+  refuse it) are an overlap whatever their sum, and the in-state share stands in for 100 %
+  in every rule above (``_overlap_layers``).
 - A set NSS does not locate (``StateLibrary.named_regions``) is used only when ``region=`` is
   its code, and then for the whole basin: what NSS located becomes ``alternatives``.
 - Area fractions come from NSS's ``percent_weight`` (what NSS itself weights by),
@@ -454,6 +459,7 @@ def _drainage_area_class(
     lib: StateLibrary,
     used: Sequence[Tuple[RegressionRegionLocation, str]],
     characteristics: Mapping[str, float],
+    full: float = 100.0,
 ) -> Optional[Tuple[Tuple[RegressionRegionLocation, str], str]]:
     """The one overlapping region whose drainage-area range holds the basin, if the
     overlap is a set of drainage-area classes.
@@ -480,7 +486,7 @@ def _drainage_area_class(
     ranges: List[Tuple[float, float, Tuple[RegressionRegionLocation, str]]] = []
     for pair in used:
         loc, lib_code = pair
-        if loc.percent_weight < 100.0 - PERCENT_WEIGHT_TOL:
+        if loc.percent_weight < full - PERCENT_WEIGHT_TOL:
             return None
         lows: List[float] = []
         highs: List[float] = []
@@ -510,6 +516,7 @@ def _gated_region(
     lib: StateLibrary,
     used: Sequence[Tuple[RegressionRegionLocation, str]],
     characteristics: Mapping[str, float],
+    full: float = 100.0,
 ) -> Optional[Tuple[Tuple[RegressionRegionLocation, str], str]]:
     """The one overlapping region whose region gate admits the basin, if every candidate
     has a gate (:class:`~flowfreq.regression.library.RegionGate`).
@@ -531,7 +538,7 @@ def _gated_region(
     for pair in used:
         loc, lib_code = pair
         gate = lib.region_gates.get(lib_code)
-        if gate is None or loc.percent_weight < 100.0 - PERCENT_WEIGHT_TOL:
+        if gate is None or loc.percent_weight < full - PERCENT_WEIGHT_TOL:
             return None
         value = characteristics.get(gate.variable)
         if value is None or not np.isfinite(value):
@@ -552,6 +559,7 @@ def _gated_region(
 def _preferred_regions(
     lib: StateLibrary,
     used: Sequence[Tuple[RegressionRegionLocation, str]],
+    full: float = 100.0,
 ) -> Optional[Tuple[List[Tuple[RegressionRegionLocation, str]], str]]:
     """The first tier of the library's order of preference that covers the basin.
 
@@ -574,11 +582,74 @@ def _preferred_regions(
     for tier in preference.tiers:
         picked = [pair for pair in used if pair[1] in tier]
         tol = max(PERCENT_WEIGHT_TOL, 0.5 * len(picked))
-        if picked and abs(sum(r.percent_weight for r, _ in picked) - 100.0) <= tol:
+        if picked and abs(sum(r.percent_weight for r, _ in picked) - full) <= tol:
             return picked, (
                 f"region preference: {', '.join(r.code for r, _ in picked)}; {preference.basis}"
             )
     return None
+
+
+def _overlap_layers(
+    lib: StateLibrary,
+    used: Sequence[Tuple[RegressionRegionLocation, str]],
+    characteristics: Mapping[str, float],
+) -> Optional[float]:
+    """The basin's in-state share, when the library says the used sets overlap.
+
+    NSS gives each located set its share of the basin *inside the state*, so two
+    alternative sets for the same ground each carry that share. Their sum passes 100 only
+    when more than half the basin is in the state; below that the sum cannot tell them
+    from a partition, and they used to be area-weighted together. The library says which
+    sets are alternatives: preference tiers (Iowa's, Vermont's), a set and its companion,
+    measurement methods (Montana's), and region gates where one gate admits the basin and
+    another refuses it (Maryland's rural and urban sets, Arizona's High Elevation). Each
+    puts the sets in layers, and sets in different layers overlap.
+
+    Returns
+    -------
+    float or None
+        The in-state share -- the largest layer's total weight, a set no rule places
+        counted in every layer -- when the used sets fall in two or more layers; None when
+        the library does not mark them as alternatives.
+    """
+    keys: Dict[str, Tuple[Any, ...]] = {}
+    for _, code in used:
+        key: List[Any] = []
+        if lib.region_preference is not None:
+            tiers = lib.region_preference.tiers
+            key.append(("tier", next((i for i, t in enumerate(tiers) if code in t), None)))
+        if lib.companion_regions:
+            key.append(("companion", code in set(lib.companion_regions.values())))
+        for g, group in enumerate(lib.method_groups):
+            method = next(
+                (
+                    m
+                    for sets in group.regions.values()
+                    for m, c in zip(group.methods, sets)
+                    if c == code
+                ),
+                None,
+            )
+            key.append(("method", g, method))
+        gate = lib.region_gates.get(code)
+        if gate is not None:
+            value = characteristics.get(gate.variable)
+            if value is not None and np.isfinite(value):
+                key.append(("gate", gate.admits(float(value))))
+        # A rule that does not place the set (a tier that leaves it out) says nothing.
+        keys[code] = tuple(k for k in key if k[-1] is not None)
+    layers: Dict[Tuple[Any, ...], float] = {}
+    shared = 0.0
+    for loc, code in used:
+        if keys[code]:
+            layers[keys[code]] = layers.get(keys[code], 0.0) + loc.percent_weight
+        else:
+            # A set no rule places (Maryland's ungated Coastal Plain beside its gated
+            # Piedmont pair) is a piece of every layer's map.
+            shared += loc.percent_weight
+    if len(layers) < 2:
+        return None
+    return min(100.0, max(layers.values()) + shared)
 
 
 def _with_companions(
@@ -1206,6 +1277,12 @@ def assemble(
     # to 100 +/- 0.5 N; a real overlap sums to about 200, so scaling cannot mask one.
     overlap_tol = max(PERCENT_WEIGHT_TOL, 0.5 * len(used))
     overlap = sum(r.percent_weight for r, _ in used) > 100.0 + overlap_tol
+    # The share of the basin a choice must cover: 100, unless the library marks the sets
+    # as alternatives over less of the basin than that, the rest being outside the state.
+    full = 100.0
+    layered = _overlap_layers(lib, used, characteristics) if len(used) > 1 else None
+    if layered is not None and layered < 100.0 - overlap_tol:
+        overlap, full = True, layered
     if choice is not None and chosen is None and not overlap:
         raise EquationsUnavailable(
             f"{lib.state}: region {choice!r} is not in use: "
@@ -1220,11 +1297,11 @@ def assemble(
             for r, lib_code in used
         ]
         if choice is None:
-            by_rule = _drainage_area_class(lib, used, characteristics) or _gated_region(
-                lib, used, characteristics
+            by_rule = _drainage_area_class(lib, used, characteristics, full) or _gated_region(
+                lib, used, characteristics, full
             )
             if by_rule is None:
-                preferred = _preferred_regions(lib, used)
+                preferred = _preferred_regions(lib, used, full)
                 if preferred is None:
                     gap = _gate_gap(lib, used, characteristics)
                     raise OverlappingRegionsError(lib.state, candidates, reason=gap)
@@ -1257,7 +1334,7 @@ def assemble(
             picked_sum = sum(r.percent_weight for r, _ in picked)
             picked_tol = max(PERCENT_WEIGHT_TOL, 0.5 * len(picked))
             picked_codes = ", ".join(r.code for r, _ in picked)
-            if picked_sum < 100.0 - picked_tol:
+            if picked_sum < full - picked_tol:
                 raise OverlappingRegionsError(
                     lib.state,
                     candidates,
@@ -1267,7 +1344,7 @@ def assemble(
                     "chosen equation sets do not cover the whole basin and choosing them "
                     "would drop the rest of it",
                 )
-            if picked_sum > 100.0 + picked_tol:
+            if picked_sum > full + picked_tol:
                 raise OverlappingRegionsError(
                     lib.state,
                     candidates,
@@ -1275,7 +1352,7 @@ def assemble(
                     reason=f"the chosen regions ({picked_codes}) cover {picked_sum:g} % of "
                     "the basin, i.e. they overlap each other",
                 )
-        elif chosen[0].percent_weight < 100.0 - PERCENT_WEIGHT_TOL:
+        elif chosen[0].percent_weight < full - PERCENT_WEIGHT_TOL:
             # Overlapping sets on a region boundary: each side has its own
             # alternatives, and one set covers only its side of the basin.
             raise OverlappingRegionsError(
