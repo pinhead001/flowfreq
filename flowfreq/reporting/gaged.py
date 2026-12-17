@@ -476,6 +476,25 @@ def _gaged_ffa(given: Dict[str, Any]) -> Tuple[SectionContent, Any]:
     return content, b17c
 
 
+def _ci_method_note(ci_method: Optional[str]) -> Optional[str]:
+    """A bold caution when the confidence limits are not PeakFQ's asymmetric limits."""
+    from flowfreq.bulletin17c import CI_ASYMMETRIC_UNCONVERGED, CI_SYMMETRIC_FALLBACK
+
+    if ci_method == CI_SYMMETRIC_FALLBACK:
+        return (
+            "**The confidence limits are the symmetric approximation: the Bulletin 17C "
+            "asymmetric computation failed on this record, so the limits, and the variance "
+            "any weighting with a regression uses, differ from PeakFQ's.**"
+        )
+    if ci_method == CI_ASYMMETRIC_UNCONVERGED:
+        return (
+            "**A covariance solve in the confidence-limit computation stopped at its "
+            "iteration limit without converging; the limits use its last iterate, as "
+            "PeakFQ's do, and should be checked before use.**"
+        )
+    return None
+
+
 def _fit_gaged_ffa(given: Dict[str, Any]) -> Tuple[SectionContent, Any]:
     """Build the gaged section and fit it, uncached."""
     from ..freq_plot import plot_frequency_curve, plot_peak_flows_with_thresholds
@@ -643,6 +662,9 @@ def _fit_gaged_ffa(given: Dict[str, Any]) -> Tuple[SectionContent, Any]:
             "**EMA did not converge on this record; the results are its last iterate and "
             "should be checked before use.**"
         )
+    ci_note = _ci_method_note(result["parameters"].get("ci_method"))
+    if ci_note:
+        method.append(ci_note)
     blocks.append(Paragraph(" ".join(method)))
     if extension is not None and relation is not None:
         blocks.extend(_extension_blocks(extension, relation, options))

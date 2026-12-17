@@ -282,6 +282,10 @@ class FrequencyResults:
     #: counts perception-threshold gap years and historic or interval rows
     #: under it. ``None`` when the producer does not report it.
     n_mgbt_outliers: Optional[int] = None
+    #: How the confidence limits were computed: ``bulletin17c.CI_SYMMETRIC``,
+    #: ``CI_ASYMMETRIC``, ``CI_ASYMMETRIC_UNCONVERGED`` or ``CI_SYMMETRIC_FALLBACK``.
+    #: ``None`` when the producer does not report it.
+    ci_method: Optional[str] = None
 
 
 @dataclass

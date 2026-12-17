@@ -967,8 +967,8 @@ class TestNearZeroSkewConfidenceBounds:
             float(ema._results.std_log) ** 2,
         )
         rest = (tuple(1.0 - aep), 0.90, 0.02, ema._at_site_option)
-        lo_n, hi_n, _ = ema._cohn_confidence_bounds(*args, -_CI_SKEWMIN, *rest)
-        lo_p, hi_p, var_p = ema._cohn_confidence_bounds(*args, _CI_SKEWMIN, *rest)
+        lo_n, hi_n, _, _ = ema._cohn_confidence_bounds(*args, -_CI_SKEWMIN, *rest)
+        lo_p, hi_p, var_p, _ = ema._cohn_confidence_bounds(*args, _CI_SKEWMIN, *rest)
         wt = (g + _CI_SKEWMIN) / (2 * _CI_SKEWMIN)
         # var_est is the +skewmin call's, not blended (emafit.f lines 836-856).
         np.testing.assert_allclose(ci["variance_log"].to_numpy(), var_p, rtol=1e-12)
@@ -1133,3 +1133,35 @@ class TestEmaSkewFloor:
         q = result.quantiles.set_index("aep")["flow_cfs"]
         assert q[0.01] == pytest.approx(12749, rel=1e-4)
         assert q[0.002] > flows.max()
+
+
+class TestBlankInputsRefused:
+    """NaN compares false with everything, so a blank skew, skew error or year slipped
+    past the old checks: a NaN regional skew or standard error more than doubled the 1 %
+    flood and reported success; a NaN water year took memory until stopped."""
+
+    FLOWS = np.array([1200.0, 3400.0, 2100.0, 5600.0, 980.0, 2500.0, 4100.0, 1800.0] * 3)
+    YEARS = np.arange(1990, 2014)
+
+    @pytest.mark.parametrize("skew, se", [(float("nan"), 0.35), (-0.1, float("nan"))])
+    def test_run_ffa_refuses_a_blank_regional_skew(self, skew, se):
+        from flowfreq.workflow import run_ffa
+
+        with pytest.raises(ValueError, match="regional_skew"):
+            run_ffa(self.FLOWS, self.YEARS, regional_skew=skew, regional_skew_se=se)
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [dict(regional_skew=float("nan"), regional_skew_mse=0.1),
+         dict(regional_skew=-0.1, regional_skew_mse=float("nan"))],
+    )  # fmt: skip
+    def test_bulletin17c_refuses_a_blank_regional_skew(self, kwargs):
+        with pytest.raises(ValueError, match="regional_skew"):
+            Bulletin17C(self.FLOWS, self.YEARS, **kwargs)
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), 2001.5])
+    def test_a_blank_or_fractional_water_year_is_refused(self, bad):
+        years = self.YEARS.astype(float)
+        years[5] = bad
+        with pytest.raises(ValueError, match="water_years"):
+            Bulletin17C(self.FLOWS, years)

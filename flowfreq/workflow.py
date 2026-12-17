@@ -105,7 +105,11 @@ def resolve_regional_skew(
                 "regional_skew and regional_skew_se go together; a skew without its "
                 "standard error cannot be weighted."
             )
-        if regional_skew_se <= 0:
+        # NaN compares false with everything, so "<= 0" alone let a blank value through:
+        # a NaN skew or standard error more than doubled the 1 % flood, reported converged.
+        if not np.isfinite(float(regional_skew)):
+            raise ValueError(f"regional_skew must be a finite number, got {regional_skew}")
+        if not (np.isfinite(float(regional_skew_se)) and float(regional_skew_se) > 0):
             raise ValueError(f"regional_skew_se must be positive, got {regional_skew_se}")
         return float(regional_skew), float(regional_skew_se) ** 2, "user"
     if use_default_skew:
@@ -301,6 +305,51 @@ def _low_outlier_source(override: Optional[float]) -> str:
     return "override"
 
 
+def _perception_threshold_dict(
+    thresholds: Optional[Sequence[Mapping[str, Any]]],
+) -> Optional[Dict[Tuple[int, int], PerceptionBound]]:
+    """``run_ffa``'s list of threshold dicts as ``Bulletin17C``'s ``perception_thresholds``.
+
+    Each dict gives ``start_year``, ``end_year`` and either ``threshold_cfs`` (the lower
+    bound alone) or ``lower_cfs`` and/or ``upper_cfs``. A ``threshold_cfs`` of zero or
+    less means no restriction and is dropped, as before. ``lower_cfs``/``upper_cfs`` rows
+    used to be dropped silently whatever they said.
+
+    Raises
+    ------
+    ValueError
+        A row with neither form, a negative or non-finite lower bound, or an upper
+        bound not above the lower.
+    """
+    if not thresholds:
+        return None
+    out: Dict[Tuple[int, int], PerceptionBound] = {}
+    for t in thresholds:
+        key = (int(t["start_year"]), int(t["end_year"]))
+        if "lower_cfs" in t or "upper_cfs" in t:
+            lower = 0.0 if t.get("lower_cfs") is None else float(t["lower_cfs"])
+            upper = np.inf if t.get("upper_cfs") is None else float(t["upper_cfs"])
+            if not np.isfinite(lower) or lower < 0 or np.isnan(upper) or upper <= lower:
+                raise ValueError(
+                    f"perception threshold {key}: lower_cfs {lower!r} and upper_cfs "
+                    f"{upper!r} must satisfy 0 <= lower < upper"
+                )
+            if lower == 0 and np.isinf(upper):
+                continue  # perceived whatever the flow: no restriction
+            out[key] = lower if np.isinf(upper) else (lower, upper)
+        elif "threshold_cfs" in t:
+            value = float(t["threshold_cfs"])
+            if np.isnan(value):
+                raise ValueError(f"perception threshold {key}: threshold_cfs is NaN")
+            if value > 0:
+                out[key] = value
+        else:
+            raise ValueError(
+                f"perception threshold {key} gives neither threshold_cfs nor " "lower_cfs/upper_cfs"
+            )
+    return out or None
+
+
 def run_ffa(
     peak_flows: np.ndarray,
     water_years: np.ndarray,
@@ -452,14 +501,7 @@ def run_ffa(
     }
 
     try:
-        # Convert list of threshold dicts → Dict[Tuple[int,int], float]
-        pt_dict: Optional[Dict[Tuple[int, int], float]] = None
-        if perception_thresholds:
-            pt_dict = {
-                (int(t["start_year"]), int(t["end_year"])): float(t["threshold_cfs"])
-                for t in perception_thresholds
-                if float(t.get("threshold_cfs", 0)) > 0
-            } or None
+        pt_dict = _perception_threshold_dict(perception_thresholds)
 
         lo_override = (
             float(low_outlier_threshold_override)
@@ -554,6 +596,8 @@ def run_ffa(
                     "low_outlier_source": _low_outlier_source(lo_override),
                     "peak_codes_applied": codes_applied,
                     "site_classification": site_classification,
+                    # How the limits in quantile_df were computed (bulletin17c.CI_*).
+                    "ci_method": ci_df.attrs.get("ci_method", r.ci_method),
                 },
                 "quantile_df": quantile_df,
             }
