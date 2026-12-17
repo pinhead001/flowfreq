@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-17
+
 The thirteen priority-1 findings of a whole-repository review (2026-12-16), each with a test that fails without
 its fix.
 
