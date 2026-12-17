@@ -60,9 +60,15 @@ class TestKfactorIsExact:
         assert np.all(np.diff(k) > 0)
         assert np.max(np.abs(np.diff(k))) < 1e-4
 
-    def test_skew_is_clipped(self):
-        assert kfactor(-7.0, 0.01) == kfactor(-MAX_ABS_SKEW, 0.01)
-        assert kfactor(7.0, 0.01) == kfactor(MAX_ABS_SKEW, 0.01)
+    def test_skew_is_not_clipped(self):
+        """qP3 has no skew bound, and real records pass +3 (USGS 03134000: 3.605).
+
+        The values are emafit.f's qP3 (``qp3sub``) at a non-exceedance probability of 0.99.
+        """
+        assert kfactor(3.605, 0.01) == pytest.approx(4.257204214312222, rel=1e-7)
+        assert kfactor(7.0, 0.01) == pytest.approx(4.726126196309151, rel=1e-7)
+        assert kfactor(-3.6, 0.01) == pytest.approx(0.5555551376671755, rel=1e-6)
+        assert kfactor(3.605, 0.01) != kfactor(MAX_ABS_SKEW, 0.01)
 
     def test_array_form_agrees(self):
         aep = np.array(AEPS)
