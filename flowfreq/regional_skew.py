@@ -414,6 +414,15 @@ def _state_bounded(
     )
 
 
+def _foreign_state(huc: str, state: Optional[str], touched: Set[str]) -> str:
+    """The refusal for a ``state`` the HUC does not touch."""
+    return (
+        f"HUC {huc} lies in {', '.join(sorted(touched))}, not in {state} (Watershed "
+        "Boundary Dataset); check the state and the HUC. A study the HUC's own states "
+        "use is not decided by another state's."
+    )
+
+
 def _states_of(huc: str, path: Union[str, Path, None]) -> Set[str]:
     """States the HUC touches, from the packaged HUC8 table; empty if unknown."""
     df = pd.read_csv(path or HUC8_STATES_TABLE, dtype=str, keep_default_na=False)
@@ -472,7 +481,10 @@ def regional_skew_at_huc(
         into a state the study does not cover (e.g. Snake headwaters units
         shared by Idaho and Wyoming), and by the state-level fallback for a
         HUC8 the HUC8-states table does not list or lists in two states;
-        otherwise inferred from the HUC8.
+        otherwise inferred from the HUC8. A state the HUC8-states table says
+        the HUC does not touch is refused, unless the study the HUC's own
+        states use covers it too (a Washington unit given ``"OR"``, both in the
+        Pacific Northwest study).
     path : str or Path, optional
         Override for the regional skew value table.
     huc_path, states_path : str or Path, optional
@@ -512,12 +524,18 @@ def regional_skew_at_huc(
         apply (it is off, the state is ambiguous, or the state has other than
         one usable row); it is excluded by its study (the Snake River Plain),
         unresolved by the report, only partly covered at the resolution
-        given, or in a state the study does not cover.
+        given, or in a state the study does not cover; or ``state`` is one the HUC
+        does not touch (see ``state``).
     """
     huc = str(huc).strip()
     if not _is_huc(huc):
         raise ValueError(f"huc must be 2-12 digits of even length, got {huc!r}")
     st = state.upper() if state else None
+    # A state the HUC is known not to touch (WBD's own list) is a wrong state or a wrong
+    # HUC. It may still name a study the HUC's own states share (a WA unit given "OR",
+    # both in the Pacific Northwest study); anything else would be that state's skew.
+    touched_by_huc = _states_of(huc, states_path)
+    foreign_state = bool(st and touched_by_huc and st not in touched_by_huc)
     hucs = load_huc_table(huc_path)
     matches, finer = _membership_rows(huc, hucs)
     if not (matches.empty and finer.empty):
@@ -557,6 +575,8 @@ def regional_skew_at_huc(
                 st = site
     if matches.empty and finer.empty:
         no_study = _no_study(huc)
+        if foreign_state:
+            raise RegionalSkewUnavailable(_foreign_state(huc, st, touched_by_huc))
         if not allow_state_fallback:
             raise RegionalSkewUnavailable(no_study)
         return _state_fallback(huc, st, no_study, path, states_path, allow_provisional)
@@ -633,6 +653,8 @@ def regional_skew_at_huc(
         raise RegionalSkewUnavailable(
             f"{st} is outside the {region} study (which covers {', '.join(sorted(valid))})."
         )
+    elif foreign_state and not touched_by_huc & valid:
+        raise RegionalSkewUnavailable(_foreign_state(huc, st, touched_by_huc))
 
     in_region = table[table["skew_region"] == region]
     verified = in_region[in_region["status"].isin(_usable(allow_provisional))]

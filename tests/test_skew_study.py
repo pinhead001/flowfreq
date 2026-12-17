@@ -256,6 +256,34 @@ def test_station_skew_historic_peak_lengthens_prl():
     assert s.prl > s.n_systematic
 
 
+def test_station_skew_period_leaves_out_the_peaks_the_fit_drops():
+    """40 natural years then 40 regulated (code 6) ones: the fit drops the code-6 peaks, but
+    YB, YE and PH were taken from every row (1930-2009, PH 80), which corrupts the concurrent
+    record lengths and skew correlations of eqs. B9-B10."""
+    from flowfreq.skew_study import station_skew
+
+    rec = _record(80)
+    rec["water_year"] = np.arange(1930, 2010)
+    rec["qualification_code"] = ["6" if y >= 1970 else "" for y in rec["water_year"]]
+    full = station_skew("DAM", rec)
+    natural = station_skew("DAM", rec[rec["water_year"] < 1970])
+    assert full.skew == pytest.approx(natural.skew)
+    assert (full.yb, full.ye, full.ph) == (natural.yb, natural.ye, natural.ph) == (1930, 1969, 40)
+    assert full.prl == pytest.approx(natural.prl)
+
+
+def test_station_skew_period_keeps_historic_peaks_with_the_codes_applied():
+    from flowfreq.skew_study import station_skew
+
+    rec = _record()
+    rec.loc[rec.index[-5:], "qualification_code"] = "6"  # 2005-2009 dropped
+    hist = pd.DataFrame(
+        {"water_year": [1900], "peak_flow_cfs": [20000.0], "qualification_code": ["7"]}
+    )
+    s = station_skew("00000004", pd.concat([hist, rec], ignore_index=True))
+    assert (s.yb, s.ye, s.ph) == (1900, 2004, 105)
+
+
 MT_DIR = Path(__file__).resolve().parents[1] / "data" / "skew_study"
 
 
