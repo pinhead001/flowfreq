@@ -837,7 +837,7 @@ def current_basin_evidence(
                 cache=streamstats_cache,
             )
         except ss.DegenerateDelineationError as exc:
-            if "regulated" in str(exc).lower():
+            if isinstance(exc, ss.RegulatedDelineationError) or ss.is_regulated_warning(str(exc)):
                 ev["streamstats_regulated"] = str(exc)
             else:
                 unavailable.append(f"StreamStats delineation failed: {exc}")
@@ -950,7 +950,8 @@ def classify_site(
     1. GAGES-II ``Ref`` stays ``reference`` (Dudley and others 2018 let their
        reference class stand whatever the storage); a current value over a
        threshold is noted in ``basis``.
-    2. StreamStats' "River is regulated" delineation warning -> ``regulated``.
+    2. A StreamStats regulated-river delineation warning (any wording
+       :data:`flowfreq.streamstats.REGULATED_WARNING` matches) -> ``regulated``.
     3. Normalized storage > :data:`REGULATED_STORAGE_DAYS` -> ``regulated``.
     4. Impervious > :data:`URBAN_IMPERVIOUS_PCT` -> ``urban``.
     5. Otherwise ``unknown`` (a gage outside GAGES-II can never be shown to

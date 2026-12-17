@@ -44,6 +44,7 @@ from flowfreq.streamstats import (
     delineate_watershed,
     estimate_flow_statistics,
     geojson_area_sq_mi,
+    is_regulated_warning,
     list_regions,
     list_statistic_groups,
     locate_regression_regions,
@@ -76,6 +77,8 @@ from tests.fixtures.streamstats_responses import (
     NSS_SCENARIOS_WA_PFS_LFS,
     NSS_STATISTIC_GROUPS_ALL,
     NSS_STATISTIC_GROUPS_WA,
+    OTHER_WARNING_TEXTS,
+    REGULATED_WARNING_TEXTS,
     RESPONSE_422_MISSING_REGION,
     SNAP_GOOD,
     SNAP_METHOW_PATEROS,
@@ -332,6 +335,47 @@ class TestDelineateAndGetCharacteristics:
         with patch("flowfreq.streamstats.requests.get", side_effect=responses):
             with pytest.raises(RegulatedDelineationError, match="SOME RIVER"):
                 delineate_and_get_characteristics("WA", 48.57430, -120.37890)
+
+    @pytest.mark.parametrize("message", REGULATED_WARNING_TEXTS)
+    def test_every_regulated_warning_seen_is_refused_as_regulated(self, message) -> None:
+        """Every regulated-river ``WarningMsg`` StreamStats has sent, not only "REGULATED: ...".
+
+        Maine's "affected by regulation" and Connecticut's "altered by upstream reservoirs"
+        were refused as an ordinary warning, so the regulation screen never saw them.
+        """
+        warned = copy.deepcopy(DELINEATE_SSHYDRO_GOOD)
+        warned["WarningMsg"] = message
+        responses = [_mock_response(SNAP_GOOD), _mock_response(warned)]
+        with patch("flowfreq.streamstats.requests.get", side_effect=responses):
+            with pytest.raises(RegulatedDelineationError):
+                delineate_and_get_characteristics("WA", 48.57430, -120.37890)
+
+    @pytest.mark.parametrize("message", OTHER_WARNING_TEXTS)
+    def test_other_warnings_seen_are_not_called_regulated(self, message) -> None:
+        assert not is_regulated_warning(message)
+        warned = copy.deepcopy(DELINEATE_SSHYDRO_GOOD)
+        warned["WarningMsg"] = message
+        responses = [_mock_response(SNAP_GOOD), _mock_response(warned)]
+        with patch("flowfreq.streamstats.requests.get", side_effect=responses):
+            with pytest.raises(DegenerateDelineationError) as info:
+                delineate_and_get_characteristics("WA", 48.57430, -120.37890)
+        assert not isinstance(info.value, RegulatedDelineationError)
+
+    def test_a_regulated_warning_listed_second_is_refused_as_regulated(self) -> None:
+        warned = copy.deepcopy(DELINEATE_SSHYDRO_GOOD)
+        warned["WarningMsg"] = "URBAN AREA: STREAMFLOW ESTIMATES MAY NOT BE VALID"
+        warned["elsewhere"] = {
+            "WarningMsg": "River is regulated, streamflow characteristics  not valid."
+        }
+        responses = [_mock_response(SNAP_GOOD), _mock_response(warned)]
+        with patch("flowfreq.streamstats.requests.get", side_effect=responses):
+            with pytest.raises(RegulatedDelineationError, match="River is regulated"):
+                delineate_and_get_characteristics("WA", 48.57430, -120.37890)
+
+    def test_regulated_pattern_needs_a_word_boundary(self) -> None:
+        assert not is_regulated_warning("Basin is unregulated; estimates are valid.")
+        assert not is_regulated_warning("Deregulation of the gage network")
+        assert is_regulated_warning("streamflow altered by reservoirs")
 
     def test_malformed_sshydro_response_raises(self) -> None:
         responses = [

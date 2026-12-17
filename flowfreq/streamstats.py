@@ -160,6 +160,29 @@ INACCURATE_WARNING = re.compile(
 )
 
 
+#: A ``WarningMsg`` that says the river is regulated. StreamStats words it state by state:
+#: "REGULATED: CANNONBALL RIVER" (ND), "Regulated Rivers" (IA), "River is regulated, ..."
+#: (GA), "STREAMFLOW REGULATED--EQUATIONS DO NOT APPLY" (CO), "Flows in this river are
+#: affected by regulation" (ME), "Streamflow altered by upstream reservoirs" (CT). Searched
+#: anywhere in the message, on word boundaries ("unregulated" is not a match). Used by both
+#: the delineation refusal and :func:`flowfreq.regulation.current_basin_evidence`.
+REGULATED_WARNING = re.compile(
+    r"\b(?:regulat(?:ed|ion)|altered\s+by\s+(?:upstream\s+)?reservoirs?)\b",
+    re.IGNORECASE,
+)
+
+
+def is_regulated_warning(text: str) -> bool:
+    """Whether a StreamStats ``WarningMsg`` (or an error quoting one) says the river is regulated.
+
+    >>> is_regulated_warning("WARNING!  Flows in this river are affected by regulation.")
+    True
+    >>> is_regulated_warning("URBAN AREA: STREAMFLOW ESTIMATES MAY NOT BE VALID")
+    False
+    """
+    return REGULATED_WARNING.search(text) is not None
+
+
 def inaccurate_codes(warning: str) -> Optional[List[str]]:
     """The characteristic codes a "MAY BE INACCURATE" warning names, or None if it is not one.
 
@@ -183,8 +206,9 @@ class DegenerateDelineationError(ValueError):
 
 
 class RegulatedDelineationError(DegenerateDelineationError):
-    """StreamStats flagged the delineated basin as regulated (a ``REGULATED: ...``
-    warning, e.g. ``REGULATED: CANNONBALL RIVER`` in North Dakota).
+    """StreamStats flagged the delineated basin as regulated: a warning that
+    :data:`REGULATED_WARNING` matches, e.g. ``REGULATED: CANNONBALL RIVER`` in North
+    Dakota or "Flows in this river are affected by regulation" in Maine.
 
     The rural regression equations exclude regulated basins, so this is the screen
     working, not a service failure: pick a point upstream of the regulation, or
@@ -1062,13 +1086,9 @@ def _sshydro_delineation(
             withheld.extend(code for code in named if code not in withheld)
     if refused:
         # A regulated basin is refused as regulated wherever its warning sits in the list.
-        regulated = [w for w in refused if w.upper().startswith("REGULATED")]
+        regulated = [w for w in refused if is_regulated_warning(w)]
         warning_msg = (regulated or refused)[0]
-        error = (
-            RegulatedDelineationError
-            if warning_msg.upper().startswith("REGULATED")
-            else DegenerateDelineationError
-        )
+        error = RegulatedDelineationError if regulated else DegenerateDelineationError
         hint = (
             "; pass allow_inaccurate=True to keep the delineation and withhold the "
             "characteristics it names"

@@ -24,6 +24,7 @@ from flowfreq.regulation import (
 from flowfreq.streamstats import WatershedCharacteristics
 from flowfreq.workflow import run_ffa
 from tests.fixtures.paths import REPO_ROOT
+from tests.fixtures.streamstats_responses import OTHER_WARNING_TEXTS, REGULATED_WARNING_TEXTS
 
 # Rules of tools/build_regulation_screen.py, restated so the packaged table is
 # checked against them rather than trusted.
@@ -507,6 +508,62 @@ def test_streamstats_regulated_warning_is_decisive(monkeypatch):
     assert c.site_class is SiteClass.REGULATED and "streamstats_regulated" in c.current
     with pytest.raises(RegulatedRecordError, match="River is"):
         require_unregulated(c)
+
+
+def _sshydro_warning_get(*messages):
+    """``requests.get`` for a snap and an sshydro reply carrying ``messages`` as warnings."""
+    import copy
+
+    from tests.fixtures.streamstats_responses import DELINEATE_SSHYDRO_GOOD, SNAP_GOOD
+
+    warned = copy.deepcopy(DELINEATE_SSHYDRO_GOOD)
+    for i, message in enumerate(messages):
+        warned[f"w{i}"] = {"WarningMsg": message}
+    replies = []
+    for body in (SNAP_GOOD, warned):
+        r = requests.Response()
+        r.status_code = 200
+        r._content = json.dumps(body).encode("utf-8")
+        r.url = "https://stub.invalid/x"
+        replies.append(r)
+    return lambda *a, **k: replies.pop(0)
+
+
+@pytest.mark.parametrize("message", REGULATED_WARNING_TEXTS)
+def test_every_regulated_streamstats_warning_classes_the_site_regulated(monkeypatch, message):
+    """Maine's "affected by regulation" and Connecticut's "altered by upstream reservoirs"
+    left the class at unknown: only "REGULATED..." and the word "regulated" counted."""
+    import flowfreq.streamstats as ss
+
+    monkeypatch.setattr(ss.requests, "get", _sshydro_warning_get(message))
+    c = classify_site(ABSENT_SITE, use_current_impervious=True, region="ME", lat=45.0, lon=-69.0)
+    assert c.site_class is SiteClass.REGULATED, c.basis
+    assert message.strip() in c.current["streamstats_regulated"]
+
+
+def test_regulated_warning_listed_second_classes_the_site_regulated(monkeypatch):
+    import flowfreq.streamstats as ss
+
+    monkeypatch.setattr(
+        ss.requests,
+        "get",
+        _sshydro_warning_get(
+            "URBAN AREA: STREAMFLOW ESTIMATES MAY NOT BE VALID",
+            "River is regulated, streamflow characteristics  not valid.",
+        ),
+    )
+    c = classify_site(ABSENT_SITE, use_current_impervious=True, region="GA", lat=32.8, lon=-83.7)
+    assert c.site_class is SiteClass.REGULATED, c.basis
+
+
+@pytest.mark.parametrize("message", OTHER_WARNING_TEXTS)
+def test_other_streamstats_warnings_do_not_class_the_site_regulated(monkeypatch, message):
+    import flowfreq.streamstats as ss
+
+    monkeypatch.setattr(ss.requests, "get", _sshydro_warning_get(message))
+    c = classify_site(ABSENT_SITE, use_current_impervious=True, region="ME", lat=45.0, lon=-69.0)
+    assert c.site_class is SiteClass.UNKNOWN
+    assert "streamstats_regulated" not in c.current
 
 
 def test_delineation_failure_leaves_class_and_warns(monkeypatch, caplog):
