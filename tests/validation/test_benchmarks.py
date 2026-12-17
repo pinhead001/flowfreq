@@ -79,6 +79,18 @@ class TestBenchmark:
         """
         assert run_all_benchmarks()["big_sandy"].passed
 
+    def test_big_sandy_compares_every_reference_flow(self) -> None:
+        """The reference has 14 flows; 13 were compared and 0.6667 was skipped.
+
+        The fit tabulates the 1.5-year flood at 0.67, and an exact float match
+        never found it. The benchmark now fits at the reference's own AEPs.
+        """
+        result = run_all_benchmarks()["big_sandy"]
+        assert len(result.quantile_diffs) == 14
+        assert 0.6667 in result.quantile_diffs
+        assert len(result.ci_diffs) == 3
+        assert result.not_compared == []
+
     def test_every_registered_benchmark_can_be_fitted(self) -> None:
         """Two entries used to be registered with no peaks at all.
 

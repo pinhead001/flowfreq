@@ -2993,13 +2993,23 @@ class Bulletin17C:
 
         return self._analyzer.get_perception_thresholds_table()
 
-    def to_comparison_dict(self) -> dict:
+    def to_comparison_dict(self, aeps: Optional[Sequence[float]] = None) -> dict:
         """Convert native results to a dict compatible with FrequencyComparator.
+
+        Parameters
+        ----------
+        aeps : sequence of float, optional
+            AEPs to give flows and confidence limits at. By default, those of the
+            fitted results. A comparison passes the reference's own AEPs, so that
+            every reference flow has a native one at the same probability.
 
         Returns
         -------
         dict
-            Keys: 'parameters', 'quantiles', 'confidence_intervals'.
+            Keys: 'parameters', 'quantiles', 'confidence_intervals'. Under
+            'parameters', ``skew_weighted`` is the skew the fit used: the station
+            skew when no regional skew was given, as in ``emafitpr``'s
+            ``cmoms(3,1)``.
 
         Raises
         ------
@@ -3015,20 +3025,27 @@ class Bulletin17C:
             "mean_log": r.mean_log,
             "std_log": r.std_log,
             "skew_at_site": r.skew_station,
+            "skew_weighted": r.skew_weighted if r.skew_weighted is not None else r.skew_station,
         }
-        if r.skew_weighted is not None:
-            parameters["skew_weighted"] = r.skew_weighted
+
+        quantile_table: Optional[pd.DataFrame] = r.quantiles
+        limit_table: Optional[pd.DataFrame] = r.confidence_limits
+        if aeps is not None:
+            # Descending, the order emafitpr's monotone limit step assumes.
+            at = np.array(sorted({float(a) for a in aeps}, reverse=True), dtype=float)
+            quantile_table = self.compute_quantiles(aep=at) if at.size else None
+            limit_table = self.compute_confidence_limits(aep=at) if at.size else None
 
         # Extract quantiles from DataFrame
         quantiles: dict[float, float] = {}
-        if r.quantiles is not None and not r.quantiles.empty:
-            for _, row in r.quantiles.iterrows():
+        if quantile_table is not None and not quantile_table.empty:
+            for _, row in quantile_table.iterrows():
                 quantiles[float(row["aep"])] = float(row["flow_cfs"])
 
         # Extract confidence intervals from DataFrame
         confidence_intervals: dict[float, tuple[float, float]] = {}
-        if r.confidence_limits is not None and not r.confidence_limits.empty:
-            for _, row in r.confidence_limits.iterrows():
+        if limit_table is not None and not limit_table.empty:
+            for _, row in limit_table.iterrows():
                 confidence_intervals[float(row["aep"])] = (
                     float(row["lower_5pct"]),
                     float(row["upper_5pct"]),
@@ -3064,7 +3081,9 @@ class Bulletin17C:
         Returns
         -------
         ComparisonResult
-            Detailed comparison result.
+            Detailed comparison result. Native flows and limits are computed at
+            the reference's own AEPs, so each reference value has a native one
+            to meet; a value that still goes uncompared fails the comparison.
         """
         from flowfreq.validation.comparisons import FrequencyComparator
 
@@ -3072,7 +3091,9 @@ class Bulletin17C:
             self.run_analysis()
         assert self._results is not None  # run_analysis sets it
 
-        native_dict = self.to_comparison_dict()
+        native_dict = self.to_comparison_dict(
+            aeps=[*reference.quantiles, *reference.confidence_intervals]
+        )
         comparator = FrequencyComparator(
             tolerance_pct=tolerance_pct,
             parameter_tolerance_pct=parameter_tolerance_pct,

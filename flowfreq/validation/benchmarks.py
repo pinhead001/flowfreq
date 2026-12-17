@@ -18,7 +18,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Sequence
 
 import numpy as np
 
@@ -92,8 +92,13 @@ class Benchmark:
     endyear: int = 0
     known_deviations: dict[str, str] = field(default_factory=dict)
 
-    def run_native(self) -> dict[str, Any]:
+    def run_native(self, aeps: Optional[Sequence[float]] = None) -> dict[str, Any]:
         """Run benchmark using FlowFreq native EMA.
+
+        Parameters
+        ----------
+        aeps : sequence of float, optional
+            AEPs to give flows and limits at; by default the fit's standard ones.
 
         Returns
         -------
@@ -125,7 +130,7 @@ class Benchmark:
             perception_thresholds=thresholds,
         )
         b17c.run_analysis(method="ema")
-        return b17c.to_comparison_dict()
+        return b17c.to_comparison_dict(aeps=aeps)
 
     def validate_against_expected(self) -> ComparisonResult:
         """Validate native results against expected values.
@@ -133,9 +138,13 @@ class Benchmark:
         Returns
         -------
         ComparisonResult
-            Comparison between native and expected results.
+            Comparison between native and expected results. The native flows
+            and limits are computed at the expected values' own AEPs, so every
+            one of them is compared.
         """
-        native = self.run_native()
+        native = self.run_native(
+            aeps=[*self.expected_quantiles, *self.expected_confidence_intervals]
+        )
 
         compared = {
             k: v for k, v in self.expected_parameters.items() if k not in self.known_deviations
@@ -292,6 +301,8 @@ def print_benchmark_report(results: dict[str, ComparisonResult]) -> None:
         print(f"\n  [{status}] {name}")
         print(f"         Max diff: {result.max_diff_pct:.3f}%")
         print(f"         {result.summary}")
+        for item in result.not_compared:
+            print(f"         not compared -- {item}")
         for param, reason in BENCHMARKS.get(name, Benchmark()).known_deviations.items():
             print(f"         known deviation, not compared -- {param}: {reason}")
 
