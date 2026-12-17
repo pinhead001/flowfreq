@@ -107,8 +107,8 @@ def test_peak_backend_goes_through_the_shared_request(monkeypatch, calls):
     ok = _response(200)
     ok.json.return_value = {"features": [], "links": []}
     _serve(monkeypatch, calls, [_response(429), ok])
-    payload = WaterDataApiBackend()._get_page("u", {}, "03606500")
-    assert payload == {"features": [], "links": []}
+    with pytest.raises(ValueError, match="No discharge peaks"):
+        WaterDataApiBackend().fetch_peaks("03606500")
     assert calls["get"][1]["headers"]["X-Api-Key"] == "k"
     assert len(calls["sleep"]) == 1
 
@@ -116,6 +116,31 @@ def test_peak_backend_goes_through_the_shared_request(monkeypatch, calls):
 @pytest.mark.parametrize("status", [502, 504])
 def test_a_gateway_error_is_retried(monkeypatch, calls, status):
     _serve(monkeypatch, calls, [_response(status), _response(200)])
+    assert waterdata.request("u", {}, 5).status_code == 200
+    assert len(calls["get"]) == 2 and len(calls["sleep"]) == 1
+
+
+@pytest.mark.parametrize(
+    "drop",
+    [
+        requests.exceptions.ChunkedEncodingError("Connection broken: IncompleteRead(512 bytes)"),
+        requests.exceptions.ChunkedEncodingError("Connection broken: ConnectionResetError(10054)"),
+    ],
+    ids=["incomplete-read", "reset-mid-body"],
+)
+def test_a_connection_dropped_mid_body_is_retried(monkeypatch, calls, drop):
+    """requests raises ChunkedEncodingError, neither ConnectionError nor Timeout, for a
+    drop while reading the body; one such drop lost the whole download."""
+    replies = iter([drop, _response(200)])
+
+    def flaky(url, params=None, timeout=None, **kwargs):
+        calls["get"].append(kwargs)
+        reply = next(replies)
+        if isinstance(reply, BaseException):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(waterdata.requests, "get", flaky)
     assert waterdata.request("u", {}, 5).status_code == 200
     assert len(calls["get"]) == 2 and len(calls["sleep"]) == 1
 
