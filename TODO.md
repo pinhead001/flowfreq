@@ -14,7 +14,8 @@ the workflow make the release.
 patches from `release/0.30.x`, pushed 2026-12-14. **0.31.1** (2026-12-17, the owner's word) has the thirteen
 priority-1 findings of the 2026-12-16 review (#457, release #458), ported here; tag `v0.31.1` is pushed for
 `release.yml` to publish.
-flowfreq-app pins v0.30.0 (app #58).
+The review's priority-2 and -3 items (14-39) are merged here for 0.32.0 (#460); five things it noticed are
+under Open Items. flowfreq-app pins v0.30.0 (app #58); app #59 pins v0.31.1 and waits for the owner.
 51 jurisdictions are `verified`, and 5 have no equations.
 
 In 0.31.0: `Urban 2014 HR1 large` starts at 0.1 percent impervious (#447); `Bulletin17B` compared
@@ -336,6 +337,24 @@ These bit repeatedly and are not discoverable from the code:
 ## Open Items (prioritised)
 
 Finished work that used to fill the rest of this file is in `docs/HISTORY.md`: the StreamStats, transposition and Fortran-engine "Done" blocks, the P1 and P2 cleanup, and the original Phase 0 to 16 build checklist (which describes a `flowfreq/peakfqsa/` subsystem that was later removed). The `var_mom` port (P3) and the peakfqr reference notes stay here, because code comments and `docs/FORTRAN_UPLOAD.md` point at them.
+
+### Left over from the 2026-12-16 review (noticed while fixing items 14-39, #460)
+
+- [ ] **`report.HydroReport` fails after a Fortran fit.** It plots through `analysis._analyzer`, which a fit with
+      `engine="fortran"` leaves `None`, so it hits an assert. `Bulletin17C.plot_frequency_curve` now draws a
+      Fortran fit through `_draw_frequency_curve` (#460, item 18); give `HydroReport` the same route.
+- [ ] **`transfer_variance.build_pairs` keeps rows for a gage without a value.** A NaN `log_q` stays in the pair
+      table, so `fit_dissimilarity` and `bootstrap_band` then fail with "array must not contain infs or NaNs";
+      `combine` returns NaN without an error when the regression value or its variance is NaN. `leave_one_out`
+      already leaves such gages out (#460, item 38).
+- [ ] **StreamStats refusals the batch stop does not see.** A 403 from the NSS citations request is logged and
+      swallowed, and a `bylocation` reply of `[null]` raises a plain `StreamStatsResponseError` rather than
+      `StreamStatsBadReplyError`, so it does not count toward `BatchBreaker`'s three-failure stop (issue #365).
+- [ ] **An infinite `gaged_ffa` perception threshold cannot be saved.** It is accepted (it means "no upper
+      bound"), but `ReportSession.save` cannot write it to JSON; the same as `b17b_ffa` (review P3 #10).
+- [ ] **`_auto_configure_ema_params` derives a historic period even when every historic year is declared** with
+      a threshold of 0.0. The declared thresholds override it for those years, so the fit is right, but
+      `EMAParameters` and the perception-thresholds table still show the derived period.
 
 ### Nationwide rollout (2026-10-25 plan)
 
