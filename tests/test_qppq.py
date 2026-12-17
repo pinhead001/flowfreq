@@ -72,6 +72,42 @@ class TestFlowDurationCurve:
         flows = curve.flow_at([0.01, 0.1, 0.5, 0.9, 0.99])
         assert np.all(np.diff(flows) < 0)
 
+    def test_tied_flows_take_the_mean_of_their_plotting_positions(self):
+        """Four days at 5 cfs hold plotting positions 10/11 to 7/11. They used
+        to read as 7/11, the wettest of the four."""
+        ten = pd.DataFrame(
+            {"flow_cfs": [5.0, 5, 5, 5, 6, 7, 8, 9, 10, 11]},
+            index=pd.date_range("2000-10-01", periods=10),
+        )
+        curve = FlowDurationCurve.from_daily(ten)
+        np.testing.assert_array_equal(curve.flows, [5.0, 6, 7, 8, 9, 10, 11])
+        assert curve.n == 10
+        midpoint = (10 + 9 + 8 + 7) / 4 / 11
+        assert curve.probability_of([5.0])[0] == pytest.approx(midpoint, rel=1e-12)
+        # The other direction reads the same point.
+        assert curve.flow_at([midpoint])[0] == pytest.approx(5.0, rel=1e-12)
+        # Untied flows keep their own plotting position.
+        assert curve.probability_of([6.0])[0] == pytest.approx(6 / 11, rel=1e-12)
+
+    def test_tied_low_flows_are_not_transferred_wet(self):
+        """A donor held at a 50 cfs minimum release on its driest 40 % of
+        days, in step with a target every day. The tied days used to take the
+        wettest of their probabilities, overstating the target's driest 40 %
+        by a factor of about two; at the middle of the block they come out
+        near the truth."""
+        index = pd.date_range("2000-10-01", periods=3650, freq="D")
+        z = np.random.default_rng(7).normal(size=len(index))
+        target = pd.DataFrame({"flow_cfs": 10.0 ** (0.7 + 0.6 * z)}, index=index)
+        donor = pd.DataFrame({"flow_cfs": np.maximum(10.0 ** (1.85 + 0.6 * z), 50.0)}, index=index)
+        assert (donor["flow_cfs"] == 50.0).mean() > 0.35
+        result = qppq(
+            donor, FlowDurationCurve.from_daily(donor), FlowDurationCurve.from_daily(target)
+        )
+        dry = int(0.4 * len(index))
+        transferred = np.sort(result.series["flow_cfs"].to_numpy())[:dry].mean()
+        true = np.sort(target["flow_cfs"].to_numpy())[:dry].mean()
+        assert transferred == pytest.approx(true, rel=0.10)
+
     def test_negative_discharge_rejected(self):
         frame = pd.DataFrame(
             {"flow_cfs": [10.0, -1.0, 5.0]}, index=pd.date_range("2000-01-01", periods=3)

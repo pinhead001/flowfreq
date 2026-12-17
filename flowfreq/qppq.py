@@ -140,12 +140,21 @@ class FlowDurationCurve:
     violently curved in linear space, so interpolating linearly on the raw
     axes would cut corners off the tails.
 
+    A flow recorded on several days -- common in a rounded daily record, or
+    below a minimum release -- is one point on the curve, at the mean of
+    those days' plotting positions (their mid-rank, the usual treatment of
+    ties in rank statistics). Both directions read that one point, so a
+    tied donor flow maps to the middle of its block, not to its wettest
+    day, and ``flow_at(probability_of(q))`` returns ``q``. Zero flows are
+    the same idea at the dry end; see :meth:`probability_of`.
+
     Attributes
     ----------
     flows : np.ndarray
-        Positive flows, ascending.
+        Distinct positive flows, ascending.
     exceedance : np.ndarray
-        Exceedance probability of each, descending to match.
+        Exceedance probability of each, descending to match: the mean of the
+        plotting positions of the days with that flow.
     n : int
         Days in the record the curve was built from, zeros included.
     n_zero : int
@@ -216,8 +225,17 @@ class FlowDurationCurve:
         ranks = np.arange(1, positive.size + 1, dtype=float) + n_zero
         exceedance = (n - ranks + 1.0) / (n + 1.0)
 
+        # Tied flows take one probability, the mean of their plotting
+        # positions (their mid-rank). Left one point per day, the curve is
+        # flat across a tie and reading it from flow to probability picks an
+        # end of the block -- the wettest day's, which biased every tied low
+        # flow wet. One point per distinct flow reads the same in both
+        # directions.
+        flows, first, counts = np.unique(positive, return_index=True, return_counts=True)
+        exceedance = np.add.reduceat(exceedance, first) / counts
+
         return cls(
-            flows=positive,
+            flows=flows,
             exceedance=exceedance,
             n=n,
             n_zero=n_zero,
