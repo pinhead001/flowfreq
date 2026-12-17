@@ -1297,3 +1297,69 @@ class TestRegionalSkewPairRefused:
         b = Bulletin17C(self.FLOWS, self.YEARS, regional_skew=-0.1, regional_skew_mse=-0.09)
         r = b.run_analysis(engine="fortran")
         assert r.skew_used == pytest.approx(-0.1, abs=1e-6)
+
+
+class TestAfterAFortranFit:
+    """After ``engine="fortran"`` the facade has no native analyzer.
+
+    ``plot_frequency_curve`` and ``get_perception_thresholds_table`` used to take that
+    as "not fitted yet", re-run the native engine and overwrite ``results``, so the
+    plot showed a different fit from the one the caller had asked for. The Fortran
+    call is replaced here, so this runs with or without the extension.
+    """
+
+    FLOWS = TestEngineParameter.FLOWS
+    YEARS = TestEngineParameter.YEARS
+
+    def _fortran_fit(self, monkeypatch):
+        import dataclasses
+
+        import pandas as pd
+
+        from flowfreq import fortran_engine
+
+        native = Bulletin17C(self.FLOWS, self.YEARS).run_analysis()
+        fitted = dataclasses.replace(native, mean_log=native.mean_log + 0.01)
+        monkeypatch.setattr(
+            fortran_engine, "run_fortran_ema", lambda *a, **k: (fitted, "ref", "arrays")
+        )
+        b = Bulletin17C(self.FLOWS, self.YEARS)
+        b.run_analysis(engine="fortran")
+
+        def fake_limits(aep=None, confidence=0.90):
+            aep = np.asarray(aep, dtype=float)
+            flow = 1000.0 / aep
+            limits = pd.DataFrame(
+                {"aep": aep, "flow_cfs": flow, "lower_5pct": 0.5 * flow, "upper_5pct": 2 * flow}
+            )
+            return limits.drop(columns="lower_5pct"), limits
+
+        monkeypatch.setattr(b, "_fortran_quantiles", fake_limits)
+        return b, fitted
+
+    def test_the_plot_draws_the_fortran_fit_and_keeps_its_results(self, monkeypatch):
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        from scipy.stats import norm
+
+        b, fitted = self._fortran_fit(monkeypatch)
+        fig = b.plot_frequency_curve()
+        try:
+            assert b.results is fitted
+            assert b._analyzer is None and b._engine == "fortran"
+            ax = fig.axes[0]
+            bands = [ln for ln in ax.lines if ln.get_linestyle() == "--"]
+            ys = [np.asarray(ln.get_ydata()) for ln in bands]
+            flows = 1000.0 / (1 - norm.cdf(bands[0].get_xdata()))
+            assert any(np.allclose(y, 0.5 * flows) for y in ys)
+            assert any(np.allclose(y, 2 * flows) for y in ys)
+        finally:
+            plt.close(fig)
+
+    def test_the_thresholds_table_refuses_rather_than_refit(self, monkeypatch):
+        b, fitted = self._fortran_fit(monkeypatch)
+        with pytest.raises(ValueError, match="fortran"):
+            b.get_perception_thresholds_table()
+        assert b.results is fitted and b._analyzer is None

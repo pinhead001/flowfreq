@@ -320,6 +320,184 @@ CI_SYMMETRIC_FALLBACK = "symmetric fallback (the asymmetric computation failed)"
 EMA_MIN_SKEW: float = -1.41
 
 
+def _draw_frequency_curve(
+    results: FrequencyResults,
+    peak_flows: np.ndarray,
+    confidence_limits: Callable[[np.ndarray], pd.DataFrame],
+    site_name: Optional[str] = None,
+    site_no: Optional[str] = None,
+    save_path: Optional[str] = None,
+    figsize: Tuple[int, int] = (10, 7),
+    show_confidence: bool = True,
+    yscale: str = "log",
+) -> plt.Figure:
+    """Draw a fitted frequency curve: the peaks, the curve and the fit's own limits.
+
+    Shared by :meth:`FloodFrequencyAnalysis.plot_frequency_curve` and, for a fit made
+    with ``engine="fortran"``, :meth:`Bulletin17C.plot_frequency_curve`.
+    *confidence_limits* maps an AEP array to the fit's limits frame.
+    """
+    fig, ax = plt.subplots(figsize=figsize)
+
+    def prob_to_x(p):
+        return ndtri(1 - p)
+
+    # Plot observed data
+    sorted_flows = np.sort(peak_flows)[::-1]
+    n = len(sorted_flows)
+    plotting_position = np.arange(1, n + 1) / (n + 1)
+
+    x_data = [prob_to_x(p) for p in plotting_position]
+    ax.scatter(
+        x_data,
+        sorted_flows,
+        c="blue",
+        s=40,
+        zorder=5,
+        label="Observed Annual Peaks",
+        edgecolors="darkblue",
+        linewidth=0.5,
+    )
+
+    # Plot fitted curve
+    aep_curve = np.array(
+        [
+            0.999,
+            0.995,
+            0.99,
+            0.95,
+            0.90,
+            0.80,
+            0.50,
+            0.20,
+            0.10,
+            0.04,
+            0.02,
+            0.01,
+            0.005,
+            0.002,
+            0.001,
+        ]
+    )
+    K_curve = kfactor_array(results.skew_used, aep_curve)
+    Q_curve = 10 ** (results.mean_log + K_curve * results.std_log)
+    x_curve = [prob_to_x(p) for p in aep_curve]
+
+    method_label = "EMA" if results.method == AnalysisMethod.EMA else "MOM"
+    ax.plot(
+        x_curve,
+        Q_curve,
+        "b-",
+        linewidth=2,
+        label=f"LP3 Fitted Curve ({method_label})",
+        zorder=4,
+    )
+
+    # Confidence limits
+    if show_confidence:
+        cl = confidence_limits(aep_curve)
+        x_cl = [prob_to_x(p) for p in cl["aep"]]
+        ax.fill_between(
+            x_cl,
+            cl["lower_5pct"],
+            cl["upper_5pct"],
+            alpha=0.2,
+            color="blue",
+            label="90% Confidence Interval",
+        )
+        ax.plot(x_cl, cl["lower_5pct"], "b--", linewidth=1, alpha=0.7)
+        ax.plot(x_cl, cl["upper_5pct"], "b--", linewidth=1, alpha=0.7)
+
+    # Low outliers
+    n_flagged = results.n_mgbt_outliers or 0
+    if results.low_outlier_threshold > 0 and n_flagged > 0:
+        threshold = results.low_outlier_threshold
+        low_outliers = peak_flows[peak_flows < threshold]
+        for lo in low_outliers:
+            idx = np.where(sorted_flows == lo)[0]
+            if len(idx) > 0:
+                ax.scatter(
+                    [x_data[i] for i in idx],
+                    [lo] * len(idx),
+                    c="red",
+                    s=60,
+                    marker="x",
+                    zorder=6,
+                )
+        ax.axhline(
+            threshold,
+            color="red",
+            linestyle=":",
+            alpha=0.7,
+            label=f"Low Outlier Threshold ({n_flagged})",
+        )
+
+    ax.set_yscale(yscale)
+    ax.set_ylabel("Peak Discharge (cfs)", fontsize=11)
+    ax.set_xlabel("Annual Exceedance Probability", fontsize=11)
+
+    # X-axis ticks
+    prob_ticks = [0.99, 0.95, 0.90, 0.80, 0.50, 0.20, 0.10, 0.04, 0.02, 0.01, 0.005, 0.002]
+    x_ticks = [prob_to_x(p) for p in prob_ticks]
+    ax.set_xticks(x_ticks)
+    ax.set_xticklabels(
+        [f"{p*100:.1f}%" if p >= 0.01 else f"{p*100:.2f}%" for p in prob_ticks],
+        fontsize=9,
+        rotation=45,
+        ha="right",
+    )
+
+    # Secondary axis for return period. The limits are set first: the twin copies them,
+    # and copied before they were set it put the 100-year label at 1.7 % AEP.
+    ax.set_xlim(prob_to_x(0.999), prob_to_x(0.001))
+    ax2 = ax.twiny()
+    ax2.set_xlim(ax.get_xlim())
+    rp_ticks = [1.01, 2, 5, 10, 25, 50, 100, 200, 500]
+    rp_x = [prob_to_x(1 / rp) for rp in rp_ticks]
+    ax2.set_xticks(rp_x)
+    ax2.set_xticklabels([f"{rp:g}" for rp in rp_ticks], fontsize=9)
+    ax2.set_xlabel("Return Period (years)", fontsize=11)
+
+    # Title
+    title = f"Flood Frequency Analysis (Bulletin 17C - {method_label})"
+    if site_name and site_no:
+        title = f"Flood Frequency Analysis (Bulletin 17C - {method_label})\nUSGS {site_no} - {site_name}"
+    ax.set_title(title, fontsize=12, fontweight="bold", pad=35, parse_math=False)
+
+    # Stats annotation
+    r = results
+    stats_text = f"n = {r.n_peaks}"
+    if r.n_historical > 0:
+        stats_text += f" ({r.n_systematic} sys + {r.n_historical} hist)"
+    stats_text += f"\nMean(log Q) = {r.mean_log:.4f}"
+    stats_text += f"\nStd(log Q) = {r.std_log:.4f}"
+    stats_text += f"\nStation Skew = {r.skew_station:.3f}"
+    if r.skew_weighted is not None:
+        stats_text += f"\nWeighted Skew = {r.skew_weighted:.3f}"
+
+    ax.annotate(
+        stats_text,
+        xy=(0.02, 0.98),
+        xycoords="axes fraction",
+        fontsize=9,
+        ha="left",
+        va="top",
+        family="monospace",
+        bbox=dict(boxstyle="round", facecolor="white", alpha=0.9),
+    )
+
+    for text in ax.legend(loc="lower right", fontsize=9).get_texts():
+        text.set_parse_math(False)  # labels are drawn as written
+    ax.grid(True, which="both", alpha=0.3)
+
+    plt.tight_layout()
+
+    if save_path:
+        fig.savefig(save_path, dpi=300, bbox_inches="tight")
+
+    return fig
+
+
 class FloodFrequencyAnalysis(ABC):
     """Abstract base class for flood frequency analysis methods."""
 
@@ -515,166 +693,17 @@ class FloodFrequencyAnalysis(ABC):
         if self._results is None:
             self.run_analysis()
         assert self._results is not None  # run_analysis sets it
-
-        fig, ax = plt.subplots(figsize=figsize)
-
-        def prob_to_x(p):
-            return ndtri(1 - p)
-
-        # Plot observed data
-        sorted_flows = np.sort(self._peak_flows)[::-1]
-        n = len(sorted_flows)
-        plotting_position = np.arange(1, n + 1) / (n + 1)
-
-        x_data = [prob_to_x(p) for p in plotting_position]
-        ax.scatter(
-            x_data,
-            sorted_flows,
-            c="blue",
-            s=40,
-            zorder=5,
-            label="Observed Annual Peaks",
-            edgecolors="darkblue",
-            linewidth=0.5,
+        return _draw_frequency_curve(
+            self._results,
+            self._peak_flows,
+            self.compute_confidence_limits,
+            site_name,
+            site_no,
+            save_path,
+            figsize,
+            show_confidence,
+            yscale,
         )
-
-        # Plot fitted curve
-        aep_curve = np.array(
-            [
-                0.999,
-                0.995,
-                0.99,
-                0.95,
-                0.90,
-                0.80,
-                0.50,
-                0.20,
-                0.10,
-                0.04,
-                0.02,
-                0.01,
-                0.005,
-                0.002,
-                0.001,
-            ]
-        )
-        K_curve = kfactor_array(self._results.skew_used, aep_curve)
-        Q_curve = 10 ** (self._results.mean_log + K_curve * self._results.std_log)
-        x_curve = [prob_to_x(p) for p in aep_curve]
-
-        method_label = "EMA" if self._results.method == AnalysisMethod.EMA else "MOM"
-        ax.plot(
-            x_curve,
-            Q_curve,
-            "b-",
-            linewidth=2,
-            label=f"LP3 Fitted Curve ({method_label})",
-            zorder=4,
-        )
-
-        # Confidence limits
-        if show_confidence:
-            cl = self.compute_confidence_limits(aep_curve)
-            x_cl = [prob_to_x(p) for p in cl["aep"]]
-            ax.fill_between(
-                x_cl,
-                cl["lower_5pct"],
-                cl["upper_5pct"],
-                alpha=0.2,
-                color="blue",
-                label="90% Confidence Interval",
-            )
-            ax.plot(x_cl, cl["lower_5pct"], "b--", linewidth=1, alpha=0.7)
-            ax.plot(x_cl, cl["upper_5pct"], "b--", linewidth=1, alpha=0.7)
-
-        # Low outliers
-        n_flagged = self._results.n_mgbt_outliers or 0
-        if self._results.low_outlier_threshold > 0 and n_flagged > 0:
-            threshold = self._results.low_outlier_threshold
-            low_outliers = self._peak_flows[self._peak_flows < threshold]
-            for lo in low_outliers:
-                idx = np.where(sorted_flows == lo)[0]
-                if len(idx) > 0:
-                    ax.scatter(
-                        [x_data[i] for i in idx],
-                        [lo] * len(idx),
-                        c="red",
-                        s=60,
-                        marker="x",
-                        zorder=6,
-                    )
-            ax.axhline(
-                threshold,
-                color="red",
-                linestyle=":",
-                alpha=0.7,
-                label=f"Low Outlier Threshold ({n_flagged})",
-            )
-
-        ax.set_yscale(yscale)
-        ax.set_ylabel("Peak Discharge (cfs)", fontsize=11)
-        ax.set_xlabel("Annual Exceedance Probability", fontsize=11)
-
-        # X-axis ticks
-        prob_ticks = [0.99, 0.95, 0.90, 0.80, 0.50, 0.20, 0.10, 0.04, 0.02, 0.01, 0.005, 0.002]
-        x_ticks = [prob_to_x(p) for p in prob_ticks]
-        ax.set_xticks(x_ticks)
-        ax.set_xticklabels(
-            [f"{p*100:.1f}%" if p >= 0.01 else f"{p*100:.2f}%" for p in prob_ticks],
-            fontsize=9,
-            rotation=45,
-            ha="right",
-        )
-
-        # Secondary axis for return period. The limits are set first: the twin copies them,
-        # and copied before they were set it put the 100-year label at 1.7 % AEP.
-        ax.set_xlim(prob_to_x(0.999), prob_to_x(0.001))
-        ax2 = ax.twiny()
-        ax2.set_xlim(ax.get_xlim())
-        rp_ticks = [1.01, 2, 5, 10, 25, 50, 100, 200, 500]
-        rp_x = [prob_to_x(1 / rp) for rp in rp_ticks]
-        ax2.set_xticks(rp_x)
-        ax2.set_xticklabels([f"{rp:g}" for rp in rp_ticks], fontsize=9)
-        ax2.set_xlabel("Return Period (years)", fontsize=11)
-
-        # Title
-        title = f"Flood Frequency Analysis (Bulletin 17C - {method_label})"
-        if site_name and site_no:
-            title = f"Flood Frequency Analysis (Bulletin 17C - {method_label})\nUSGS {site_no} - {site_name}"
-        ax.set_title(title, fontsize=12, fontweight="bold", pad=35, parse_math=False)
-
-        # Stats annotation
-        r = self._results
-        stats_text = f"n = {r.n_peaks}"
-        if r.n_historical > 0:
-            stats_text += f" ({r.n_systematic} sys + {r.n_historical} hist)"
-        stats_text += f"\nMean(log Q) = {r.mean_log:.4f}"
-        stats_text += f"\nStd(log Q) = {r.std_log:.4f}"
-        stats_text += f"\nStation Skew = {r.skew_station:.3f}"
-        if r.skew_weighted is not None:
-            stats_text += f"\nWeighted Skew = {r.skew_weighted:.3f}"
-
-        ax.annotate(
-            stats_text,
-            xy=(0.02, 0.98),
-            xycoords="axes fraction",
-            fontsize=9,
-            ha="left",
-            va="top",
-            family="monospace",
-            bbox=dict(boxstyle="round", facecolor="white", alpha=0.9),
-        )
-
-        for text in ax.legend(loc="lower right", fontsize=9).get_texts():
-            text.set_parse_math(False)  # labels are drawn as written
-        ax.grid(True, which="both", alpha=0.3)
-
-        plt.tight_layout()
-
-        if save_path:
-            fig.savefig(save_path, dpi=300, bbox_inches="tight")
-
-        return fig
 
 
 class MethodOfMoments(FloodFrequencyAnalysis):
@@ -2720,9 +2749,30 @@ class Bulletin17C:
         figsize: Tuple[int, int] = (10, 7),
         show_confidence: bool = True,
     ) -> plt.Figure:
-        if self._analyzer is None:
+        """Plot the fitted frequency curve with its confidence limits.
+
+        Draws the fit already made, from either engine: after
+        ``run_analysis(engine="fortran")`` the curve and limits are the Fortran fit's
+        (the limits from :meth:`compute_confidence_limits`, a fresh ``emafitpr``
+        call), and :attr:`results` is left as it is. Only an object never fitted is
+        fitted first, with the native engine.
+        """
+        if self._results is None:
             self.run_analysis()
-        assert self._analyzer is not None  # run_analysis sets it
+        assert self._results is not None  # run_analysis sets it
+        if self._engine == "fortran":
+            flows = np.asarray(self._peak_flows, dtype=float)
+            return _draw_frequency_curve(
+                self._results,
+                flows[np.isfinite(flows) & (flows > 0)],
+                self.compute_confidence_limits,
+                site_name,
+                site_no,
+                save_path,
+                figsize,
+                show_confidence,
+            )
+        assert self._analyzer is not None  # a native fit sets it
         return self._analyzer.plot_frequency_curve(
             site_name, site_no, save_path, figsize, show_confidence
         )
@@ -2750,7 +2800,9 @@ class Bulletin17C:
         Raises
         ------
         ValueError
-            If analysis method is MOM (perception thresholds only apply to EMA)
+            If analysis method is MOM (perception thresholds only apply to EMA), or the
+            last fit used ``engine="fortran"``: the table describes the native
+            engine's rows, and it is not refitted behind the caller's back.
 
         Examples
         --------
@@ -2762,6 +2814,13 @@ class Bulletin17C:
         0        1900      1930               5000             Infinity  Historical Record
         1        1931      2020                  0             Infinity  Systematic Record
         """
+        if self._engine == "fortran":
+            raise ValueError(
+                "get_perception_thresholds_table describes the native engine's EMA rows, "
+                "and this object was fitted with engine='fortran'. Fit it with "
+                "run_analysis(engine='native') for the table; fortran_reference() gives "
+                "the Fortran fit's own inputs."
+            )
         if self._analyzer is None:
             self.run_analysis()
         assert self._analyzer is not None  # run_analysis sets it
