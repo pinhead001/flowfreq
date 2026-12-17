@@ -347,7 +347,7 @@ Finished work that used to fill the rest of this file is in `docs/HISTORY.md`: t
       table, so `fit_dissimilarity` and `bootstrap_band` then fail with "array must not contain infs or NaNs";
       `combine` returns NaN without an error when the regression value or its variance is NaN. `leave_one_out`
       already leaves such gages out (#460, item 38).
-- [ ] **StreamStats refusals the batch stop does not see.** A 403 from the NSS citations request is logged and
+- [x] **StreamStats refusals the batch stop does not see.** A 403 from the NSS citations request is logged and
       swallowed, and a `bylocation` reply of `[null]` raises a plain `StreamStatsResponseError` rather than
       `StreamStatsBadReplyError`, so it does not count toward `BatchBreaker`'s three-failure stop (issue #365).
 - [ ] **An infinite `gaged_ffa` perception threshold cannot be saved.** It is accepted (it means "no upper
