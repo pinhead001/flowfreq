@@ -1242,7 +1242,9 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
         ]
         return [u for u in uppers if u <= smallest]
 
-    def _build_flow_intervals(self, low_threshold: float = 0.0) -> List[FlowInterval]:
+    def _build_flow_intervals(
+        self, low_threshold: float = 0.0, quiet: bool = False
+    ) -> List[FlowInterval]:
         """Build one flow interval per water year, following ``siteQT``.
 
         Every perception-threshold period applies to the years it covers
@@ -1316,7 +1318,7 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
                     )
                 )
             else:
-                logger.warning(
+                (logger.debug if quiet else logger.warning)(
                     "Zero flow in WY %d with no low-outlier threshold: kept as an exact "
                     "observation at Qmin (%g), as peakfq does",
                     year,
@@ -2357,6 +2359,19 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
         base["variance_log"] = var
         base.attrs["ci_method"] = method
         return base
+
+    def _site_rows(self) -> List[FlowInterval]:
+        """``siteQT``'s rows for this record, before any low-outlier censoring.
+
+        What peakfq hands ``plotPosHS`` for the plotting positions
+        (``vendor/peakfqr/R/main.R``). Built as :meth:`_build_flow_intervals` builds
+        them with no cutoff, without touching the fit's own rows or its counts.
+        """
+        saved = (self._intervals, self._n_rows_below_cutoff)
+        try:
+            return self._build_flow_intervals(0.0, quiet=True)
+        finally:
+            self._intervals, self._n_rows_below_cutoff = saved
 
     @property
     def intervals(self) -> List[FlowInterval]:

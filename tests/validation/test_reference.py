@@ -139,3 +139,18 @@ class TestFromEmafit:
 
     def test_source_distinguishes_live_from_golden(self):
         assert "live emafitpr" in self._live().source
+
+
+def test_more_aeps_than_emafitpr_holds_are_refused():
+    """emafitb's quantile arrays hold 100 (emafit.f's nn); 300 AEPs overran them and
+    ended the Python process."""
+    pytest.importorskip("flowfreq.peakfqr", exc_type=ImportError)
+    from tests.fortran_parity.cases import big_sandy_case, build_emafit_inputs
+
+    case = big_sandy_case()
+    a = build_emafit_inputs(case)
+    with pytest.raises(ValueError, match="at most 100 AEPs"):
+        ReferenceResult.from_emafit(
+            a["ql"], a["qu"], a["tl"], a["tu"], a["dtype"], list(np.linspace(0.001, 0.999, 101)),
+            case.regional_skew, case.regional_skew_mse, gbthrsh0=case.gbthrsh0,
+        )  # fmt: skip

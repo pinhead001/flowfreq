@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.stats import norm
 
 from flowfreq.bulletin17c import Bulletin17C
 from flowfreq.freq_plot import _lp3_quantiles, plot_frequency_curve, plot_peak_flows_with_thresholds
@@ -296,3 +297,165 @@ class TestReturnPeriodLinesAndMaxPeakAnnotation:
         texts = [t.get_text() for t in fig.axes[0].texts]
         assert any("> 100-yr" in t for t in texts)
         plt.close(fig)
+
+
+class TestTheFitIsWhatIsDrawn:
+    """The fitted curve, its band and the peaks the fit used, as the fit has them.
+
+    The band was a textbook approximation (``_lp3_ci``) rather than the fit's limits,
+    up to 13 % off Big Sandy's EMA limits at 0.2 % AEP; the historic peaks were left
+    out (the plot showed 44 points and a largest of 17,000 cfs, while the fit also
+    used 25,000, 21,000 and 18,500); and after a Method of Moments fit with low
+    outliers the curve ignored the conditional probability adjustment (+24 % at AEP
+    0.8).
+    """
+
+    AEP_CI = np.array(
+        [0.999, 0.995, 0.99, 0.95, 0.90, 0.80, 0.50, 0.20, 0.10, 0.04, 0.02, 0.01, 0.005, 0.002]
+    )
+
+    @staticmethod
+    def _big_sandy():
+        from tests.fixtures.big_sandy import (
+            HISTORICAL_PEAKS,
+            REGIONAL_SKEW,
+            REGIONAL_SKEW_SD,
+            SYSTEMATIC_PEAKS,
+            THRESHOLDS,
+        )
+
+        b = Bulletin17C(
+            np.array(list(SYSTEMATIC_PEAKS.values())),
+            np.array(list(SYSTEMATIC_PEAKS)),
+            regional_skew=REGIONAL_SKEW,
+            regional_skew_mse=REGIONAL_SKEW_SD**2,
+            historical_peaks=list(HISTORICAL_PEAKS.items()),
+            perception_thresholds={(t["start"], t["end"]): t["lower"] for t in THRESHOLDS},
+        )
+        b.run_analysis()
+        return b
+
+    def test_the_band_is_the_fits_own_limits(self):
+        b = self._big_sandy()
+        fig = plot_frequency_curve(b)
+        try:
+            ax = fig.axes[0]
+            dashed = [ln for ln in ax.lines if ln.get_linestyle() == "--"]
+            want = b.compute_confidence_limits(self.AEP_CI)
+            drawn = [np.asarray(ln.get_ydata(), dtype=float) for ln in dashed]
+            assert any(np.allclose(y, want.lower_5pct, rtol=1e-9) for y in drawn)
+            assert any(np.allclose(y, want.upper_5pct, rtol=1e-9) for y in drawn)
+        finally:
+            plt.close(fig)
+
+    def test_the_historic_peaks_are_drawn_where_the_historic_period_puts_them(self):
+        b = self._big_sandy()
+        fig = plot_frequency_curve(b)
+        try:
+            ax = fig.axes[0]
+            historic = [c for c in ax.collections if c.get_label() == "Historic Peaks"]
+            assert len(historic) == 1
+            offsets = np.asarray(historic[0].get_offsets())
+            assert sorted(offsets[:, 1]) == [18500.0, 21000.0, 25000.0]
+            systematic = [c for c in ax.collections if c.get_label() == "Observed Annual Peaks"]
+            assert len(np.asarray(systematic[0].get_offsets())) == 44
+            # The 1897 flood is the largest in 77 years, not in 44: it plots further
+            # right than rank 1 of the systematic record would.
+            assert max(offsets[:, 0]) > norm.ppf(1 - 1 / 45)
+            assert any("3 historic" in t.get_text() for t in ax.texts)
+        finally:
+            plt.close(fig)
+
+    def test_the_curve_after_a_method_of_moments_fit_is_its_quantiles(self):
+        rng = np.random.default_rng(3)
+        flows = 10 ** rng.normal(3.5, 0.2, 40)
+        flows[[3, 9, 17, 22]] = [60, 45, 80, 30]
+        b = Bulletin17C(flows, np.arange(1960, 2000))
+        b.run_analysis(method="mom")
+        assert b.results.n_low_outliers > 0
+        fig = plot_frequency_curve(b)
+        try:
+            curve = [ln for ln in fig.axes[0].lines if ln.get_label() == "Fitted Frequency Curve"]
+            aep = 1 - norm.cdf(np.asarray(curve[0].get_xdata()))
+            want = b.compute_quantiles(aep)["flow_cfs"].to_numpy()
+            got = np.asarray(curve[0].get_ydata(), dtype=float)
+            ok = np.isfinite(want)
+            assert ok.sum() > 50
+            np.testing.assert_allclose(got[ok], want[ok], rtol=1e-6)
+        finally:
+            plt.close(fig)
+
+    def test_another_skew_keeps_the_approximate_band(self):
+        b = self._big_sandy()
+        r = b.results
+        fig = plot_frequency_curve(
+            b, skew_curves={"Weighted Skew": r.skew_used, "Station Skew": r.skew_station}
+        )
+        try:
+            assert len([ln for ln in fig.axes[0].lines if ln.get_linestyle() == "--"]) == 4
+        finally:
+            plt.close(fig)
+
+
+class TestHirschStedingerPositions:
+    """``plotposHS`` (``vendor/peakfqr/src/probfun.f``), ported."""
+
+    def test_one_threshold_is_weibull(self):
+        from flowfreq.freq_plot import hirsch_stedinger_positions
+
+        x = np.log10([300.0, 100.0, 500.0, 200.0])
+        pe = hirsch_stedinger_positions(x, x, np.full(4, -20.0))
+        np.testing.assert_allclose(pe, [0.4, 0.8, 0.2, 0.6])
+
+    def test_a_historic_period_by_hand(self):
+        """Five systematic years (values 1-5, threshold Qmin) and a ten-year historic
+        period with threshold 4.5: two floods above it (6 and 7) and eight years below.
+        The three floods above 4.5 share P = 3/15 = 0.2 among them, as Hirsch and
+        Stedinger give it; the four below share the rest."""
+        from flowfreq.freq_plot import hirsch_stedinger_positions
+
+        ql = np.array([1, 2, 3, 4, 5, 6, 7] + [-20.0] * 8)
+        qu = np.array([1, 2, 3, 4, 5, 6, 7] + [4.5] * 8)
+        tl = np.array([-20.0] * 5 + [4.5] * 10)
+        pe = hirsch_stedinger_positions(ql, qu, tl)
+        np.testing.assert_allclose(pe[:7], [0.84, 0.68, 0.52, 0.36, 0.15, 0.10, 0.05])
+        np.testing.assert_allclose(sorted(pe[7:]), 1 - 0.8 * np.arange(8, 0, -1) / 9)
+
+
+def test_a_fortran_fit_is_drawn_with_the_same_peaks_and_its_own_band():
+    """The Fortran engine's own rows give the same plotted peaks as the native engine's,
+    and its band is its own limits. emafitpr takes at most 100 AEPs a call, so the
+    curve's grid stays under that (300 AEPs overran emafitb's arrays and ended the
+    process)."""
+    pytest.importorskip("flowfreq.peakfqr", exc_type=ImportError)
+    native = TestTheFitIsWhatIsDrawn._big_sandy()
+    fortran = TestTheFitIsWhatIsDrawn._big_sandy()
+    fortran.run_analysis(engine="fortran")
+    offsets = {}
+    for name, b in (("native", native), ("fortran", fortran)):
+        fig = plot_frequency_curve(b)
+        try:
+            ax = fig.axes[0]
+            offsets[name] = {
+                c.get_label(): np.sort(np.asarray(c.get_offsets()), axis=0)
+                for c in ax.collections
+                if c.get_label() in ("Observed Annual Peaks", "Historic Peaks")
+            }
+            if name == "fortran":
+                want = b.compute_confidence_limits(TestTheFitIsWhatIsDrawn.AEP_CI)
+                drawn = [
+                    np.asarray(ln.get_ydata()) for ln in ax.lines if ln.get_linestyle() == "--"
+                ]
+                assert any(np.allclose(y, want.upper_5pct, rtol=1e-9) for y in drawn)
+        finally:
+            plt.close(fig)
+    assert (
+        offsets["native"].keys()
+        == offsets["fortran"].keys()
+        == {
+            "Observed Annual Peaks",
+            "Historic Peaks",
+        }
+    )
+    for label, pts in offsets["native"].items():
+        np.testing.assert_allclose(pts, offsets["fortran"][label], rtol=1e-9)
