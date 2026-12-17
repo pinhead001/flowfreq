@@ -131,16 +131,33 @@ def test_variance_terms_are_finite_and_symmetric_in_nothing():
     assert (a, b, c) != variance_terms(21, 93)
 
 
-def test_a_weak_relation_is_noted_or_refused(records):
+def test_a_weak_relation_is_noted(records):
+    """Seed 19 with sigma 0.12 gives r = 0.762, below the Bulletin's 0.80, and an extension.
+
+    This used to draw a record (seed 3, sigma 0.35) that was always refused, so the
+    assertion on the note never ran and the note could be deleted unnoticed.
+    """
     suwanee, etowah = records
-    rng = np.random.default_rng(3)
-    noisy = suwanee * 10 ** rng.normal(0.0, 0.35, len(suwanee))
-    try:
-        ext = extend_peaks(noisy, etowah)
-    except ValueError as exc:
-        assert "too little to extend" in str(exc) or "not possible" in str(exc)
-    else:
-        assert any("not above the 0.80" in note for note in ext.notes)
+    rng = np.random.default_rng(19)
+    noisy = suwanee * 10 ** rng.normal(0.0, 0.12, len(suwanee))
+    ext = extend_peaks(noisy, etowah)
+    assert ext.correlation == pytest.approx(0.7615, abs=1e-4)
+    assert ext.notes == (
+        "The correlation of the concurrent peaks, 0.762, is not above the 0.80 at which "
+        "Bulletin 17C says record extension may be suitable.",
+    )
+
+
+def test_a_small_gain_in_effective_record_is_noted(records):
+    """An index record from 1979 adds 6 years outside the concurrent 20: an effective 2.5."""
+    suwanee, etowah = records
+    ext = extend_peaks(suwanee, etowah.loc[1979:])
+    assert ext.correlation > 0.80
+    assert ext.effective_length_variance - ext.n_concurrent == pytest.approx(2.47, abs=0.01)
+    assert ext.notes == (
+        "The extension adds an effective 2.5 years, fewer than the 4 or 5 the Bulletin calls "
+        "a substantial improvement.",
+    )
 
 
 @pytest.mark.parametrize(

@@ -15,11 +15,11 @@ from flowfreq.usgs import USGSgage
 
 matplotlib.use("Agg")  # Use non-interactive backend for saving plots
 
-# Output directory
-output_dir = r"C:\atemp\NV5\NM_SanJuanR\hydrology\py\sta_09355500"
+# Output folder, relative to where the script is run
+output_dir = os.path.join("hydro_output", "sta_09355500")
 os.makedirs(output_dir, exist_ok=True)
 
-# Example USGS site (Santa Ana River at MWD Crossing)
+# Example USGS site (San Juan River near Archuleta, NM)
 site_no = "09355500"
 
 # Initialize USGS gage
