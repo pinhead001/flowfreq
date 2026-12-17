@@ -546,15 +546,15 @@ class FloodFrequencyAnalysis(ABC):
             ha="right",
         )
 
-        # Secondary axis for return period
+        # Secondary axis for return period. The limits are set first: the twin copies them,
+        # and copied before they were set it put the 100-year label at 1.7 % AEP.
+        ax.set_xlim(prob_to_x(0.999), prob_to_x(0.001))
         ax2 = ax.twiny()
         ax2.set_xlim(ax.get_xlim())
         rp_ticks = [1.01, 2, 5, 10, 25, 50, 100, 200, 500]
         rp_x = [prob_to_x(1 / rp) for rp in rp_ticks]
         ax2.set_xticks(rp_x)
-        ax2.set_xticklabels(
-            [str(int(rp)) if rp >= 1 else f"{rp:.2f}" for rp in rp_ticks], fontsize=9
-        )
+        ax2.set_xticklabels([f"{rp:g}" for rp in rp_ticks], fontsize=9)
         ax2.set_xlabel("Return Period (years)", fontsize=11)
 
         # Title
@@ -588,7 +588,6 @@ class FloodFrequencyAnalysis(ABC):
         for text in ax.legend(loc="lower right", fontsize=9).get_texts():
             text.set_parse_math(False)  # labels are drawn as written
         ax.grid(True, which="both", alpha=0.3)
-        ax.set_xlim(prob_to_x(0.999), prob_to_x(0.001))
 
         plt.tight_layout()
 
