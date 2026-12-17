@@ -44,7 +44,7 @@ its fix.
   restores it in the regulation screen, `USGSgage`, `GageAttributes` and the legacy peak download.
 - **Alternative equation sets for a basin partly out of state.** They were recognised only when their
   shares summed past 100 %, and were blended below that: Arizona's 1 % flow was 66 % high. The library's
-  preference tiers, companions, method groups and gates now mark them as alternatives, and the in-state share
+  preference tiers, companions and gates now mark them as alternatives, and the in-state share
   replaces 100 % in the overlap rules.
 - **An ambiguous `region=` name took the first match.** Tennessee's "2" gave hydrologic area 1, and Maryland's
   "Coastal Plain" gave the Eastern Coastal Plain. It is now refused, with the candidates listed.
