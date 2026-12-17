@@ -208,3 +208,34 @@ def test_screen_names_candidate_causes_in_its_flag() -> None:
     out = stationarity_screen(s, peak_codes=codes)
     flag = next(f for f in out["flags"] if "change point" in f)
     assert "peak code 5/6" in flag and out["attribution"]["explained"]
+
+
+class TestHamedRaoFactorNotPositive:
+    """About 1.2 % of white-noise records of 20-40 values have a Hamed-Rao factor of zero
+    or less. Clamped to 1e-12 it shrank var_s to nothing and reported p ~ 0, a trend in
+    noise; the uncorrected variance is used instead, and the result says so."""
+
+    @pytest.mark.parametrize("seed", [112, 142, 270])
+    def test_noise_is_not_called_a_trend(self, seed):
+        from flowfreq.stationarity import _hamed_rao_factor
+
+        x = np.random.default_rng(seed).normal(size=20)
+        assert _hamed_rao_factor(x) <= 0
+        hr = mann_kendall(x, method="hamed_rao")
+        plain = mann_kendall(x)
+        assert hr.p_value == pytest.approx(plain.p_value, rel=1e-12)
+        assert hr.var_s == pytest.approx(plain.var_s, rel=1e-12)
+        assert hr.trend == "no trend"
+        assert hr.variance_factor == 1.0
+        assert "not positive" in hr.variance_factor_note
+
+    def test_a_positive_factor_is_applied_and_reported(self):
+        from flowfreq.stationarity import _hamed_rao_factor
+
+        x = np.cumsum(np.random.default_rng(4).normal(size=40))  # strongly autocorrelated
+        factor = _hamed_rao_factor(x)
+        assert factor > 1
+        hr = mann_kendall(x, method="hamed_rao")
+        assert hr.variance_factor == pytest.approx(factor)
+        assert hr.var_s == pytest.approx(mann_kendall(x).var_s * factor)
+        assert hr.variance_factor_note == ""

@@ -56,7 +56,7 @@ from typing import Tuple
 import numpy as np
 from scipy.stats import t as _student_t
 
-from flowfreq._mse_ema import _covw, _gridmake, mn2mvarb
+from flowfreq._mse_ema import _covw, _gridmake, mn2mvarb, solve_log
 from flowfreq._p3_moments import m2mn, q_p3
 from flowfreq._var_mom import var_mom
 
@@ -227,8 +227,12 @@ def _quadrature_grids(
     r_s2: float,
     r_s2_mse: float,
     at_site_option: str,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """``VAR_EMAB``'s outer and inner quadrature grids: ``(w1, gr_mc1, w2, gr_mc2)``.
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, Tuple[str, ...]]:
+    """``VAR_EMAB``'s outer and inner quadrature grids: ``(w1, gr_mc1, w2, gr_mc2, solves)``.
+
+    ``solves`` is what each ``mn2mvarb`` solve made while building them needed
+    (:func:`flowfreq._mse_ema.solve_log`), kept with the grids so a cached
+    return reports the same as the first.
 
     The nine ``regmoms`` solves are the whole cost of ``var_emab`` and depend
     only on the fit, not on the quantiles or the confidence level -- so a
@@ -242,6 +246,8 @@ def _quadrature_grids(
     tl = np.array(tl_t, dtype=float)
     tu = np.array(tu_t, dtype=float)
     mc = np.array(mc_t, dtype=float)
+    log = solve_log()
+    start = len(log)
 
     s_mc = regmoms(nobs, tl, tu, mc, r_g_mse, r_m_mse, r_s2, r_s2_mse, at_site_option)
     w1, gr_mc1 = _gridmake(mc, s_mc)
@@ -256,7 +262,7 @@ def _quadrature_grids(
     grids = (np.array(w1, dtype=float), np.array(gr_mc1, dtype=float), w2, gr_mc2)
     for arr in grids:
         arr.setflags(write=False)
-    return grids
+    return (*grids, tuple(log[start:]))
 
 
 def var_emab(
@@ -303,7 +309,9 @@ def var_emab(
     mc = np.asarray(mc, dtype=float)
     pq = np.asarray(pq, dtype=float)
 
-    w1, gr_mc1, w2, gr_mc2 = _quadrature_grids(
+    log = solve_log()
+    before = len(log)
+    w1, gr_mc1, w2, gr_mc2, solves = _quadrature_grids(
         tuple(nobs.tolist()),
         tuple(tl.tolist()),
         tuple(tu.tolist()),
@@ -314,6 +322,9 @@ def var_emab(
         float(r_s2_mse),
         at_site_option,
     )
+    # The same record whether the grids were built now or came from the cache.
+    del log[before:]
+    log.extend(solves)
     n_outer = len(w1)
 
     nq = len(pq)

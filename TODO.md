@@ -10,8 +10,10 @@ carries **0.32.0.dev0**. Tag `v0.31.0` (annotated, on f188e09) and its GitHub re
 2026-12-15. `release.yml` published 0.31.0 to PyPI; its own release step then failed because the release had
 already been made by hand (as for v0.30.0); its wheel and sdist were attached afterwards from PyPI. Next time, push the tag and let
 the workflow make the release.
-0.31.x patches will come from `release/0.31.x`, cut from `v0.31.0` and pushed by the owner (CLAUDE.md, Branches and
-Releases); 0.30.x patches from `release/0.30.x`, pushed 2026-12-14.
+0.31.x patches come from `release/0.31.x`, cut from `v0.31.0` (CLAUDE.md, Branches and Releases); 0.30.x
+patches from `release/0.30.x`, pushed 2026-12-14. **0.31.1** (2026-12-17, the owner's word) has the thirteen
+priority-1 findings of the 2026-12-16 review (#457, release #458), ported here; tag `v0.31.1` is pushed for
+`release.yml` to publish.
 flowfreq-app pins v0.30.0 (app #58).
 51 jurisdictions are `verified`, and 5 have no equations.
 
@@ -953,6 +955,8 @@ it is the oracle for `detrat`.
         ADJE's bias adjustment partially undo the cap; flowfreq applies the cap alone. On a
         record longer than 150 years that over-weights the regional skew. No parity case is
         that long, so only the oracle test detects it, and fixing it needs `mse_ema`.
+        *(Fixed in 0.31.1: `mse_ema` was ported, but its uncensored reference record used
+        the full n; `emafit.f:1600` uses `min(n, 150)`. `test_long_record_live.py`.)*
 
       **Phase 1 done: the leaf layer.** `flowfreq/_p3_moments.py` now carries `m2p`, `m2mn`,
       `mn2m`, `p_p3`, `q_p3` and `m_p3` — everything `var_mom` calls directly except `varb`,

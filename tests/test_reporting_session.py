@@ -620,3 +620,43 @@ def session_sections():
         SectionSpec("text", title="Fine", narrative=TEXT),
         SectionSpec("ungaged", options={"state": "TN"}),
     ]
+
+
+class TestFileNamesWindowsCannotKeep:
+    """On Windows a colon wrote the report into a hidden stream of an empty file, and a
+    device name (NUL, CON, ...) reported success and wrote nothing. Refused everywhere."""
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "Big Sandy River: flood frequency.docx",
+            "a<b.md",
+            'say "hi".md',
+            "what?.md",
+            "star*.md",
+            "pipe|.md",
+            "tab\tname.md",
+            "NUL.docx",
+            "nul.md",
+            "CON.md",
+            "aux.tar.md",
+            "COM1.md",
+            "lpt9.docx",
+            "COM¹.md",
+            " leading.md",
+        ],
+    )
+    def test_render_refuses(self, session, name):
+        with pytest.raises(ReportError, match="cannot|reserved device"):
+            session.render(name)
+
+    @pytest.mark.parametrize("name", ["NUL.json", "Big Sandy: spec.json", "PRN.json"])
+    def test_save_and_load_refuse(self, session, name):
+        with pytest.raises(ReportError, match="cannot|reserved device"):
+            session.save(name)
+        with pytest.raises(ReportError, match="cannot|reserved device"):
+            session.load(name)
+
+    @pytest.mark.parametrize("name", ["console.md", "COM10.md", "nullity.md", "Big Sandy - FFA.md"])
+    def test_ordinary_names_still_pass(self, session, tmp_path, name):
+        assert session._path(name, (".md",)) == tmp_path / name

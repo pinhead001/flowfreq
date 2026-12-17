@@ -63,16 +63,11 @@ class TestUtilities:
         k_100 = grubbs_beck_critical_value(100)
         assert k_100 > k_50  # Should increase with n
 
-    def test_kfactor_clips_extreme_skew(self):
-        """K-factor should clamp implausible skew rather than blow up.
-
-        Skew coefficients well outside the Bulletin 17B/17C Appendix 3
-        table domain (|skew| <= 3) should be treated the same as the
-        boundary value, not produce runaway K-factors.
-        """
-        k_bound = kfactor(-3.0, 0.01)
-        k_extreme = kfactor(-7.0, 0.01)
-        assert k_extreme == pytest.approx(k_bound)
+    def test_kfactor_stays_finite_at_extreme_skew(self):
+        """No clamp any more (qP3 has none), but an extreme skew is still finite and
+        bounded by the Pearson III limit 2/|skew| on the bounded side."""
+        k = kfactor(-7.0, 0.01)
+        assert np.isfinite(k) and 0 < k <= 2 / 7.0 + 1e-12
 
 
 # Method of Moments tests
@@ -972,8 +967,8 @@ class TestNearZeroSkewConfidenceBounds:
             float(ema._results.std_log) ** 2,
         )
         rest = (tuple(1.0 - aep), 0.90, 0.02, ema._at_site_option)
-        lo_n, hi_n, _ = ema._cohn_confidence_bounds(*args, -_CI_SKEWMIN, *rest)
-        lo_p, hi_p, var_p = ema._cohn_confidence_bounds(*args, _CI_SKEWMIN, *rest)
+        lo_n, hi_n, _, _ = ema._cohn_confidence_bounds(*args, -_CI_SKEWMIN, *rest)
+        lo_p, hi_p, var_p, _ = ema._cohn_confidence_bounds(*args, _CI_SKEWMIN, *rest)
         wt = (g + _CI_SKEWMIN) / (2 * _CI_SKEWMIN)
         # var_est is the +skewmin call's, not blended (emafit.f lines 836-856).
         np.testing.assert_allclose(ci["variance_log"].to_numpy(), var_p, rtol=1e-12)
@@ -1100,3 +1095,97 @@ class TestP3estEmaFixedPoint:
         params = self._ema()._ema_params
         assert params.max_iterations == 20000
         assert params.tolerance == 1e-10
+
+
+def test_adje_skew_mse_caps_the_reference_record_at_150_years():
+    """``mseg_all`` (ADJE) on 200 uncensored years is ``mseg(150)`` times a bias
+    adjustment whose reference record is also 150 years: 0.03648, the Fortran's value
+    (``tests/fortran_parity/test_fortran_oracles.py``). Using 200 in the reference
+    record gave 0.04789, which over-weighted the regional skew on long records."""
+    from flowfreq._var_emab import _mseg_all
+
+    mse = _mseg_all(
+        np.array([200.0]), np.array([-99.0]), np.array([99.0]), np.array([0.0, 0.09, 0.3])
+    )
+    assert mse == pytest.approx(0.03648, abs=1e-5)
+
+
+class TestEmaSkewFloor:
+    """``emafit.f``'s ``momsadj``: the EMA skew never goes below -1.41.
+
+    A 60-year record from a strongly negative distribution, with a user low-outlier
+    threshold censoring its three smallest peaks. Without the floor the native fit
+    converged to a skew of -2.52, whose curve tops out at 7,407 cfs, below the record's
+    own largest peak (8,235 cfs); peakfq floors it at -1.41 and gives a 1 % flood of
+    12,749 cfs (live ``emafitpr``; ``tests/fortran_parity/test_skew_limits_live.py``).
+    """
+
+    @staticmethod
+    def _record():
+        rng = np.random.default_rng(105)
+        flows = np.round(10 ** (3.5 - 0.35 * (rng.gamma(1.2, 1.0, 60) - 1.2)))
+        return flows, np.arange(1961, 2021), float(np.sort(flows)[2]) + 1
+
+    def test_skew_is_floored_and_the_flood_matches_peakfq(self):
+        flows, years, threshold = self._record()
+        result = Bulletin17C(flows, years, user_low_outlier_threshold=threshold).run_analysis()
+        assert result.skew_station == pytest.approx(-1.41, abs=1e-9)
+        q = result.quantiles.set_index("aep")["flow_cfs"]
+        assert q[0.01] == pytest.approx(12749, rel=1e-4)
+        assert q[0.002] > flows.max()
+
+
+class TestBlankInputsRefused:
+    """NaN compares false with everything, so a blank skew, skew error or year slipped
+    past the old checks: a NaN regional skew or standard error more than doubled the 1 %
+    flood and reported success; a NaN water year took memory until stopped."""
+
+    FLOWS = np.array([1200.0, 3400.0, 2100.0, 5600.0, 980.0, 2500.0, 4100.0, 1800.0] * 3)
+    YEARS = np.arange(1990, 2014)
+
+    @pytest.mark.parametrize("skew, se", [(float("nan"), 0.35), (-0.1, float("nan"))])
+    def test_run_ffa_refuses_a_blank_regional_skew(self, skew, se):
+        from flowfreq.workflow import run_ffa
+
+        with pytest.raises(ValueError, match="regional_skew"):
+            run_ffa(self.FLOWS, self.YEARS, regional_skew=skew, regional_skew_se=se)
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [dict(regional_skew=float("nan"), regional_skew_mse=0.1),
+         dict(regional_skew=-0.1, regional_skew_mse=float("nan"))],
+    )  # fmt: skip
+    def test_bulletin17c_refuses_a_blank_regional_skew(self, kwargs):
+        with pytest.raises(ValueError, match="regional_skew"):
+            Bulletin17C(self.FLOWS, self.YEARS, **kwargs)
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), 2001.5])
+    def test_a_blank_or_fractional_water_year_is_refused(self, bad):
+        years = self.YEARS.astype(float)
+        years[5] = bad
+        with pytest.raises(ValueError, match="water_years"):
+            Bulletin17C(self.FLOWS, years)
+
+
+def test_return_period_axis_lines_up_with_the_aep_axis():
+    """The twin axis copied the x limits before they were set: 100 years sat at 1.7 % AEP."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from scipy.stats import norm
+
+    flows = np.round(10 ** np.random.default_rng(3).normal(3.5, 0.25, 40))
+    b = Bulletin17C(flows, np.arange(1970, 2010), regional_skew=-0.1, regional_skew_mse=0.12)
+    b.run_analysis()
+    fig = b.plot_frequency_curve()
+    try:
+        ax, ax2 = fig.axes[0], fig.axes[1]
+        assert ax2.get_xlim() == pytest.approx(ax.get_xlim())
+        for years in (2, 100, 500):
+            shown = ax2.transData.transform((norm.ppf(1 - 1 / years), 0))[0]
+            x = ax.transData.inverted().transform((shown, 0))[0]
+            assert 1 - norm.cdf(x) == pytest.approx(1 / years, rel=1e-9)
+        assert [t.get_text() for t in ax2.get_xticklabels()][0] == "1.01"
+    finally:
+        plt.close(fig)

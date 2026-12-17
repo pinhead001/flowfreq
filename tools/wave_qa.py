@@ -311,7 +311,7 @@ def b17c(cache: Path, pace: float, workers: int) -> pd.DataFrame:
 # ----------------------------------------------------------------------------
 
 
-def _delineate_one(cache: Path, g: pd.Series, label: str) -> bool:
+def _delineate_one(cache: Path, g: pd.Series, label: str, breaker: ss.BatchBreaker) -> bool:
     path = cache / "streamstats" / f"{g['site_no']}.json"
     t0 = time.monotonic()
     errors = []
@@ -319,14 +319,21 @@ def _delineate_one(cache: Path, g: pd.Series, label: str) -> bool:
     # across the line is sometimes refused there ("OUTSIDE BOUNDARY OF DATASET")
     # and served by the neighbour's region instead; the region used is recorded.
     for region in (g["home"], g["neighbor"]):
+        if breaker.stopped:
+            return False  # never asked (or not finished): no file, so the next run asks
+        sent = ss._requests_sent()
         try:
             w = ss.delineate_and_get_characteristics(
                 region, float(g["latitude"]), float(g["longitude"]), timeout=180
             )
+            breaker.record(None, contacted=ss._requests_sent() > sent)
             break
         except Exception as exc:
+            breaker.record(exc, contacted=ss._requests_sent() > sent)
             errors.append(f"{region}: {type(exc).__name__}: {str(exc)[:250]}")
     else:
+        if breaker.stopped:
+            return False
         _write(path, {"error": " | ".join(errors)})
         logger.warning("%s %s: %s", label, g["site_no"], " | ".join(errors)[:300])
         return False
@@ -361,12 +368,17 @@ def delineate(cache: Path, limit: Optional[int], workers: int = 2) -> None:
     todo = [g for _, g in sites.iterrows() if pending(g["site_no"])]
     logger.info("delineate: %d to do of %d", len(todo), len(sites))
     workers = max(1, min(workers, ss.MAX_CONCURRENCY))
+    # Stop at the first 403 or 429, or after three service failures in a row (#365).
+    breaker = ss.BatchBreaker()
     with ThreadPoolExecutor(max_workers=workers) as ex:
         futs = [
-            ex.submit(_delineate_one, cache, g, f"[{i}/{len(todo)}]") for i, g in enumerate(todo, 1)
+            ex.submit(_delineate_one, cache, g, f"[{i}/{len(todo)}]", breaker)
+            for i, g in enumerate(todo, 1)
         ]
         ok = sum(f.result() for f in futs)
-    logger.info("delineate: %d ok, %d failed this run", ok, len(todo) - ok)
+    logger.info("delineate: %d ok, %d failed or not asked this run", ok, len(todo) - ok)
+    if breaker.stopped:
+        raise SystemExit(f"StreamStats stopped the run: {breaker.reason}. Resume later.")
 
 
 SS_REGIONS = "https://gis.streamstats.usgs.gov/arcgis/rest/services/nss/regions/MapServer"

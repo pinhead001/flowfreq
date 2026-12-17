@@ -227,7 +227,7 @@ def used_gages() -> pd.DataFrame:
 
 def delineate(cache: Path, concurrency: int) -> Dict[str, Dict[str, Any]]:
     """StreamStats basin per gage: ``{"DRNAREA": .., "geometry": ..}`` or ``{"error": ..}``."""
-    from flowfreq.streamstats import StreamStatsCache, batch_get_characteristics
+    from flowfreq.streamstats import BatchBreaker, StreamStatsCache, batch_get_characteristics
 
     d = cache / "basins"
     d.mkdir(parents=True, exist_ok=True)
@@ -242,10 +242,13 @@ def delineate(cache: Path, concurrency: int) -> Dict[str, Dict[str, Any]]:
             todo.append((r.site_no, r.state, float(r.lat), float(r.lon)))
     log.info("basins: %d cached, %d to delineate", len(out), len(todo))
     ss_cache = StreamStatsCache(cache / "streamstats_raw")
+    # One breaker for the whole run: a refusal in one chunk stops every later chunk (#365).
+    breaker = BatchBreaker()
     for i in range(0, len(todo), 12):
         chunk = todo[i : i + 12]
         res, errs = batch_get_characteristics(
             chunk,
+            breaker=breaker,
             concurrency=concurrency,
             cache=ss_cache,
             characteristic_codes=["DRNAREA"],
@@ -261,11 +264,16 @@ def delineate(cache: Path, concurrency: int) -> Dict[str, Dict[str, Any]]:
                     "DRNAREA": None if c is None else float(c.value),
                     "geometry": w.polygon_geojson["geometry"],
                 }
+            elif errs.get(site, "").startswith("not attempted"):
+                continue  # never asked: no file, so the next run asks
             else:
                 rec = {"error": errs.get(site, "unknown")[:300]}
             (d / f"{site}.json").write_text(json.dumps(rec), encoding="utf-8")
             out[site] = rec
         log.info("basins %d/%d", min(i + 12, len(todo)), len(todo))
+        if breaker.stopped:
+            # Exit rather than go on with the sites never asked left out of the results.
+            raise SystemExit(f"StreamStats stopped the run: {breaker.reason}. Resume later.")
     return out
 
 

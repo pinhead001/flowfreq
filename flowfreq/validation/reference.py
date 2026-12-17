@@ -240,7 +240,11 @@ class ReferenceResult:
                 "(needs gfortran and meson), or use ReferenceResult.from_golden()"
             ) from exc
 
-        aep_arr = np.asarray(aeps, dtype=float)
+        # emafitpr assumes its probabilities ascend: the monotone step on the limits
+        # (emafit.f:485-491) works outward from the middle index on that assumption, so
+        # any other order returns wrong limits. Every result is keyed by AEP below, so
+        # sorting here (rare AEPs last) changes nothing else for the caller.
+        aep_arr = np.unique(np.asarray(aeps, dtype=float))[::-1]
         out = emafitpr(
             np.asarray(ql, dtype=float),
             np.asarray(qu, dtype=float),
