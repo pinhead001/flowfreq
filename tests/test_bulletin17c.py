@@ -1363,3 +1363,59 @@ class TestAfterAFortranFit:
         with pytest.raises(ValueError, match="fortran"):
             b.get_perception_thresholds_table()
         assert b.results is fitted and b._analyzer is None
+
+
+class TestSilentDropsReported:
+    """Input the native engine used to drop or accept without a word.
+
+    Duplicate water years were fitted twice (the Fortran engine refuses them),
+    negative flows were dropped, and the Method of Moments left zero-flow years out
+    with ``n_zeros`` reported as 0: 30 peaks with or without 15 zeros gave the same
+    quantiles.
+    """
+
+    FLOWS = np.round(10 ** np.random.default_rng(7).normal(3.2, 0.3, 30))
+    YEARS = np.arange(1980, 2010)
+
+    @pytest.mark.parametrize("cls", [Bulletin17C, ExpectedMomentsAlgorithm])
+    def test_duplicate_water_years_are_refused_by_name(self, cls):
+        years = self.YEARS.copy()
+        years[[4, 9]] = [1983, 1987]
+        with pytest.raises(ValueError, match=r"duplicate water year.*1983.*1987"):
+            cls(self.FLOWS, years)
+
+    def test_a_historic_peak_in_a_systematic_year_is_refused(self):
+        with pytest.raises(ValueError, match="1995"):
+            Bulletin17C(self.FLOWS, self.YEARS, historical_peaks=[(1995, 9000.0)])
+        with pytest.raises(ValueError, match="1960"):
+            Bulletin17C(self.FLOWS, self.YEARS, historical_peaks=[(1960, 9000.0), (1960, 8000.0)])
+
+    @pytest.mark.parametrize("cls", [Bulletin17C, ExpectedMomentsAlgorithm])
+    def test_negative_flows_are_refused_by_year(self, cls):
+        flows = self.FLOWS.copy()
+        flows[[3, 20]] = [-5.0, -1.0]
+        with pytest.raises(ValueError, match=r"negative.*1983.*2000"):
+            cls(flows, self.YEARS)
+
+    def test_negative_flows_are_refused_by_the_method_of_moments(self):
+        flows = self.FLOWS.copy()
+        flows[3] = -5.0
+        with pytest.raises(ValueError, match="negative"):
+            MethodOfMoments(flows)
+        with pytest.raises(ValueError, match="negative"):
+            Bulletin17C(flows).run_analysis(method="mom")
+
+    def test_a_negative_historic_peak_is_refused(self):
+        with pytest.raises(ValueError, match="1950"):
+            Bulletin17C(self.FLOWS, self.YEARS, historical_peaks=[(1950, -100.0)])
+
+    def test_the_method_of_moments_reports_the_zeros_it_leaves_out(self, caplog):
+        flows = np.concatenate([self.FLOWS, np.zeros(15)])
+        years = np.arange(1980, 2025)
+        plain = Bulletin17C(self.FLOWS, self.YEARS).run_analysis(method="mom")
+        with caplog.at_level(logging.WARNING, logger="flowfreq.bulletin17c"):
+            zeros = Bulletin17C(flows, years).run_analysis(method="mom")
+        assert zeros.n_zeros == 15
+        assert plain.n_zeros == 0
+        np.testing.assert_allclose(zeros.quantiles.flow_cfs, plain.quantiles.flow_cfs)
+        assert any("15 zero-flow" in rec.getMessage() for rec in caplog.records)

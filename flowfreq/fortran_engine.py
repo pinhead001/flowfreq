@@ -218,7 +218,7 @@ def build_emafit_arrays(
     ------
     ValueError
         Mismatched ``peak_flows``/``water_years`` lengths, a duplicate water
-        year, a negative discharge, an invalid interval peak or perception
+        year (a historical peak in a systematic year included), a negative discharge, an invalid interval peak or perception
         threshold, or a year given both an exact and an interval peak.
     """
     flows_arr = np.asarray(peak_flows, dtype=float)
@@ -274,6 +274,11 @@ def build_emafit_arrays(
         flow = float(hist_flow)
         if flow < 0:
             raise ValueError(f"negative historical discharge {flow} for water year {year}")
+        if year in peak_by_year or year in historical_by_year:
+            raise ValueError(
+                f"duplicate water year {year}: each water year takes one peak, "
+                "systematic or historical"
+            )
         historical_by_year[year] = flow
 
     interval_by_year: Dict[int, Tuple[float, float]] = {}

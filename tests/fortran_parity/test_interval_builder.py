@@ -338,3 +338,13 @@ class TestMinimumRows:
     def test_fewer_than_three_rows_raises(self):
         with pytest.raises(ValueError):
             build_emafit_arrays(peak_flows=[100.0, 200.0], water_years=[2000, 2001])
+
+
+def test_a_historical_peak_in_a_systematic_year_is_refused():
+    """It used to replace the systematic peak without a word; the native engine refuses it."""
+    with pytest.raises(ValueError, match="duplicate water year 2001"):
+        build_emafit_arrays(
+            peak_flows=[100.0, 200.0, 300.0],
+            water_years=[2000, 2001, 2002],
+            historical_peaks=[(2001, 900.0)],
+        )

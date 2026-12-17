@@ -19,6 +19,7 @@ from typing import (
     Mapping,
     NamedTuple,
     Optional,
+    Sequence,
     Tuple,
     Union,
     cast,
@@ -301,6 +302,53 @@ def _require_regional_skew_pair(
         )
 
 
+def _require_one_nonnegative_peak_per_year(
+    peak_flows: np.ndarray,
+    water_years: Optional[np.ndarray] = None,
+    historical_peaks: Optional[Sequence[Tuple[int, float]]] = None,
+) -> None:
+    """Refuse negative flows and a water year given more than one peak.
+
+    The native engine used to fit a repeated year twice (the Fortran engine refuses
+    it) and drop a negative flow without a word; peakfq's ``siteQT`` stops on both
+    (``vendor/peakfqr/R/readInputs.R``: "Duplicated water year", "Negative
+    discharge"). Messages name the years, or the positions when there are none.
+    A NaN flow is a missing year and is not checked here.
+    """
+    flows = np.asarray(peak_flows, dtype=float)
+    years: Optional[np.ndarray] = None
+    if water_years is not None and len(water_years) == len(flows):
+        years = np.asarray(water_years, dtype=float).astype(int)
+    negative = flows < 0
+    if np.any(negative):
+        where = (
+            f"water year(s) {years[negative].tolist()}"
+            if years is not None
+            else f"position(s) {np.flatnonzero(negative).tolist()}"
+        )
+        raise ValueError(
+            f"negative peak flow(s) {flows[negative].tolist()} in {where}: a peak cannot "
+            "be negative; correct or remove them"
+        )
+    hist = [(int(y), float(q)) for y, q in (historical_peaks or [])]
+    bad_hist = sorted(y for y, q in hist if q < 0)
+    if bad_hist:
+        raise ValueError(f"negative historical peak flow(s) in water year(s) {bad_hist}")
+    all_years = [y for y, _ in hist]
+    if years is not None:
+        all_years += years[~np.isnan(flows)].tolist()
+        # A year repeated in water_years is a duplicate even where a flow is missing.
+        repeated, counts = np.unique(years, return_counts=True)
+        all_years += repeated[(counts > 1)].tolist()
+    unique, counts = np.unique(np.array(all_years, dtype=int), return_counts=True)
+    duplicates = unique[counts > 1].tolist()
+    if duplicates:
+        raise ValueError(
+            f"duplicate water year(s) {duplicates}: each water year takes one peak, "
+            "systematic or historical"
+        )
+
+
 #: How a fit's confidence limits were computed (``FrequencyResults.ci_method``, and the
 #: ``ci_method`` entry of the limits frame's ``attrs``). The Method of Moments and
 #: Bulletin 17B use the symmetric approximation by design.
@@ -512,6 +560,7 @@ class FloodFrequencyAnalysis(ABC):
         regional_skew_mse: Optional[float] = None,
     ):
         _require_regional_skew_pair(regional_skew, regional_skew_mse, generalized_ok=False)
+        _require_one_nonnegative_peak_per_year(peak_flows)
         self._peak_flows = np.array(peak_flows)
         self._peak_flows = self._peak_flows[~np.isnan(self._peak_flows)]
         self._n_zeros = int(np.sum(self._peak_flows == 0))
@@ -772,6 +821,16 @@ class MethodOfMoments(FloodFrequencyAnalysis):
                 n_conditional,
             )
 
+        if self._n_zeros:
+            logger.warning(
+                "Method of Moments leaves out %d zero-flow year(s) and fits the %d positive "
+                "peak(s) alone; it has no adjustment for them (Bulletin 17B's conditional "
+                "probability is flowfreq.bulletin17b.Bulletin17B). method='ema' keeps zero "
+                "years, as peakfq does.",
+                self._n_zeros,
+                n,
+            )
+
         conditional_log_flows = log_flows[~is_pilf]
         mean_log = np.mean(conditional_log_flows)
         std_log = np.std(conditional_log_flows, ddof=1)
@@ -805,6 +864,7 @@ class MethodOfMoments(FloodFrequencyAnalysis):
             low_outlier_threshold=low_outlier_threshold,
             mgb_critical_value=k_n,
             method=AnalysisMethod.MOM,
+            n_zeros=self._n_zeros,
         )
 
         self._results.quantiles = self.compute_quantiles()
@@ -947,6 +1007,9 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
         interval_peaks: Optional[List[Tuple[int, float, float]]] = None,
         historical_interval_peaks: Optional[List[Tuple[int, float, float]]] = None,
     ):
+        if water_years is not None:
+            _require_whole_years(np.asarray(water_years))
+        _require_one_nonnegative_peak_per_year(peak_flows, water_years, historical_peaks)
         super().__init__(peak_flows, regional_skew, regional_skew_mse)
 
         raw_flows = np.asarray(peak_flows, dtype=float)
@@ -2464,6 +2527,7 @@ class Bulletin17C:
     ):
         if water_years is not None:
             _require_whole_years(np.asarray(water_years))
+        _require_one_nonnegative_peak_per_year(peak_flows, water_years, historical_peaks)
         # A negative MSE (emafitpr's generalized skew) is checked by run_analysis: the
         # Fortran engine takes it, and psf_convert passes it for SkewOpt Generalized.
         _require_regional_skew_pair(regional_skew, regional_skew_mse, generalized_ok=True)
