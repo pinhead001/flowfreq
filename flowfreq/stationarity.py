@@ -82,6 +82,12 @@ class MannKendallResult:
         ``"increasing"``, ``"decreasing"`` or ``"no trend"`` at ``alpha``.
     method : str
         ``"original"`` or ``"hamed_rao"``.
+    variance_factor : float
+        What ``var_s`` was multiplied by for serial correlation: 1 for ``"original"``, the
+        Hamed-Rao ``n / n*`` otherwise -- or 1 when that came out zero or negative, which no
+        variance can be (see ``variance_factor_note``).
+    variance_factor_note : str
+        Empty, or why the Hamed-Rao factor was not applied.
     """
 
     n: int
@@ -92,6 +98,8 @@ class MannKendallResult:
     tau: float
     trend: str
     method: str
+    variance_factor: float = 1.0
+    variance_factor_note: str = ""
 
 
 def _hamed_rao_factor(x: np.ndarray) -> float:
@@ -149,8 +157,21 @@ def mann_kendall(
     _, counts = np.unique(a, return_counts=True)
     ties = float(np.sum(counts * (counts - 1) * (2 * counts + 5)))
     var_s = (n * (n - 1) * (2 * n + 5) - ties) / 18.0
+    factor, note = 1.0, ""
     if method == "hamed_rao":
-        var_s *= max(_hamed_rao_factor(a), 1e-12)
+        raw = _hamed_rao_factor(a)
+        if raw > 0:
+            factor = raw
+        else:
+            # The factor is a sum of sampled autocorrelations and can fall to zero or below
+            # on a short noisy record. Clamped to 1e-12 it shrank var_s to nothing and gave
+            # p ~ 0 on about 1 % of white-noise records. No correction is the honest answer.
+            note = (
+                f"Hamed-Rao variance factor {raw:.3g} is not positive; the uncorrected "
+                "variance was used"
+            )
+            logger.warning("mann_kendall: %s", note)
+        var_s *= factor
     if s > 0:
         z = (s - 1.0) / math.sqrt(var_s)
     elif s < 0:
@@ -168,6 +189,8 @@ def mann_kendall(
         tau=s / (n * (n - 1) / 2.0),
         trend=trend,
         method=method,
+        variance_factor=float(factor),
+        variance_factor_note=note,
     )
 
 
