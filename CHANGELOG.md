@@ -66,6 +66,8 @@ fails without its fix.
   refused rather than read as fewer peaks. `waterdata.request` retries a connection dropped mid-body.
 - **`load_flow_frame`** reads a local-time CSV across a clock change as UTC (it came back as text);
   **`parse_codes`** reads integer peak codes.
+- **Report specifications** save an infinite perception threshold (no upper bound) in a `gaged_ffa` or
+  `b17b_ffa` section as the string `"inf"`; `ReportSession.save` refused it, since strict JSON has no infinity.
 - **Station skew** periods come from the peaks the fit kept, not the regulated peaks it dropped.
 - **Ungaged AEPs** written 0.67 or 0.43 find the published 0.667 or 0.429 (library, Montana, future-flow section).
 - **Report sections** take a deep copy of their options; Markdown figure links are URL-encoded (names with a
