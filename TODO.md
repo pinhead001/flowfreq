@@ -352,7 +352,7 @@ Finished work that used to fill the rest of this file is in `docs/HISTORY.md`: t
       `StreamStatsBadReplyError`, so it does not count toward `BatchBreaker`'s three-failure stop (issue #365).
 - [ ] **An infinite `gaged_ffa` perception threshold cannot be saved.** It is accepted (it means "no upper
       bound"), but `ReportSession.save` cannot write it to JSON; the same as `b17b_ffa` (review P3 #10).
-- [ ] **`_auto_configure_ema_params` derives a historic period even when every historic year is declared** with
+- [x] **`_auto_configure_ema_params` derives a historic period even when every historic year is declared** with
       a threshold of 0.0. The declared thresholds override it for those years, so the fit is right, but
       `EMAParameters` and the perception-thresholds table still show the derived period.
 
