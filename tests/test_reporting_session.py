@@ -89,6 +89,18 @@ class TestAddSection:
         session.add_section("ungaged", TENNESSEE)
         assert session.spec.sections[0].options == build_section("ungaged", TENNESSEE).options
 
+    def test_the_callers_nested_options_are_not_shared(self, session):
+        """A caller that went on to change its peaks dict changed the section already added."""
+        options = {**TENNESSEE, "characteristics": {"DRNAREA": 205.0}}
+        session.add_section("ungaged", options)
+        options["characteristics"]["DRNAREA"] = 120.0
+        assert session.spec.sections[0].options["characteristics"] == {"DRNAREA": 205.0}
+        exponents = {**EXPONENTS, "aeps": list(EXPONENTS["aeps"])}
+        session.add_section("gaged_ffa", GAGE)
+        session.transpose("s2", 150.0, exponents)
+        exponents["aeps"].reverse()
+        assert session.spec.sections[2].options["exponents"]["aeps"] == list(EXPONENTS["aeps"])
+
     def test_position_and_ids(self, session):
         session.add_section("ungaged", TENNESSEE)
         session.add_text("Summary", TEXT)
