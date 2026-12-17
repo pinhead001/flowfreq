@@ -458,7 +458,9 @@ def qppq(
         donor_map: Dict[str, FlowDurationCurve] = donor_curve
         target_map: Dict[str, FlowDurationCurve] = target_curve
         grouping = SNOWMELT_SEASONS if seasons is None else seasons
-        labels = _season_of(donor_daily.index, grouping)
+        # Label the days being transferred, not every row: NaN days were
+        # dropped from ``frame`` and have no flow to label.
+        labels = _season_of(cast(pd.DatetimeIndex, frame.index), grouping)
         absent = set(np.unique(labels)) - set(donor_map)
         if absent:
             raise ValueError(f"no donor curve for season(s) {sorted(absent)}")
@@ -575,8 +577,10 @@ def rank_donors(
     candidates : mapping of str to pd.DataFrame
         Candidate donor records.
     min_concurrent_days : int, optional
-        Candidates with less overlap are returned with NaN scores rather
-        than dropped, so a thin overlap is visible instead of invisible.
+        Concurrent days, both flows positive, that a candidate needs to be
+        scored. Candidates with less overlap are returned with NaN scores
+        and ``sufficient`` False rather than dropped, so a thin overlap is
+        visible instead of invisible; they rank after every scored one.
     flow_column : str, optional
 
     Returns
@@ -584,10 +588,12 @@ def rank_donors(
     pd.DataFrame
         One row per candidate, sorted best-first by Spearman: ``donor``,
         ``n_concurrent``, ``pearson_log``, ``spearman``, ``sufficient``.
+        Empty, with those columns, when there are no candidates.
     """
     if flow_column not in target_daily.columns:
         raise KeyError(f"target_daily has no {flow_column!r} column")
 
+    columns = ["donor", "n_concurrent", "pearson_log", "spearman", "sufficient"]
     target = target_daily[flow_column].dropna()
     rows = []
     for name, frame in candidates.items():
@@ -600,7 +606,8 @@ def rank_donors(
         ).dropna()
         both_positive = joined[(joined["target"] > 0) & (joined["donor"] > 0)]
         n = int(len(both_positive))
-        if n >= 2:
+        sufficient = n >= max(min_concurrent_days, 2)
+        if sufficient:
             log_target = np.log10(both_positive["target"])
             log_donor = np.log10(both_positive["donor"])
             pearson = float(log_target.corr(log_donor))
@@ -616,12 +623,22 @@ def rank_donors(
                 "n_concurrent": n,
                 "pearson_log": pearson,
                 "spearman": spearman,
-                "sufficient": n >= min_concurrent_days,
+                "sufficient": sufficient,
             }
         )
 
+    if not rows:
+        return pd.DataFrame(
+            {
+                "donor": pd.Series(dtype=object),
+                "n_concurrent": pd.Series(dtype=int),
+                "pearson_log": pd.Series(dtype=float),
+                "spearman": pd.Series(dtype=float),
+                "sufficient": pd.Series(dtype=bool),
+            }
+        )
     return (
-        pd.DataFrame(rows)
+        pd.DataFrame(rows, columns=columns)
         .sort_values(["sufficient", "spearman"], ascending=[False, False])
         .reset_index(drop=True)
     )
@@ -735,7 +752,10 @@ def loocv_qppq(
     flow_column : str, optional
     donor_chooser : callable, optional
         ``(withheld_name, withheld_daily, others) -> donor_name``. Defaults
-        to the best Spearman rank from :func:`rank_donors`.
+        to the best Spearman rank from :func:`rank_donors`; a site that no
+        other site overlaps for ``rank_donors``' ``min_concurrent_days`` is
+        logged and left unscored rather than given a donor chosen on a thin
+        overlap.
 
     Returns
     -------
@@ -748,16 +768,26 @@ def loocv_qppq(
 
     def _default_chooser(
         _name: str, withheld: pd.DataFrame, others: Dict[str, pd.DataFrame]
-    ) -> str:
+    ) -> Optional[str]:
         ranked = rank_donors(withheld, others, flow_column=flow_column)
+        if ranked.empty or not bool(ranked.iloc[0]["sufficient"]):
+            return None
         return str(ranked.iloc[0]["donor"])
 
-    chooser = donor_chooser or _default_chooser
+    chooser: Callable[[str, pd.DataFrame, Dict[str, pd.DataFrame]], Optional[str]] = (
+        donor_chooser or _default_chooser
+    )
     rows = []
 
     for name, withheld in sites.items():
         others = {other: frame for other, frame in sites.items() if other != name}
-        donor_name = chooser(name, withheld, others)
+        chosen = chooser(name, withheld, others)
+        if chosen is None:
+            logger.warning(
+                "Site %s: no donor shares enough concurrent days to be ranked; no score.", name
+            )
+            continue
+        donor_name = chosen
         donor_daily = sites[donor_name]
 
         if seasonal:
@@ -849,8 +879,21 @@ def center_of_timing(
     Returns
     -------
     pd.DataFrame
-        Columns ``water_year``, ``n_days``, ``center_of_timing_dowy``
-        (1 = Oct 1), ``complete``.
+        Columns ``water_year``, ``n_days`` (days with a flow),
+        ``center_of_timing_dowy`` (1 = Oct 1), ``complete``.
+
+        The day is read from the dates, so rows need not be in order and a
+        missing day does not move the days after it. The half volume is of
+        the recorded flows. ``complete`` is True only when every day of the
+        water year has a flow; a year with ``min_days`` or more is computed
+        but marked incomplete when any day is missing.
+
+    Raises
+    ------
+    KeyError, TypeError
+        For a missing column or an index that is not dates.
+    ValueError
+        If a date appears more than once, which would count its volume twice.
     """
     from .core import assign_year_label
 
@@ -859,9 +902,20 @@ def center_of_timing(
     if not isinstance(daily_data.index, pd.DatetimeIndex):
         raise TypeError("daily_data must have a DatetimeIndex")
 
-    frame = daily_data[[flow_column]].copy()
-    frame["water_year"] = assign_year_label(daily_data.index, "water")
-    frame = frame.dropna(subset=[flow_column])
+    frame = daily_data[[flow_column]].dropna(subset=[flow_column])
+    dates = cast(pd.DatetimeIndex, frame.index)
+    if dates.tz is not None:
+        dates = dates.tz_localize(None)
+    dates = dates.normalize()
+    if dates.has_duplicates:
+        repeated = sorted({str(d.date()) for d in dates[dates.duplicated()]})
+        raise ValueError(
+            f"daily_data has duplicate dates ({', '.join(repeated[:3])}"
+            f"{', ...' if len(repeated) > 3 else ''}); each day's volume would be counted twice"
+        )
+    frame = pd.DataFrame({flow_column: frame[flow_column].to_numpy(dtype=float)}, index=dates)
+    frame = frame.sort_index()
+    frame["water_year"] = assign_year_label(cast(pd.DatetimeIndex, frame.index), "water")
 
     rows = []
     for year, group in frame.groupby("water_year"):
@@ -870,7 +924,11 @@ def center_of_timing(
         # contract), so int() on it is genuinely safe -- the cast documents that
         # to mypy without disabling checking on the rest of the line.
         water_year = int(cast(Any, year))
+        start = pd.Timestamp(year=water_year - 1, month=10, day=1)
+        days_in_year = (pd.Timestamp(year=water_year, month=10, day=1) - start).days
         flows = group[flow_column].to_numpy(dtype=float)
+        # Day of the water year of each recorded day, from its date.
+        day_of_year = (cast(pd.DatetimeIndex, group.index) - start).days.to_numpy() + 1
         n_days = int(flows.size)
         total = float(flows.sum())
         if n_days < min_days or total <= 0:
@@ -884,14 +942,14 @@ def center_of_timing(
             )
             continue
         cumulative = np.cumsum(flows)
-        # +1 so the first day of the water year is day 1, not day 0.
-        dowy = int(np.searchsorted(cumulative, 0.5 * total) + 1)
+        half = min(int(np.searchsorted(cumulative, 0.5 * total)), n_days - 1)
+        dowy = int(day_of_year[half])
         rows.append(
             {
                 "water_year": water_year,
                 "n_days": n_days,
                 "center_of_timing_dowy": float(dowy),
-                "complete": True,
+                "complete": n_days == days_in_year,
             }
         )
 
