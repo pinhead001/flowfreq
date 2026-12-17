@@ -205,6 +205,32 @@ def _mseg(n: int, skew: float) -> float:
     return float(10.0 ** (a - b * np.log10(n / 10.0)))
 
 
+def _require_whole_years(years: np.ndarray) -> None:
+    """Refuse NaN, infinite or fractional water years.
+
+    A NaN year once sent the record-extent arithmetic into an allocation that grew until
+    the process was stopped.
+    """
+    numeric = np.asarray(years, dtype=float)
+    ok = np.isfinite(numeric)
+    ok[ok] = numeric[ok] == np.round(numeric[ok])
+    if not np.all(ok):
+        raise ValueError(f"water_years must be whole numbers, got {numeric[~ok][:5].tolist()}")
+
+
+#: How a fit's confidence limits were computed (``FrequencyResults.ci_method``, and the
+#: ``ci_method`` entry of the limits frame's ``attrs``). The Method of Moments and
+#: Bulletin 17B use the symmetric approximation by design.
+CI_SYMMETRIC = "symmetric"
+#: EMA: Cohn's asymmetric limits, as peakfq computes them.
+CI_ASYMMETRIC = "asymmetric"
+#: EMA: as peakfq, but a covariance solve stopped at its iteration limit and its last
+#: iterate was used, as peakfq uses it. The limits match peakfq's; treat them with care.
+CI_ASYMMETRIC_UNCONVERGED = "asymmetric (a covariance solve did not converge)"
+#: EMA: the asymmetric computation failed and the symmetric approximation was used. Its
+#: limits and variance differ from peakfq's.
+CI_SYMMETRIC_FALLBACK = "symmetric fallback (the asymmetric computation failed)"
+
 #: ``emafit.f``'s ``momsadj`` floor on the EMA skew (``sk141``): applied to every
 #: iterate of the moment fixed point. Its comment gives the reason: with negative
 #: skew and left-censored data the EMA can otherwise diverge.
@@ -224,6 +250,10 @@ class FloodFrequencyAnalysis(ABC):
         regional_skew: Optional[float] = None,
         regional_skew_mse: Optional[float] = None,
     ):
+        if regional_skew is not None and not np.isfinite(float(regional_skew)):
+            raise ValueError(f"regional_skew must be a finite number, got {regional_skew}")
+        if regional_skew_mse is not None and np.isnan(float(regional_skew_mse)):
+            raise ValueError("regional_skew_mse is NaN")
         self._peak_flows = np.array(peak_flows)
         self._peak_flows = self._peak_flows[~np.isnan(self._peak_flows)]
         self._n_zeros = int(np.sum(self._peak_flows == 0))
@@ -379,7 +409,7 @@ class FloodFrequencyAnalysis(ABC):
         log_lower = log_Q - z_alpha * se_log
         log_upper = log_Q + z_alpha * se_log
 
-        return pd.DataFrame(
+        limits = pd.DataFrame(
             {
                 "aep": aep,
                 "return_period": 1 / aep,
@@ -389,6 +419,8 @@ class FloodFrequencyAnalysis(ABC):
                 "variance_log": var_log,
             }
         )
+        limits.attrs["ci_method"] = CI_SYMMETRIC
+        return limits
 
     def plot_frequency_curve(
         self,
@@ -669,6 +701,7 @@ class MethodOfMoments(FloodFrequencyAnalysis):
 
         self._results.quantiles = self.compute_quantiles()
         self._results.confidence_limits = self.compute_confidence_limits()
+        self._results.ci_method = self._results.confidence_limits.attrs.get("ci_method")
 
         return self._results
 
@@ -816,6 +849,7 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
                     f"peak_flows ({len(raw_flows)}) and water_years ({len(years)}) "
                     "must be the same length"
                 )
+            _require_whole_years(years)
         else:
             end_year = datetime.now().year
             years = np.arange(end_year - len(raw_flows) + 1, end_year + 1)
@@ -2016,6 +2050,7 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
 
         self._results.quantiles = self.compute_quantiles()
         self._results.confidence_limits = self.compute_confidence_limits()
+        self._results.ci_method = self._results.confidence_limits.attrs.get("ci_method")
 
         return self._results
 
@@ -2032,11 +2067,13 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
         eps: float,
         r_g_mse: float,
         at_site_option: str = "ADJE",
-    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """``(ci_low, ci_high, var_yp)`` in log10 space from ``flowfreq._var_emab.var_emab``.
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, str]:
+        """``(ci_low, ci_high, var_yp, ci_method)`` in log10 space from ``var_emab``.
 
         ``var_yp`` is ``cv_yp_syp[:, 0, 0]``, the variance of each log10
-        quantile estimate (``emafit.f``'s ``var_est``).
+        quantile estimate (``emafit.f``'s ``var_est``). ``ci_method`` is
+        :data:`CI_ASYMMETRIC`, or :data:`CI_ASYMMETRIC_UNCONVERGED` when one of
+        its ``mn2mvarb`` solves stopped short of converging, as peakfq's can.
 
         ``@lru_cache`` for the same reason ``_adje_bias_adjustment``/
         ``_detrat_wd`` have one -- this is the most expensive piece in the
@@ -2044,9 +2081,12 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
         ``var_mom``/``mn2mvarb`` solve) and repeated fits of the same
         fixture are common.
         """
+        from flowfreq._mse_ema import solve_log
         from flowfreq._var_emab import var_emab
 
         mc = np.array([mean_log, var_log, skew])
+        solves = solve_log()
+        solves.clear()
         _, cv_yp_syp, cil, cih, _ = var_emab(
             np.array(nobs),
             np.array(tl),
@@ -2057,7 +2097,8 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
             r_g_mse=r_g_mse,
             at_site_option=at_site_option,
         )
-        return cil, cih, np.asarray(cv_yp_syp[:, 0, 0], dtype=float)
+        method = CI_ASYMMETRIC_UNCONVERGED if "newton-unconverged" in solves else CI_ASYMMETRIC
+        return cil, cih, np.asarray(cv_yp_syp[:, 0, 0], dtype=float), method
 
     def compute_confidence_limits(
         self, aep: Optional[np.ndarray] = None, confidence: float = 0.90
@@ -2093,7 +2134,7 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
         # Bound for the closure, where mypy does not carry the assert's narrowing.
         mean_log, var_log = float(self._results.mean_log), float(self._results.std_log) ** 2
 
-        def bounds(g: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        def bounds(g: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray, str]:
             return self._cohn_confidence_bounds(
                 tuple(nobs),
                 tuple(tl),
@@ -2109,14 +2150,16 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
 
         try:
             if abs(skew) > _CI_SKEWMIN:
-                cil, cih, var = bounds(skew)
+                cil, cih, var, method = bounds(skew)
             else:
                 # emafit.f section 4.2 (lines 822-850): for skews close to zero the
                 # Fortran runs var_emab at -skewmin and +skewmin and interpolates
                 # the bounds linearly in skew, preserving mean and variance, rather
                 # than evaluating var_emab at the near-zero skew itself.
-                cil_neg, cih_neg, _ = bounds(-_CI_SKEWMIN)
-                cil_pos, cih_pos, var = bounds(_CI_SKEWMIN)
+                cil_neg, cih_neg, _, method_neg = bounds(-_CI_SKEWMIN)
+                cil_pos, cih_pos, var, method = bounds(_CI_SKEWMIN)
+                if method_neg != CI_ASYMMETRIC:
+                    method = method_neg
                 # var_est is not interpolated: emafit.f overwrites cv_yp_syp with
                 # the second (+skewmin) call and returns that (lines 836-856).
                 wt = (skew + _CI_SKEWMIN) / (2.0 * _CI_SKEWMIN)
@@ -2127,11 +2170,13 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
                 "Cohn asymmetric CI shape (var_emab) failed; using the symmetric approximation",
                 exc_info=True,
             )
+            base.attrs["ci_method"] = CI_SYMMETRIC_FALLBACK
             return base
 
         base["lower_5pct"] = 10.0**cil
         base["upper_5pct"] = 10.0**cih
         base["variance_log"] = var
+        base.attrs["ci_method"] = method
         return base
 
     @property
@@ -2301,6 +2346,12 @@ class Bulletin17C:
         interval_peaks: Optional[List[Tuple[int, float, float]]] = None,
         historical_interval_peaks: Optional[List[Tuple[int, float, float]]] = None,
     ):
+        if water_years is not None:
+            _require_whole_years(np.asarray(water_years))
+        if regional_skew is not None and not np.isfinite(float(regional_skew)):
+            raise ValueError(f"regional_skew must be a finite number, got {regional_skew}")
+        if regional_skew_mse is not None and np.isnan(float(regional_skew_mse)):
+            raise ValueError("regional_skew_mse is NaN")
         self._peak_flows = np.array(peak_flows)
         self._interval_peaks = interval_peaks
         self._historical_interval_peaks = historical_interval_peaks
@@ -2500,7 +2551,15 @@ class Bulletin17C:
 
         from .fortran_engine import quantile_frames
 
-        return quantile_frames(self.fortran_reference(aep, confidence))
+        quantiles, limits = quantile_frames(self.fortran_reference(aep, confidence))
+        if aep is None:
+            return quantiles, limits
+        # Rows in the order asked for, as the native engine returns them.
+        order = [float(a) for a in np.asarray(aep, dtype=float)]
+        return (
+            quantiles.set_index("aep").loc[order].reset_index(),
+            limits.set_index("aep").loc[order].reset_index(),
+        )
 
     def fortran_reference(
         self,
