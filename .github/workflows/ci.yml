@@ -125,7 +125,6 @@ jobs:
   lowest:
     name: Lowest dependencies
     runs-on: ubuntu-latest
-    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -142,24 +141,29 @@ jobs:
 
       # Read from pyproject.toml, not copied here, so the floors this job
       # tests cannot drift from the ones the package declares.
-
-      - name: DIAGNOSE cpu
-        run: lscpu | grep -E "Model name"; grep -o -w -E "avx512f|avx512_bf16|amx_tile" /proc/cpuinfo | sort -u | tr '\n' ' '; echo
-      - name: DIAGNOSE numpy sweep
+      - name: Install the declared floors
         run: |
-          cat > /tmp/probe.py <<'PY'
-          import numpy as np, threadpoolctl, os
-          rng = np.random.default_rng(7)
-          a = rng.normal(size=(40, 40)); a = a @ a.T + 1e-6 * np.eye(40)
-          x = np.linalg.solve(a, np.ones(40))
-          info = [(i["version"], i.get("architecture")) for i in threadpoolctl.threadpool_info() if i["internal_api"] == "openblas"]
-          print(f"numpy {np.__version__} core={os.environ.get('OPENBLAS_CORETYPE','-')} solve_sum={x.sum():.6f} resid={np.abs(a @ x - 1).max():.2e} {info}")
-          PY
-          for v in 1.23.2 1.23.5 1.24.4 1.25.2 1.26.4; do
-            python -m venv /tmp/v$v && /tmp/v$v/bin/pip -q install numpy==$v threadpoolctl
-            /tmp/v$v/bin/python /tmp/probe.py
-            OPENBLAS_CORETYPE=Haswell /tmp/v$v/bin/python /tmp/probe.py
-          done
+          python - > /tmp/floors.txt <<'EOF'
+          import re
+          import tomllib
+
+          with open("pyproject.toml", "rb") as f:
+              project = tomllib.load(f)["project"]
+          extras = project["optional-dependencies"]
+          wanted = {"pytest", "python-docx", "mcp"}
+          tested = [d for d in extras["dev"] if re.match(r"[\w-]+", d).group() in wanted]
+          for dep in project["dependencies"] + tested:
+              name, floor = re.match(r"([\w-]+)\s*>=\s*([\w.]+)", dep).groups()
+              print(f"{name}=={floor}")
+          EOF
+          cat /tmp/floors.txt
+          pip install -r /tmp/floors.txt
+          pip install --no-deps -e .
+
+      # The suite without the one slow test (`make test-quick`); the Fortran
+      # extension is not built here, so its tests skip as in the test job.
+      - name: Test
+        run: make test-quick
 
 
   # tests/fortran_parity/test_live_vs_golden.py is the only thing standing
