@@ -827,3 +827,56 @@ def test_a_historic_period_is_said_to_need_thresholds_in_bulletin_17c():
     assert HISTORY in text and "1897 to 1973" in text
     plain = build_section("b17b_ffa", {"peaks": peaks_spec("example1"), "generalized_skew": 0.6})
     assert HISTORY not in " ".join(text_of(b) for b in plain.blocks)
+
+
+# -- an infinite perception threshold survives save and load ------------------------------
+
+
+def _saved_and_loaded(kind: str, options: Dict[str, Any], tmp_path: Any) -> Tuple[Any, Any, Any]:
+    from flowfreq.reporting import ReportSession
+
+    first = ReportSession("Infinite", output_dir=tmp_path)
+    first.add_section(kind, options)
+    saved = first.save("inf.json")
+    text = (tmp_path / "inf.json").read_text(encoding="utf-8")
+    json.loads(text, parse_constant=lambda c: pytest.fail(f"{c} is not strict JSON"))
+    later = ReportSession(output_dir=tmp_path)
+    later.load("inf.json")
+    return first, later, (saved, text)
+
+
+@pytest.mark.parametrize(
+    "kind, options",
+    [
+        (
+            "b17b_ffa",
+            {
+                **SANDY,
+                "perception_thresholds": [
+                    {"start_year": 1890, "end_year": 1896, "threshold_cfs": math.inf},
+                    {"start_year": 1897, "end_year": 1929, "threshold_cfs": 18000.0},
+                ],
+            },
+        ),
+        (
+            "gaged_ffa",
+            {
+                "peaks": peaks_spec("appendix6_big_sandy"),
+                "station_skew_only": True,
+                "perception_thresholds": [
+                    {"start_year": 1890, "end_year": 1896, "threshold_cfs": math.inf},
+                    {"start_year": 1897, "end_year": 1929, "threshold_cfs": 18000.0},
+                ],
+            },
+        ),
+    ],
+)
+def test_an_infinite_perception_threshold_round_trips_through_save(kind, options, tmp_path):
+    first, later, (_, text) = _saved_and_loaded(kind, options, tmp_path)
+    assert '"threshold_cfs": "inf"' in text
+    rows = later.spec.sections[0].options["perception_thresholds"]
+    assert math.isinf(float(rows[0]["threshold_cfs"]))
+    assert float(rows[1]["threshold_cfs"]) == 18000.0
+    assert later.section_markdown("s1") == first.section_markdown("s1")
+    # The caller's own options still hold the number, not the text.
+    assert options["perception_thresholds"][0]["threshold_cfs"] == math.inf
