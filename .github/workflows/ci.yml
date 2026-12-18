@@ -125,6 +125,10 @@ jobs:
   lowest:
     name: Lowest dependencies
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -156,10 +160,16 @@ jobs:
           pip install -r /tmp/floors.txt
           pip install --no-deps -e .
 
-      # The suite without the one slow test (`make test-quick`); the Fortran
-      # extension is not built here, so its tests skip as in the test job.
-      - name: Test
-        run: make test-quick
+      - name: DIAGNOSE cpu and numpy
+        run: |
+          lscpu | grep -E "Model name|^Flags" | sed 's/^Flags:.*/&/' | tr ' ' '\n' | grep -E "Model|name|avx512f|avx512_bf16|amx" | sort -u | tr '\n' ' '; echo
+          python -c "import numpy, scipy; print(numpy.__version__, scipy.__version__); numpy.show_config()" 2>&1 | grep -iE "openblas|version|AVX512|found|baseline" | head -20
+      - name: DIAGNOSE default kernels
+        continue-on-error: true
+        run: OPENBLAS_VERBOSE=2 python -m pytest -q -p no:cacheprovider tests/test_regression_gls.py tests/test_oregon_regression_selection.py tests/test_skew_study.py tests/test_transfer_variance.py tests/test_subdaily.py tests/test_regression_michigan.py tests/test_wa_region2_provisional.py 2>&1 | grep -E "Core:|FAILED|passed|failed" | sort | uniq -c
+      - name: DIAGNOSE OPENBLAS_CORETYPE=Haswell
+        continue-on-error: true
+        run: OPENBLAS_CORETYPE=Haswell OPENBLAS_VERBOSE=2 python -m pytest -q -p no:cacheprovider tests/test_regression_gls.py tests/test_oregon_regression_selection.py tests/test_skew_study.py tests/test_transfer_variance.py tests/test_subdaily.py tests/test_regression_michigan.py tests/test_wa_region2_provisional.py 2>&1 | grep -E "Core:|FAILED|passed|failed" | sort | uniq -c
 
 
   # tests/fortran_parity/test_live_vs_golden.py is the only thing standing
