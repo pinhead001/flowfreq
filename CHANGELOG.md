@@ -40,6 +40,8 @@ fails without its fix.
   overran `emafitpr`'s arrays and ended the process.
 - **Historic peaks without thresholds**: the engines fitted different records (Big Sandy's 1 % flood 26,380 vs
   28,849 cfs). peakfq has no default; the Fortran paths now refuse, naming the years.
+- **Declared historic years**: when a perception threshold is declared for every historic year, `EMAParameters`
+  and the perception-thresholds table no longer show a derived historic period as well. The fit is unchanged.
 - **Monotone native EMA limits** (`emafit.f:485-491`), independent of the order the AEPs are asked in.
 - **Regional skew MSE**: zero ended the Python process in the Fortran engine (`CHOL33`). The negative MSE
   `psf_convert` passes as `emafitpr`'s generalized-skew encoding still works with `engine="fortran"`.

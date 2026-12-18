@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from flowfreq import ExpectedMomentsAlgorithm
@@ -281,3 +282,54 @@ class TestBackwardCompatibility:
         ema = ExpectedMomentsAlgorithm(_peaks(years), water_years=years)
         assert 1960 not in _by_year(ema)
         assert len(_by_year(ema)) == 29
+
+
+class TestDeclaredHistoricPeriodIsNotDerived:
+    """Historic years all declared with a 0.0 threshold leave nothing to derive.
+
+    The declared thresholds override the derived period for those years, so the
+    fit was always right; ``EMAParameters`` and the thresholds table still
+    showed the derived period.
+    """
+
+    YEARS = np.arange(1950, 1980)
+    HIST = [(1930, 25000.0), (1945, 18000.0)]
+
+    def _fit(self, **kwargs):
+        ema = ExpectedMomentsAlgorithm(
+            _peaks(self.YEARS), water_years=self.YEARS, historical_peaks=self.HIST, **kwargs
+        )
+        return ema, ema.run_analysis()
+
+    def test_ema_params_show_only_what_was_declared(self):
+        ema, _ = self._fit(perception_thresholds={(1930, 1949): 0.0})
+        params = ema._ema_params
+        assert params.historical_start is None
+        assert params.historical_end is None
+        assert params.historical_threshold is None
+        assert ema._undeclared_threshold_years == []
+
+    def test_table_has_no_derived_historical_row(self):
+        ema, _ = self._fit(perception_thresholds={(1930, 1949): 0.0})
+        table = ema.get_perception_thresholds_table()
+        assert "Historical Record" not in set(table["Comments"])
+        assert 25000.0 not in set(table["Low Threshold (cfs)"])
+
+    def test_fit_is_unchanged(self):
+        _, got = self._fit(perception_thresholds={(1930, 1949): 0.0})
+        params = EMAParameters(systematic_start=1950, systematic_end=1979)
+        _, want = self._fit(perception_thresholds={(1930, 1949): 0.0}, ema_params=params)
+        assert got.mean_log == pytest.approx(want.mean_log, rel=1e-12)
+        assert got.std_log == pytest.approx(want.std_log, rel=1e-12)
+        # No regional skew is given, so there is no weighted skew to compare.
+        assert got.skew_weighted is None and want.skew_weighted is None
+        assert got.skew_used == pytest.approx(want.skew_used, rel=1e-12)
+        pd.testing.assert_frame_equal(got.quantiles, want.quantiles, rtol=1e-12)
+        pd.testing.assert_frame_equal(got.confidence_limits, want.confidence_limits, rtol=1e-12)
+
+    def test_partly_declared_record_keeps_the_derived_period(self):
+        ema, _ = self._fit(perception_thresholds={(1930, 1940): 0.0})
+        params = ema._ema_params
+        assert (params.historical_start, params.historical_end) == (1930, 1949)
+        assert params.historical_threshold == 25000.0
+        assert ema._undeclared_threshold_years == list(range(1941, 1950))

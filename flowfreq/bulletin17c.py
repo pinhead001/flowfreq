@@ -1140,10 +1140,21 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
             if hist_end is None:
                 hist_end = max(max(hist_years), sys_start - 1)
             hist_threshold = max(h[1] for h in self._historical_peaks)
-            # No threshold was declared for these years, so this derived period is
-            # the only perception information the builder has for them.
-            self._historical_period_is_perception = True
-            self._historical_period_derived = True
+            declared = {y for s, e in self._threshold_pairs for y in range(s, e + 1)}
+            undeclared = [
+                y
+                for y in range(int(hist_start), int(hist_end) + 1)
+                if y not in recorded_years and y not in declared
+            ]
+            if undeclared:
+                # No threshold was declared for these years, so this derived period
+                # is the only perception information the builder has for them.
+                self._historical_period_is_perception = True
+                self._historical_period_derived = True
+            else:
+                # Every historic year carries a declared threshold, which overrides
+                # the derived period year by year; report only what was declared.
+                hist_start = hist_end = hist_threshold = None
         elif gaps and hist_threshold is None:
             first_gap = gaps[0]
             pre_gap_mask = self._water_years < first_gap
