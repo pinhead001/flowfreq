@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
@@ -158,6 +159,17 @@ class TestServer:
             assert "\n    " not in tool.description, tool.name
         assert chat.instructions() == INSTRUCTIONS
         assert "Every number in the report comes from a tool" in INSTRUCTIONS
+
+    def test_tools_match_the_snapshot(self, chat):
+        """Names, order, descriptions and input schemas are what the snapshot recorded."""
+        path = Path(__file__).parent / "fixtures" / "mcp_tools_snapshot.json"
+        snapshot = json.loads(path.read_text(encoding="utf-8"))
+        listed = {
+            tool.name: {"description": tool.description, "inputSchema": tool.input_schema}
+            for tool in chat.tools()
+        }
+        assert list(listed) == list(snapshot)
+        assert listed == snapshot
 
     def test_arguments_are_typed(self, chat):
         by_name = {tool.name: tool for tool in chat.tools()}

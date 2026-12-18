@@ -25,7 +25,7 @@ import os
 import sys
 import threading
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 try:
     from mcp.server.mcpserver import MCPServer
@@ -258,46 +258,8 @@ def _b17b_options(
     return options
 
 
-def build_server(
-    session: Optional[ReportSession] = None,
-    *,
-    output_dir: Union[str, Path, None] = None,
-) -> MCPServer:
-    """The MCP server: flowfreq's report tools over one report.
-
-    Parameters
-    ----------
-    session : ReportSession, optional
-        The report the tools work on. Defaults to a new, empty one.
-    output_dir : str or Path, optional
-        Where a new session writes; ignored when ``session`` is given. Defaults to
-        :func:`default_report_dir`.
-
-    Returns
-    -------
-    mcp.server.mcpserver.MCPServer
-        Run it with ``server.run("stdio")``.
-
-    Raises
-    ------
-    ImportError
-        On import of this module, when the ``mcp`` package is not installed.
-    """
-    report = (
-        session
-        if session is not None
-        else ReportSession(
-            output_dir=output_dir if output_dir is not None else default_report_dir()
-        )
-    )
-    # Figures are drawn on the server's worker threads and only ever saved. An interactive
-    # backend (TkAgg, the default on Windows) makes a window for each figure, and a Tk window
-    # made off the main thread takes the process down when it is collected.
-    import matplotlib
-
-    matplotlib.use("Agg")
-    server = MCPServer("flowfreq", instructions=INSTRUCTIONS, version=__version__)
-    lock = threading.Lock()
+def _session_tools(report: ReportSession) -> Tuple[Callable[..., Any], ...]:
+    """The tools that find a gage and describe the report."""
 
     def find_gage(
         query: str,
@@ -347,6 +309,16 @@ def build_server(
         return report.set_details(
             title=title, subtitle=subtitle, author=author, project=project, date=date
         )
+
+    return (
+        find_gage,
+        report_outline,
+        set_report_details,
+    )
+
+
+def _gaged_tools(report: ReportSession) -> Tuple[Callable[..., Any], ...]:
+    """The tools that fit a gaged record."""
 
     def run_ffa(
         site_no: Optional[str] = None,
@@ -529,6 +501,15 @@ def build_server(
         if aeps is not None:
             options["aeps"] = list(aeps)
         return report.add_section("b17b_ffa", options, title=title, position=position)
+
+    return (
+        run_ffa,
+        run_b17b_ffa,
+    )
+
+
+def _regional_tools(report: ReportSession) -> Tuple[Callable[..., Any], ...]:
+    """The tools that bring in regional regressions and reference gages."""
 
     def estimate_ungaged(
         state: str,
@@ -831,6 +812,18 @@ def build_server(
             position=position,
         )
 
+    return (
+        estimate_ungaged,
+        estimate_from_characteristics,
+        weight_gage_with_regression,
+        transpose_gage_to_site,
+        check_gage_against_reference,
+    )
+
+
+def _daily_tools(report: ReportSession) -> Tuple[Callable[..., Any], ...]:
+    """The tools that work from a daily record."""
+
     def low_flow_frequency(
         site_no: str,
         n_day: int = 7,
@@ -1006,6 +999,18 @@ def build_server(
             if value:
                 options[name] = value
         return report.add_section("baseflow", options, title=title, position=position)
+
+    return (
+        low_flow_frequency,
+        flow_duration,
+        monthly_statistics,
+        summary_hydrograph,
+        baseflow,
+    )
+
+
+def _other_analysis_tools(report: ReportSession) -> Tuple[Callable[..., Any], ...]:
+    """The remaining analysis tools: future flows, extension, comparison, summary."""
 
     def apply_future_change_factors(
         section_id: str,
@@ -1183,6 +1188,17 @@ def build_server(
             position=position,
         )
 
+    return (
+        apply_future_change_factors,
+        extend_gage_record,
+        compare_estimates,
+        add_site_summary,
+    )
+
+
+def _editing_tools(report: ReportSession) -> Tuple[Callable[..., Any], ...]:
+    """The tools that edit, render, save and load the report."""
+
     def add_text_section(
         title: str, narrative: str, position: Optional[int] = None
     ) -> Dict[str, Any]:
@@ -1241,26 +1257,7 @@ def build_server(
         """
         return report.load(filename)
 
-    tools: Sequence[Callable[..., Any]] = (
-        find_gage,
-        report_outline,
-        set_report_details,
-        run_ffa,
-        run_b17b_ffa,
-        estimate_ungaged,
-        estimate_from_characteristics,
-        weight_gage_with_regression,
-        transpose_gage_to_site,
-        check_gage_against_reference,
-        low_flow_frequency,
-        flow_duration,
-        monthly_statistics,
-        summary_hydrograph,
-        baseflow,
-        apply_future_change_factors,
-        extend_gage_record,
-        compare_estimates,
-        add_site_summary,
+    return (
         add_text_section,
         edit_narrative,
         mark_narrative_reviewed,
@@ -1270,6 +1267,57 @@ def build_server(
         render_report,
         save_report,
         load_report,
+    )
+
+
+def build_server(
+    session: Optional[ReportSession] = None,
+    *,
+    output_dir: Union[str, Path, None] = None,
+) -> MCPServer:
+    """The MCP server: flowfreq's report tools over one report.
+
+    Parameters
+    ----------
+    session : ReportSession, optional
+        The report the tools work on. Defaults to a new, empty one.
+    output_dir : str or Path, optional
+        Where a new session writes; ignored when ``session`` is given. Defaults to
+        :func:`default_report_dir`.
+
+    Returns
+    -------
+    mcp.server.mcpserver.MCPServer
+        Run it with ``server.run("stdio")``.
+
+    Raises
+    ------
+    ImportError
+        On import of this module, when the ``mcp`` package is not installed.
+    """
+    report = (
+        session
+        if session is not None
+        else ReportSession(
+            output_dir=output_dir if output_dir is not None else default_report_dir()
+        )
+    )
+    # Figures are drawn on the server's worker threads and only ever saved. An interactive
+    # backend (TkAgg, the default on Windows) makes a window for each figure, and a Tk window
+    # made off the main thread takes the process down when it is collected.
+    import matplotlib
+
+    matplotlib.use("Agg")
+    server = MCPServer("flowfreq", instructions=INSTRUCTIONS, version=__version__)
+    lock = threading.Lock()
+
+    tools: Sequence[Callable[..., Any]] = (
+        *_session_tools(report),
+        *_gaged_tools(report),
+        *_regional_tools(report),
+        *_daily_tools(report),
+        *_other_analysis_tools(report),
+        *_editing_tools(report),
     )
     for tool in tools:
         server.add_tool(_reported(tool, lock), description=inspect.cleandoc(tool.__doc__ or ""))
