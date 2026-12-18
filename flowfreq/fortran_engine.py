@@ -120,6 +120,7 @@ class EmafitArrays:
 
     @property
     def n(self) -> int:
+        """Number of intervals (rows) in the arrays."""
         return len(self.ql)
 
 

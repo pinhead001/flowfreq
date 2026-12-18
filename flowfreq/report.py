@@ -50,6 +50,7 @@ class HydroReport:
 
     @property
     def figures(self) -> Dict[str, str]:
+        """A copy of the figure paths generated so far, keyed by figure name."""
         return self._figures.copy()
 
     def generate_all_figures(self, output_dir: str = ".") -> Dict[str, str]:

@@ -145,6 +145,7 @@ class RegionGate:
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RegionGate":
+        """Rebuild from the library JSON's dict for it."""
         gate = cls(
             variable=str(d["variable"]),
             minimum=None if d.get("minimum") is None else float(d["minimum"]),
@@ -216,6 +217,7 @@ class RegionLimit:
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RegionLimit":
+        """Rebuild from the library JSON's dict for it."""
         limit = cls(
             variable=str(d["variable"]),
             minimum=None if d.get("minimum") is None else float(d["minimum"]),
@@ -286,6 +288,7 @@ class KnownMiss:
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "KnownMiss":
+        """Rebuild from the library JSON's dict for it."""
         return cls(
             site_no=str(d["site_no"]),
             name=str(d["name"]),
@@ -330,6 +333,7 @@ class RegionSelector:
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RegionSelector":
+        """Rebuild from the library JSON's dict for it."""
         return cls(
             variable=str(d["variable"]),
             values={str(k): str(v) for k, v in d["values"].items()},
@@ -391,6 +395,7 @@ class WeightingCaution:
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "WeightingCaution":
+        """Rebuild from the library JSON's dict for it."""
         limit, below = d.get("aep_at_or_below"), d.get("aep_below")
         return cls(
             regions=tuple(str(c) for c in d["regions"]),
@@ -480,6 +485,7 @@ class MethodGroup:
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "MethodGroup":
+        """Rebuild from the library JSON's dict for it."""
         return cls(
             methods=tuple(str(m) for m in d["methods"]),
             regions={str(k): tuple(str(c) for c in v) for k, v in d["regions"].items()},
@@ -511,6 +517,7 @@ class RegionPreference:
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "RegionPreference":
+        """Rebuild from the library JSON's dict for it."""
         return cls(tiers=[[str(c) for c in t] for t in d["tiers"]], basis=str(d.get("basis") or ""))
 
 
