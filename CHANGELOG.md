@@ -31,6 +31,10 @@ fails without its fix.
   - a regional skew lookup for a state the HUC does not touch (unless their study is shared);
   - a validation comparison that leaves reference values uncompared or NaN, including one that compared nothing.
 
+### Changed
+
+- `validation.benchmarks.format_benchmark_report` returns the benchmark report as text; `print_benchmark_report` is deprecated (it printed from library code).
+
 ### Fixed
 
 - **numpy floor raised to 1.24.1** (was 1.23.2). numpy 1.23.x bundles OpenBLAS 0.3.20, which on CPUs it

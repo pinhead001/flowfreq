@@ -146,11 +146,10 @@ class TestBenchmark:
         assert result.passed is False
         assert result.skew_diffs["skew_at_site"] > bm.skew_tolerance_abs
 
-    def test_the_report_names_no_stale_deviation(self, capsys) -> None:
-        from flowfreq.validation.benchmarks import print_benchmark_report
+    def test_the_report_names_no_stale_deviation(self) -> None:
+        from flowfreq.validation.benchmarks import format_benchmark_report
 
-        print_benchmark_report(run_all_benchmarks())
-        out = capsys.readouterr().out
+        out = format_benchmark_report(run_all_benchmarks())
         assert "known deviation" not in out
         assert "Total: 1/1 passed" in out
 

@@ -16,10 +16,12 @@ from __future__ import annotations
 
 import json
 import logging
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional, Sequence
 
+import click
 import numpy as np
 
 from flowfreq.validation.comparisons import ComparisonResult, FrequencyComparator
@@ -291,31 +293,53 @@ def run_all_benchmarks() -> dict[str, ComparisonResult]:
     return results
 
 
-def print_benchmark_report(results: dict[str, ComparisonResult]) -> None:
-    """Print a formatted report of benchmark results.
+def format_benchmark_report(results: dict[str, ComparisonResult]) -> str:
+    """Format benchmark results as a text report.
 
     Parameters
     ----------
     results : dict[str, ComparisonResult]
         Results from run_all_benchmarks.
+
+    Returns
+    -------
+    str
+        The report, lines joined with newlines.
     """
-    print("\n" + "=" * 60)
-    print("  FlowFreq Benchmark Report")
-    print("=" * 60)
+    lines = ["", "=" * 60, "  FlowFreq Benchmark Report", "=" * 60]
 
     n_pass = sum(1 for r in results.values() if r.passed)
     n_total = len(results)
 
     for name, result in results.items():
         status = "PASS" if result.passed else "FAIL"
-        print(f"\n  [{status}] {name}")
-        print(f"         Max diff: {result.max_diff_pct:.3f}%")
-        print(f"         {result.summary}")
+        lines.append("")
+        lines.append(f"  [{status}] {name}")
+        lines.append(f"         Max diff: {result.max_diff_pct:.3f}%")
+        lines.append(f"         {result.summary}")
         for item in result.not_compared:
-            print(f"         not compared -- {item}")
+            lines.append(f"         not compared -- {item}")
         for param, reason in BENCHMARKS.get(name, Benchmark()).known_deviations.items():
-            print(f"         known deviation, not compared -- {param}: {reason}")
+            lines.append(f"         known deviation, not compared -- {param}: {reason}")
 
-    print("\n" + "-" * 60)
-    print(f"  Total: {n_pass}/{n_total} passed")
-    print("=" * 60 + "\n")
+    lines.extend(["", "-" * 60, f"  Total: {n_pass}/{n_total} passed", "=" * 60, ""])
+    return "\n".join(lines)
+
+
+def print_benchmark_report(results: dict[str, ComparisonResult]) -> None:
+    """Print a formatted report of benchmark results.
+
+    .. deprecated::
+        Use :func:`format_benchmark_report`, which returns the text.
+
+    Parameters
+    ----------
+    results : dict[str, ComparisonResult]
+        Results from run_all_benchmarks.
+    """
+    warnings.warn(
+        "print_benchmark_report is deprecated; use format_benchmark_report",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    click.echo(format_benchmark_report(results))

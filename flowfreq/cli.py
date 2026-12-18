@@ -25,11 +25,11 @@ def cli() -> None:
 @cli.command()
 def validate() -> None:
     """Run validation benchmarks against the reference expectations."""
-    from flowfreq.validation.benchmarks import print_benchmark_report, run_all_benchmarks
+    from flowfreq.validation.benchmarks import format_benchmark_report, run_all_benchmarks
 
     click.echo("Running validation benchmarks...")
     results = run_all_benchmarks()
-    print_benchmark_report(results)
+    click.echo(format_benchmark_report(results))
 
     n_pass = sum(1 for r in results.values() if r.passed)
     n_total = len(results)
