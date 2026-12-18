@@ -83,6 +83,18 @@ class TestCircularHourStatistics:
             mean_hour = float(circular_hour_statistics(hours)["mean_hour"])
             assert 0.0 <= mean_hour < 24.0, f"{hours} gave {mean_hour}"
 
+    @pytest.mark.parametrize("hour", [0.1, 7.3, 13.7, 22.9])
+    @pytest.mark.parametrize("n", [2, 11])
+    def test_identical_hours_have_no_spread_whatever_the_hour(self, hour: float, n: int) -> None:
+        """cos^2 + sin^2 of one angle can round a few ulps below 1, so the
+        resultant length of identical hours came out 1 - 5e-16 and the spread
+        about 1e-7 hours: on this machine for a third of the hours tried, and on
+        CI's runners (numpy 1.23's SIMD cos/sin) even for 16.0."""
+        stats = circular_hour_statistics([hour] * n)
+        assert stats["concentration"] == 1.0
+        assert stats["circular_std_hours"] == 0.0
+        assert stats["mean_hour"] == pytest.approx(hour, abs=1e-12)
+
     def test_identical_hours_give_full_concentration_and_zero_spread(self) -> None:
         stats = circular_hour_statistics([16.0] * 11)
         assert stats["mean_hour"] == pytest.approx(16.0)
