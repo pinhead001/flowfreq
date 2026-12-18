@@ -623,10 +623,13 @@ def test_streamstats_still_lists_the_impervious_codes():
     """The region lists NLCD_IMPERVIOUS_CODES was verified against (2026-10-03)."""
     expect = {"GA": {"LC06IMP", "LC11IMP", "LC19IMP"}, "WY": {"LC16IMP"}, "NV": {"LC21IMP"}}
     for region, codes in expect.items():
-        listed = requests.get(
+        response = requests.get(
             f"https://streamstats.usgs.gov/ss-hydro/v1/basin-characteristics/{region}",
             timeout=60,
-        ).json()
+        )
+        # Status first: a 5xx error page is an outage (skipped), not a JSONDecodeError.
+        response.raise_for_status()
+        listed = response.json()
         assert codes <= {x["code"] for x in listed}
         assert codes <= set(reg.NLCD_IMPERVIOUS_CODES)
 
@@ -639,9 +642,24 @@ def test_current_classification_live(tmp_path):
     except reg.NIDUnavailableError as exc:
         pytest.skip(f"NID unreachable: {exc}")
     assert len(inv.dams) > 80_000
-    c = classify_site(
-        PARLEYS, use_current_nid=True, use_current_impervious=True, nid=inv, mean_flow_cfs=20.0
+    # Delineated here, not inside classify_site: that records a failed delineation as a
+    # reason string and returns no NID fields, so a StreamStats outage surfaced as a
+    # KeyError (live runs of 2026-12-07 and 12-15). Raised here, the outage hook skips it.
+    import flowfreq.streamstats as ss
+
+    region, lat, lon = reg._locate(PARLEYS)
+    watershed = ss.delineate_and_get_characteristics(
+        region, lat, lon, characteristic_codes=["DRNAREA", *reg.NLCD_IMPERVIOUS_CODES]
     )
+    c = classify_site(
+        PARLEYS,
+        use_current_nid=True,
+        use_current_impervious=True,
+        watershed=watershed,
+        nid=inv,
+        mean_flow_cfs=20.0,
+    )
+    assert not c.current["unavailable"], c.current["unavailable"]
     assert c.current["nid_n_dams"] >= 2 and c.current["imperv_year"] == 2011
     assert c.site_class is SiteClass.REGULATED
 

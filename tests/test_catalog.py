@@ -457,16 +457,20 @@ def test_nss_wave2_region_ids_are_live():
 
     tool = _tool()
     for state, ids in tool.NSS_REGION_IDS.items():
-        listed = requests.get(
+        response = requests.get(
             f"https://streamstats.usgs.gov/nssservices/regions/{state}/regressionregions",
             params={"statisticgroups": 2},
             timeout=60,
-        ).json()
+        )
+        # Status first: a 5xx error page is an outage (skipped), not a JSONDecodeError.
+        response.raise_for_status()
+        listed = response.json()
         assert set(ids) <= {r["id"] for r in listed}, state
     # Wyoming's peak regions still carry no geometry (why WY stays blank).
     wy = requests.get(
         f"{tool.NSS_REGRESSION_REGIONS}/746", params={"includeGeometry": "true"}, timeout=60
     )
+    wy.raise_for_status()
     assert not ((wy.json().get("location") or {}).get("geometry"))
 
 
