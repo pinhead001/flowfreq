@@ -14,8 +14,13 @@ from scipy import stats
 
 from flowfreq.core import (
     YEAR_TYPES,
+    EMAParameters,
+    FlowInterval,
     assign_year_label,
     compute_ci_lp3,
+    grubbs_beck_critical_value,
+    log_pearson3_cdf,
+    log_pearson3_pdf,
     log_pearson3_ppf,
     lp3_frequency_factor_peakfq,
     lp3_quantile_peakfq,
@@ -175,3 +180,76 @@ class TestLogPearson3Ppf:
 
     def test_larger_p_gives_larger_flow(self) -> None:
         assert log_pearson3_ppf(0.99, 3.0, 0.25, 0.4) > log_pearson3_ppf(0.9, 3.0, 0.25, 0.4)
+
+
+@pytest.mark.parametrize("skew", [-1.2, -0.3, -0.0011, 0.0011, 0.002, 0.4, 1.5])
+def test_lp3_pdf_matches_scipy_pearson3(skew: float) -> None:
+    mean, std = 3.5, 0.25
+    for log_q in np.linspace(mean - 2 * std, mean + 2 * std, 9):
+        want = stats.pearson3.pdf(log_q, skew, loc=mean, scale=std)
+        assert log_pearson3_pdf(log_q, mean, std, skew) == pytest.approx(want, rel=1e-6, abs=1e-12)
+
+
+def test_lp3_pdf_below_the_switch_is_the_normal_pdf() -> None:
+    # |skew| < 0.001 uses the normal density by design (an O(skew) difference
+    # from Pearson III)
+    for log_q in (3.0, 3.5, 3.9):
+        assert log_pearson3_pdf(log_q, 3.5, 0.25, 0.0005) == pytest.approx(
+            stats.norm.pdf(log_q, 3.5, 0.25), rel=1e-12
+        )
+
+
+@pytest.mark.parametrize(
+    "skew, log_q",
+    [
+        (1.5, 3.5 - 2 * 0.25 / 1.5 - 0.01),
+        (-1.2, 3.5 + 2 * 0.25 / 1.2 + 0.01),
+    ],
+)
+def test_lp3_pdf_is_zero_outside_the_support(skew: float, log_q: float) -> None:
+    assert log_pearson3_pdf(log_q, 3.5, 0.25, skew) == 0.0
+
+
+@pytest.mark.parametrize("skew", [-1.2, -0.3, 0.4])
+def test_lp3_cdf_matches_scipy_pearson3(skew: float) -> None:
+    for x in (1500.0, 3162.0, 6000.0):
+        want = stats.pearson3.cdf(np.log10(x), skew, loc=3.5, scale=0.25)
+        assert log_pearson3_cdf(x, 3.5, 0.25, skew) == pytest.approx(want, rel=1e-6, abs=1e-12)
+
+
+def test_grubbs_beck_interpolates_between_table_rows() -> None:
+    assert grubbs_beck_critical_value(12) == pytest.approx(2.036 + 0.4 * (2.247 - 2.036))
+    assert grubbs_beck_critical_value(5) == 2.036
+    n = 150
+    assert grubbs_beck_critical_value(n) == pytest.approx(
+        -0.9043 + 3.345 * np.sqrt(np.log10(n)) - 0.4046 * np.log10(n)
+    )
+
+
+def test_flow_interval_from_peak_is_an_exact_systematic_value() -> None:
+    iv = FlowInterval.from_peak(1234.0, 1990)
+    assert (iv.lower, iv.upper, iv.year) == (1234.0, 1234.0, 1990)
+    assert iv.is_systematic
+
+
+def test_ema_parameters_year_counts() -> None:
+    p = EMAParameters(
+        systematic_start=1950,
+        systematic_end=1999,
+        historical_start=1900,
+        historical_end=1949,
+    )
+    assert p.systematic_years == 50
+    assert p.historical_years == 50
+    assert EMAParameters(1950, 1999).historical_years == 0
+
+
+def test_lp3_cdf_edges() -> None:
+    assert log_pearson3_cdf(0.0, 3.5, 0.25, 0.4) == 0.0
+    assert log_pearson3_cdf(3162.0, 3.5, 0.25, 0.0005) == pytest.approx(
+        stats.norm.cdf(np.log10(3162.0), 3.5, 0.25)
+    )
+    # outside the support: below the lower bound (positive skew), above the
+    # upper bound (negative skew)
+    assert log_pearson3_cdf(10 ** (3.5 - 2 * 0.25 / 1.5 - 0.01), 3.5, 0.25, 1.5) == 0.0
+    assert log_pearson3_cdf(10 ** (3.5 + 2 * 0.25 / 1.2 + 0.01), 3.5, 0.25, -1.2) == 1.0
