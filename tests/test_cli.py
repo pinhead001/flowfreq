@@ -34,7 +34,7 @@ class TestValidate:
             "site_b": _FakeResult(passed=True),
         }
         monkeypatch.setattr("flowfreq.validation.benchmarks.run_all_benchmarks", lambda: results)
-        monkeypatch.setattr("flowfreq.validation.benchmarks.print_benchmark_report", lambda r: None)
+        monkeypatch.setattr("flowfreq.validation.benchmarks.format_benchmark_report", lambda r: "")
         runner = CliRunner()
         result = runner.invoke(cli, ["validate"])
         assert result.exit_code == 0, result.output
@@ -45,10 +45,21 @@ class TestValidate:
             "site_b": _FakeResult(passed=False),
         }
         monkeypatch.setattr("flowfreq.validation.benchmarks.run_all_benchmarks", lambda: results)
-        monkeypatch.setattr("flowfreq.validation.benchmarks.print_benchmark_report", lambda r: None)
+        monkeypatch.setattr("flowfreq.validation.benchmarks.format_benchmark_report", lambda r: "")
         runner = CliRunner()
         result = runner.invoke(cli, ["validate"])
         assert result.exit_code != 0
+
+
+class TestValidateReport:
+    def test_validate_prints_the_report(self, monkeypatch):
+        results = {"site_a": _FakeResult(passed=True)}
+        monkeypatch.setattr("flowfreq.validation.benchmarks.run_all_benchmarks", lambda: results)
+        monkeypatch.setattr(
+            "flowfreq.validation.benchmarks.format_benchmark_report", lambda r: "REPORT"
+        )
+        result = CliRunner().invoke(cli, ["validate"])
+        assert "REPORT" in result.output
 
 
 class TestBenchmark:
