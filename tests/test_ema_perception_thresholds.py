@@ -321,7 +321,9 @@ class TestDeclaredHistoricPeriodIsNotDerived:
         _, want = self._fit(perception_thresholds={(1930, 1949): 0.0}, ema_params=params)
         assert got.mean_log == pytest.approx(want.mean_log, rel=1e-12)
         assert got.std_log == pytest.approx(want.std_log, rel=1e-12)
-        assert got.skew_weighted == pytest.approx(want.skew_weighted, rel=1e-12)
+        # No regional skew is given, so there is no weighted skew to compare.
+        assert got.skew_weighted is None and want.skew_weighted is None
+        assert got.skew_used == pytest.approx(want.skew_used, rel=1e-12)
         pd.testing.assert_frame_equal(got.quantiles, want.quantiles, rtol=1e-12)
         pd.testing.assert_frame_equal(got.confidence_limits, want.confidence_limits, rtol=1e-12)
 
