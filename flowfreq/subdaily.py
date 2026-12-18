@@ -433,9 +433,15 @@ def circular_hour_statistics(hours: NumericColumn) -> pd.Series:
         # back from atan2 as a hair under zero, and `% (2*pi)` then lifts it to
         # almost exactly 2*pi -- reported as hour 24.0, which is not in [0, 24)
         # and reads as a midnight peak having been missed by a full day.
-        mean_hour = (
-            float(np.arctan2(sin_mean, cos_mean) % (2.0 * np.pi)) * 24.0 / (2.0 * np.pi)
-        ) % 24.0
+        mean_dir = float(np.arctan2(sin_mean, cos_mean))
+        mean_hour = (float(mean_dir % (2.0 * np.pi)) * 24.0 / (2.0 * np.pi)) % 24.0
+        # The resultant length again, as the mean cosine of each value's
+        # deviation from the mean direction (equal to the hypot above in exact
+        # arithmetic). cos^2 + sin^2 of one angle can round a few ulps below 1,
+        # so the hypot put identical hours at r = 1 - 5e-16 and a spread of
+        # 1e-7 hours; here their deviations are ~1e-16 and cos of those is 1.0.
+        # The larger of the two keeps a near-zero r from rounding to <= 0.
+        r = float(min(max(np.mean(np.cos(theta - mean_dir)), r), 1.0))
         # Branched rather than clamped, for the same reason as the clamp
         # above plus one more: at r == 1, -2*log(r) is -0.0, and sqrt(-0.0)
         # is -0.0, so perfectly consistent timing would report a *negative*
