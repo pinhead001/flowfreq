@@ -673,6 +673,8 @@ Phase A / Wave entries below.
       Revision)", is marked temporarily unavailable and lists no files (ScienceBase, last
       updated 2026-11-09).
       Re-checked 2026-11-24: still not in the Warehouse.
+      Re-checked 2026-12-18: still not in the Warehouse; the data release is still "(Under Revision)"
+      with no files (ScienceBase, last updated 2026-11-09).
 - [x] **Future flow (#36)**: closed by the owner on 2026-10-31; was kept open (decided 2026-10-11). No state tabulates per-AEP
       factors. The issue stays open for WDFW-style per-site tools rather than closing on
       the survey.
