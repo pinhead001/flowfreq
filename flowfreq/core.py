@@ -564,20 +564,15 @@ def log_pearson3_pdf(log_q: float, mean: float, std: float, skew: float) -> floa
     if abs(skew) < 0.001:
         z = (log_q - mean) / std
         return np.exp(-(z**2) / 2) / (std * np.sqrt(2 * np.pi))
-    else:
-        alpha = 4 / skew**2
-        beta = std * abs(skew) / 2
-        xi = mean - 2 * std / skew
-        if skew > 0:
-            y = (log_q - xi) / beta
-            if y <= 0:
-                return 0.0
-            return y ** (alpha - 1) * np.exp(-y) / (beta * np.exp(gammaln(alpha)))
-        else:
-            y = (xi - log_q) / beta
-            if y <= 0:
-                return 0.0
-            return y ** (alpha - 1) * np.exp(-y) / (beta * np.exp(gammaln(alpha)))
+    alpha = 4 / skew**2
+    beta = std * abs(skew) / 2
+    xi = mean - 2 * std / skew
+    y = (log_q - xi) / beta if skew > 0 else (xi - log_q) / beta
+    if y <= 0:
+        return 0.0
+    # Log space: alpha reaches 1e6 just above the |skew| switch, where
+    # y ** (alpha - 1) and exp(gammaln(alpha)) each overflow.
+    return float(np.exp((alpha - 1) * np.log(y) - y - gammaln(alpha) - np.log(beta)))
 
 
 # =============================================================================

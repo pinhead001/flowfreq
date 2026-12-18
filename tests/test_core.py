@@ -182,24 +182,7 @@ class TestLogPearson3Ppf:
         assert log_pearson3_ppf(0.99, 3.0, 0.25, 0.4) > log_pearson3_ppf(0.9, 3.0, 0.25, 0.4)
 
 
-@pytest.mark.parametrize(
-    "skew",
-    [
-        -1.2,
-        -0.3,
-        pytest.param(
-            0.002,
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="log_pearson3_pdf overflows to NaN just above the 0.001 "
-                "switch: alpha = 4/skew**2 = 1e6, so y ** (alpha - 1) and "
-                "exp(gammaln(alpha)) are evaluated separately in float64",
-            ),
-        ),
-        0.4,
-        1.5,
-    ],
-)
+@pytest.mark.parametrize("skew", [-1.2, -0.3, -0.0011, 0.0011, 0.002, 0.4, 1.5])
 def test_lp3_pdf_matches_scipy_pearson3(skew: float) -> None:
     mean, std = 3.5, 0.25
     for log_q in np.linspace(mean - 2 * std, mean + 2 * std, 9):
