@@ -141,6 +141,9 @@ jobs:
 
       # Read from pyproject.toml, not copied here, so the floors this job
       # tests cannot drift from the ones the package declares.
+      - name: DIAGNOSE cpu
+        run: lscpu | grep "Model name"
+
       - name: Install the declared floors
         run: |
           python - > /tmp/floors.txt <<'EOF'
