@@ -128,8 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-        blas_threads: ['default', '1']
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -161,11 +160,25 @@ jobs:
           pip install -r /tmp/floors.txt
           pip install --no-deps -e .
 
-      - name: DIAGNOSE full suite
+      - name: DIAGNOSE cpu
+        run: lscpu | grep -E "Model name|Vendor ID"; grep -o -w -E "avx512f|avx512_vnni|avx512_bf16|amx_tile" /proc/cpuinfo | sort -u | tr '\n' ' '; echo
+      - name: DIAGNOSE oregon alone and after slices
+        continue-on-error: true
         run: |
-          if [ "${{ matrix.blas_threads }}" = "1" ]; then export OPENBLAS_NUM_THREADS=1; fi
-          echo "OPENBLAS_NUM_THREADS=${OPENBLAS_NUM_THREADS:-unset} nproc=$(nproc)"
-          make test-quick 2>&1 | grep -E "FAILED|passed|failed" | cut -c1-220
+          O=tests/test_oregon_regression_selection.py
+          q() { python -m pytest -q -p no:cacheprovider -m "not slow" "$@" 2>&1 | grep -E "^=+ .*(passed|failed)" ; }
+          echo "alone:"; q $O
+          echo "a-c:"; q $(ls tests/test_[a-c]*.py) $O
+          echo "d-l:"; q $(ls tests/test_[d-l]*.py) $O
+          echo "m-n:"; q $(ls tests/test_[m-n]*.py) $O
+      - name: DIAGNOSE full suite detail
+        continue-on-error: true
+        run: |
+          python -m pytest tests/ -q -p no:cacheprovider -m "not slow" -rf --tb=short -W default 2>&1 > /tmp/full.log
+          grep -E "^=+ .*(passed|failed)" /tmp/full.log
+          grep -n -E "^_+ test_select_multi_finds_the_signal" -A40 /tmp/full.log | head -60
+          echo "---- warnings summary (oregon/gls/regression):"
+          sed -n '/warnings summary/,/short test summary/p' /tmp/full.log | grep -E -A4 "oregon|regression_gls|skew_study" | head -60
 
 
   # tests/fortran_parity/test_live_vs_golden.py is the only thing standing
