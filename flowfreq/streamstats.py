@@ -274,10 +274,12 @@ class SnapResult:
     distance_m: float
 
     def to_dict(self) -> Dict[str, Any]:
+        """This record as a JSON-ready dict."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "SnapResult":
+        """Rebuild from :meth:`to_dict`'s output."""
         return cls(**data)
 
 
@@ -298,10 +300,12 @@ class Characteristic:
     msg: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
+        """This record as a JSON-ready dict."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "Characteristic":
+        """Rebuild from :meth:`to_dict`'s output."""
         return cls(**data)
 
 
@@ -320,10 +324,12 @@ class Provenance:
     server_used: str
 
     def to_dict(self) -> Dict[str, Any]:
+        """This record as a JSON-ready dict."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "Provenance":
+        """Rebuild from :meth:`to_dict`'s output."""
         return cls(**data)
 
 
@@ -379,6 +385,7 @@ class WatershedCharacteristics:
         return code in self.characteristics
 
     def to_dict(self) -> Dict[str, Any]:
+        """This record as a JSON-ready dict."""
         return {
             "region": self.region,
             "snap": self.snap.to_dict(),
@@ -392,6 +399,7 @@ class WatershedCharacteristics:
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "WatershedCharacteristics":
+        """Rebuild from :meth:`to_dict`'s output."""
         provenance = data.get("provenance")
         return cls(
             region=data["region"],
@@ -449,10 +457,16 @@ class StreamStatsCache:
                 self._data = {}
 
     def get(self, key: str) -> Optional[Dict[str, Any]]:
+        """The stored entry for *key*, or None when there is none."""
         with self._lock:
             return self._data.get(key)
 
     def set(self, key: str, value: Dict[str, Any]) -> None:
+        """Store *value* under *key* and rewrite the cache file atomically.
+
+        The entry is kept in memory only once the file is written, so a value that cannot be
+        serialized or written leaves the cache as it was.
+        """
         with self._lock:
             # Committed to memory only once it is on disk, so an entry that
             # cannot be serialized or written never stays behind to fail every
@@ -1484,14 +1498,37 @@ class BatchBreaker:
         self.reason: Optional[str] = None
 
     def check(self) -> None:
+        """Raise if the batch has stopped.
+
+        Raises
+        ------
+        StreamStatsTransportError
+            ``not attempted: ...`` when :attr:`reason` is set, so the point sends nothing.
+        """
         if self.reason is not None:
             raise StreamStatsTransportError(f"not attempted: the batch stopped ({self.reason})")
 
     @property
     def stopped(self) -> bool:
+        """True once the batch has stopped; :attr:`reason` says why."""
         return self.reason is not None
 
     def record(self, exc: Optional[BaseException], *, contacted: bool = True) -> None:
+        """Record the outcome of one point's service calls.
+
+        A refusal (403 or 429) stops the batch at once. A transport failure or a bad reply
+        extends the streak of service failures, which stops it at
+        :data:`BATCH_MAX_CONSECUTIVE_FAILURES`. A success, or a point's own fault such as an
+        unsnappable point, resets the streak when the service was contacted.
+
+        Parameters
+        ----------
+        exc : BaseException or None
+            The exception the point ended with, or None when it succeeded.
+        contacted : bool, default True
+            False when the point was answered from the cache and sent nothing, so it says
+            nothing about the service and leaves the streak alone.
+        """
         with self._lock:
             if exc is None:
                 if contacted:
@@ -1679,10 +1716,12 @@ class RegressionCitation:
     last_year_of_data: Optional[int] = None
 
     def to_dict(self) -> Dict[str, Any]:
+        """This record as a JSON-ready dict."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "RegressionCitation":
+        """Rebuild from :meth:`to_dict`'s output."""
         return cls(**data)
 
 
@@ -1721,10 +1760,12 @@ class FlowStatisticEstimate:
     standard_error_code: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
+        """This record as a JSON-ready dict."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "FlowStatisticEstimate":
+        """Rebuild from :meth:`to_dict`'s output."""
         return cls(**data)
 
 
@@ -1762,6 +1803,7 @@ class RegionFlowEstimates:
         return code in self.estimates
 
     def to_dict(self) -> Dict[str, Any]:
+        """This record as a JSON-ready dict."""
         return {
             "region_code": self.region_code,
             "region_name": self.region_name,
@@ -1776,6 +1818,7 @@ class RegionFlowEstimates:
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "RegionFlowEstimates":
+        """Rebuild from :meth:`to_dict`'s output."""
         citation = data.get("citation")
         return cls(
             region_code=data["region_code"],
@@ -1813,10 +1856,12 @@ class RegressionRegionLocation:
     citation_id: Optional[int] = None
 
     def to_dict(self) -> Dict[str, Any]:
+        """This record as a JSON-ready dict."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "RegressionRegionLocation":
+        """Rebuild from :meth:`to_dict`'s output."""
         return cls(**data)
 
 

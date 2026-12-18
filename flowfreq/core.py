@@ -182,14 +182,17 @@ class FlowInterval:
 
     @property
     def is_censored(self) -> bool:
+        """True when the interval has width: ``lower`` differs from ``upper``."""
         return self.lower != self.upper
 
     @property
     def is_systematic(self) -> bool:
+        """True for a systematic-record interval (not a historical one)."""
         return not self.is_historical
 
     @classmethod
     def from_peak(cls, flow: float, year: int) -> FlowInterval:
+        """An observed systematic peak *flow* (cfs) in water *year*."""
         return cls(lower=flow, upper=flow, year=year)
 
     @classmethod
@@ -201,6 +204,9 @@ class FlowInterval:
         perception_threshold: float = 0.0,
         perception_upper: float = FLOW_QMAX,
     ) -> FlowInterval:
+        """A censored interval from *lower* to *upper* (cfs) in water *year*, with its
+        perception-threshold pair.
+        """
         return cls(
             lower=lower,
             upper=upper,
@@ -217,6 +223,9 @@ class FlowInterval:
         perception_threshold: float,
         perception_upper: float = FLOW_QMAX,
     ) -> FlowInterval:
+        """An observed historical peak *flow* (cfs) in water *year*, with its perception-threshold
+        pair.
+        """
         return cls(
             lower=flow,
             upper=flow,
@@ -249,10 +258,12 @@ class EMAParameters:
 
     @property
     def systematic_years(self) -> int:
+        """Length of the systematic record, in years, end points included."""
         return self.systematic_end - self.systematic_start + 1
 
     @property
     def historical_years(self) -> int:
+        """Length of the historical period, in years, end points included; 0 when it is not set."""
         if self.historical_start and self.historical_end:
             return self.historical_end - self.historical_start + 1
         return 0

@@ -391,6 +391,7 @@ class LowFlowFrequency:
 
     @property
     def results(self) -> Optional[LowFlowResults]:
+        """The fitted results, or None before :meth:`run_analysis`."""
         return self._results
 
     def run_analysis(self) -> LowFlowResults:

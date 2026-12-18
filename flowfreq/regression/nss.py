@@ -343,6 +343,7 @@ class ParsedEquation:
         )
 
     def to_dict(self) -> Dict[str, object]:
+        """This equation as a JSON-ready dict."""
         return {
             "intercept": self.intercept,
             "variables": [v.to_dict() for v in self.variables()],
@@ -782,6 +783,7 @@ class ParsedConstant:
         return tuple(Variable(code=k, transform="log10") for k in self.codes)
 
     def to_dict(self) -> Dict[str, object]:
+        """This constant as a JSON-ready dict."""
         return {
             "form": "constant",
             "constant_cfs": self.value,

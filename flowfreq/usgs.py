@@ -293,10 +293,12 @@ class USGSgage:
 
     @property
     def site_no(self) -> str:
+        """The normalized USGS site number."""
         return self._site_no
 
     @property
     def site_name(self) -> Optional[str]:
+        """The station name, or None until set or fetched."""
         return self._site_name
 
     @site_name.setter
@@ -305,6 +307,7 @@ class USGSgage:
 
     @property
     def drainage_area(self) -> Optional[float]:
+        """Drainage area in square miles, or None until set or fetched."""
         return self._drainage_area
 
     @drainage_area.setter
@@ -313,6 +316,7 @@ class USGSgage:
 
     @property
     def daily_data(self) -> Optional[pd.DataFrame]:
+        """The most recently downloaded daily-values frame, or None."""
         return self._daily_data
 
     @daily_data.setter
@@ -321,6 +325,7 @@ class USGSgage:
 
     @property
     def peak_data(self) -> Optional[pd.DataFrame]:
+        """The most recently downloaded annual-peak frame, or None."""
         return self._peak_data
 
     @peak_data.setter
@@ -329,10 +334,12 @@ class USGSgage:
 
     @property
     def daily_por_start(self) -> Optional[str]:
+        """First date of the daily-discharge record (YYYY-MM-DD), if known."""
         return self._daily_por_start
 
     @property
     def daily_por_end(self) -> Optional[str]:
+        """Last date of the daily-discharge record (YYYY-MM-DD), if known."""
         return self._daily_por_end
 
     @property
@@ -399,6 +406,7 @@ class USGSgage:
 
     @cached_property
     def period_of_record(self) -> Optional[Tuple[int, int]]:
+        """First and last water year of the peak record, or None before peaks are loaded."""
         if self._peak_data is not None:
             return (
                 int(self._peak_data["water_year"].min()),

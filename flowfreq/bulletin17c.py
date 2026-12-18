@@ -572,22 +572,33 @@ class FloodFrequencyAnalysis(ABC):
 
     @property
     def n(self) -> int:
+        """Number of peaks in the record (cleaned of NaN and zeros)."""
         return len(self._peak_flows)
 
     @property
     def peak_flows(self) -> np.ndarray:
+        """A copy of the peak flows used, in cfs."""
         return self._peak_flows.copy()
 
     @cached_property
     def log_flows(self) -> np.ndarray:
+        """The peak flows as base-10 logarithms."""
         return np.log10(self._peak_flows)
 
     @property
     def results(self) -> Optional[FrequencyResults]:
+        """The fitted results, or None before :meth:`run_analysis`."""
         return self._results
 
     @abstractmethod
     def run_analysis(self) -> FrequencyResults:
+        """Fit the distribution to the record.
+
+        Returns
+        -------
+        FrequencyResults
+            The fit, also kept as :attr:`results`.
+        """
         pass
 
     def _compute_weighted_skew(
@@ -2467,6 +2478,7 @@ class ExpectedMomentsAlgorithm(FloodFrequencyAnalysis):
 
     @property
     def intervals(self) -> List[FlowInterval]:
+        """A copy of the flow intervals the EMA fit used."""
         return self._intervals.copy()
 
     def get_perception_thresholds_table(self) -> pd.DataFrame:
@@ -2662,50 +2674,64 @@ class Bulletin17C:
 
     @property
     def results(self) -> Optional[FrequencyResults]:
+        """The fitted results, or None before :meth:`run_analysis`."""
         return self._results
 
     @property
     def quantiles(self) -> Optional[pd.DataFrame]:
+        """The fitted quantile table, or None before :meth:`run_analysis`."""
         return self._results.quantiles if self._results else None
 
     @property
     def confidence_limits(self) -> Optional[pd.DataFrame]:
+        """The fitted confidence-limit table, or None before :meth:`run_analysis`."""
         return self._results.confidence_limits if self._results else None
 
     @property
     def n(self) -> int:
+        """Number of peaks in the record as given."""
         return len(self._peak_flows)
 
     @property
     def mean_log(self) -> Optional[float]:
+        """Mean of the log10 flows, or None before :meth:`run_analysis`."""
         return self._results.mean_log if self._results else None
 
     @property
     def std_log(self) -> Optional[float]:
+        """Standard deviation of the log10 flows, or None before :meth:`run_analysis`."""
         return self._results.std_log if self._results else None
 
     @property
     def skew_station(self) -> Optional[float]:
+        """The station's skew, before weighting (None before a fit)."""
         return self._results.skew_station if self._results else None
 
     @property
     def skew_weighted(self) -> Optional[float]:
+        """The skew weighted with the regional skew, or None without one or before a fit."""
         return self._results.skew_weighted if self._results else None
 
     @property
     def skew_used(self) -> Optional[float]:
+        """The skew the quantiles use: weighted when a regional skew was supplied, else the
+        station's (None before a fit).
+        """
         return self._results.skew_used if self._results else None
 
     @property
     def low_outlier_threshold(self) -> Optional[float]:
+        """The low-outlier threshold in cfs, or None before a fit."""
         return self._results.low_outlier_threshold if self._results else None
 
     @property
     def n_low_outliers(self) -> Optional[int]:
+        """Number of low-outlier rows as peakfq's ``gbnlow`` counts them (None before a fit)."""
         return self._results.n_low_outliers if self._results else None
 
     @property
     def n_mgbt_outliers(self) -> Optional[int]:
+        """Number of peaks the multiple Grubbs-Beck test flagged (None before a fit)."""
         return self._results.n_mgbt_outliers if self._results else None
 
     def run_analysis(
@@ -2804,6 +2830,23 @@ class Bulletin17C:
         return self._results
 
     def compute_quantiles(self, aep: Optional[np.ndarray] = None) -> pd.DataFrame:
+        """Flood quantiles at the requested exceedance probabilities.
+
+        Runs the analysis first when it has not been run. With ``engine="fortran"`` this
+        re-invokes ``emafitpr`` at *aep*; otherwise it applies K factors to the fitted moments.
+
+        Parameters
+        ----------
+        aep : ndarray, optional
+            Annual exceedance probabilities (0 to 1). Defaults to the analyzer's
+            ``STANDARD_AEP``.
+
+        Returns
+        -------
+        pandas.DataFrame
+            One row per AEP: ``aep``, ``return_period`` and ``flow_cfs`` (cfs), plus the
+            engine's own columns such as ``log_flow`` (log10 cfs) and ``K_factor``.
+        """
         if self._engine == "fortran":
             return self._fortran_quantiles(aep)[0]
         if self._analyzer is None:
@@ -2814,6 +2857,24 @@ class Bulletin17C:
     def compute_confidence_limits(
         self, aep: Optional[np.ndarray] = None, confidence: float = 0.90
     ) -> pd.DataFrame:
+        """Confidence limits on the flood quantiles.
+
+        Runs the analysis first when it has not been run. With ``engine="fortran"`` this
+        re-invokes ``emafitpr`` at *aep* and *confidence*.
+
+        Parameters
+        ----------
+        aep : ndarray, optional
+            Annual exceedance probabilities (0 to 1). Defaults to the analyzer's
+            ``STANDARD_AEP``.
+        confidence : float, default 0.90
+            Two-sided confidence level of the limits.
+
+        Returns
+        -------
+        pandas.DataFrame
+            One row per AEP with the lower and upper limits in cfs.
+        """
         if self._engine == "fortran":
             return self._fortran_quantiles(aep, confidence)[1]
         if self._analyzer is None:
