@@ -52,11 +52,17 @@ dependencies = [
     # needs newer ones: on pandas 1.5.0 and scipy 1.9.2 run_ffa raised
     # AttributeError ('SpearmanrResult' object has no attribute 'statistic',
     # stationarity.py; scipy 1.10) and the regime metrics TypeError
-    # (groupby.apply(include_groups=False), regime.py; pandas 2.2). numpy stays:
-    # pandas 2.2.0 itself asks for numpy>=1.23.2 on Python 3.11. The CI job
-    # `Lowest dependencies` installs exactly these floors, so the next one that
-    # goes stale fails there.
-    "numpy>=1.23.2",
+    # (groupby.apply(include_groups=False), regime.py; pandas 2.2). numpy was
+    # raised from 1.23.2 (the floor pandas 2.2.0 asks for on Python 3.11) to
+    # 1.24.1: numpy 1.23.x bundles OpenBLAS 0.3.20, whose kernels for CPUs it
+    # takes for Cooperlake (AMD EPYC 9V45/9V74, some GitHub runners) solve a
+    # plain linear system wrong, and every GLS fit went wrong with it. 1.24
+    # bundles OpenBLAS 0.3.21, correct there (tests/test_linear_algebra_backend.py);
+    # 1.24.0 itself is passed over because its np.ma.masked_invalid refuses the
+    # object arrays matplotlib's fill_between hands it for dates (fixed in 1.24.1).
+    # The CI job `Lowest dependencies` installs exactly these floors, so the
+    # next one that goes stale fails there.
+    "numpy>=1.24.1",
     "pandas>=2.2",
     "matplotlib>=3.6.1",
     "scipy>=1.10",

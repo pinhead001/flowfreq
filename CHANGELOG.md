@@ -33,6 +33,13 @@ fails without its fix.
 
 ### Fixed
 
+- **numpy floor raised to 1.24.1** (was 1.23.2). numpy 1.23.x bundles OpenBLAS 0.3.20, which on CPUs it
+  identifies as Cooperlake (AMD EPYC 9V45 and 9V74 among them) returns a wrong `np.linalg.solve`, and with it
+  wrong GLS regressions, skew studies and transfer variances, with no error. It failed fifteen tests in the
+  `Lowest dependencies` CI job on those runners only. numpy 1.24 bundles OpenBLAS 0.3.21, which is correct
+  there; 1.24.0 is passed over because its `np.ma.masked_invalid` breaks matplotlib's `fill_between` on
+  dates. `tests/test_linear_algebra_backend.py` names the cause if such a backend is installed again.
+
 - **Sub-daily peak timing** (`subdaily.circular_hour_statistics`): peaks all at the same hour have
   concentration 1 and circular spread 0 whatever the hour. Rounding in the resultant length left a spread of
   ~1e-7 hours for about a third of hours, which failed the lowest-dependencies CI job on some runner CPUs.
