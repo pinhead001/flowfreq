@@ -48,7 +48,14 @@ dependencies = [
     # fail. These are each package's first release with a cp311 wheel;
     # verified with `pip download --python-version {3.11,3.12,3.13,3.14}
     # --only-binary=:all:` against each floor, resolving cleanly on all four.
-    "numpy>=1.23.2",
+    # numpy>=1.24.1, not 1.23.2: numpy 1.23.x bundles OpenBLAS 0.3.20, whose
+    # kernels for CPUs it takes for Cooperlake (AMD EPYC 9V45/9V74 among them)
+    # solve a plain linear system wrong, and every GLS fit went wrong with it.
+    # 1.24 bundles OpenBLAS 0.3.21, correct there
+    # (tests/test_linear_algebra_backend.py); 1.24.0 itself is passed over
+    # because its np.ma.masked_invalid refuses the object arrays matplotlib's
+    # fill_between hands it for dates (fixed in 1.24.1).
+    "numpy>=1.24.1",
     "pandas>=1.5.0",
     "matplotlib>=3.6.1",
     "scipy>=1.9.2",
