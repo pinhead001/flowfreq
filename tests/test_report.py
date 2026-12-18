@@ -88,10 +88,10 @@ def report(analysis_mom):
 
 class TestConstruction:
     def test_accepts_a_bulletin17c_facade(self, analysis_mom):
-        """Bulletin17C is a facade; the report has to unwrap its analyzer."""
+        """Bulletin17C is kept whole: a Fortran fit has no native analyzer to unwrap."""
         rep = HydroReport(StubGage(), analysis_mom)
         assert rep._results is analysis_mom.results
-        assert rep._analysis is analysis_mom._analyzer
+        assert rep._analysis is analysis_mom
 
     def test_accepts_the_underlying_analysis_directly(self, analysis_mom):
         inner = analysis_mom._analyzer
@@ -258,6 +258,44 @@ class TestFigures:
         """It comes from the analysis, not the gage, so it is never skipped."""
         figs = HydroReport(StubGage(), analysis_mom).generate_all_figures(str(tmp_path))
         assert "frequency_curve" in figs
+
+    def test_frequency_curve_after_a_fortran_fit(self, monkeypatch, tmp_path):
+        """A facade fitted with ``engine="fortran"`` has no native analyzer.
+
+        The report used to plot through ``analysis._analyzer`` and so failed on an
+        assert. It draws through the facade now, which plots the Fortran fit and
+        leaves its results as they were. The Fortran call is replaced, so this runs
+        with or without the extension.
+        """
+        import dataclasses
+
+        from flowfreq import fortran_engine
+
+        years = np.array(sorted(SYSTEMATIC_PEAKS))
+        flows = np.array([SYSTEMATIC_PEAKS[y] for y in years], dtype=float)
+        native = Bulletin17C(flows, years).run_analysis()
+        fitted = dataclasses.replace(native, mean_log=native.mean_log + 0.01)
+        monkeypatch.setattr(
+            fortran_engine, "run_fortran_ema", lambda *a, **k: (fitted, "ref", "arrays")
+        )
+        b = Bulletin17C(flows, years)
+        b.run_analysis(engine="fortran")
+
+        def fake_limits(aep=None, confidence=0.90):
+            aep = np.asarray(aep, dtype=float)
+            flow = 1000.0 / aep
+            limits = pd.DataFrame(
+                {"aep": aep, "flow_cfs": flow, "lower_5pct": 0.5 * flow, "upper_5pct": 2 * flow}
+            )
+            return limits.drop(columns="lower_5pct"), limits
+
+        monkeypatch.setattr(b, "_fortran_quantiles", fake_limits)
+
+        figs = HydroReport(StubGage(), b).generate_all_figures(str(tmp_path))
+
+        assert (tmp_path / "fig4_frequency_curve.png").is_file()
+        assert "frequency_curve" in figs
+        assert b.results is fitted and b._analyzer is None
 
     def test_generate_all_figures_returns_the_live_dict(self, report, tmp_path):
         """Documents an inconsistency rather than asserting it is right.
