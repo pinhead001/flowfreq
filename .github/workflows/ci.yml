@@ -129,8 +129,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-        coretype: ['', Haswell]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -143,39 +142,24 @@ jobs:
 
       # Read from pyproject.toml, not copied here, so the floors this job
       # tests cannot drift from the ones the package declares.
-      - name: Install the declared floors
-        run: |
-          python - > /tmp/floors.txt <<'EOF'
-          import re
-          import tomllib
-
-          with open("pyproject.toml", "rb") as f:
-              project = tomllib.load(f)["project"]
-          extras = project["optional-dependencies"]
-          wanted = {"pytest", "python-docx", "mcp"}
-          tested = [d for d in extras["dev"] if re.match(r"[\w-]+", d).group() in wanted]
-          for dep in project["dependencies"] + tested:
-              name, floor = re.match(r"([\w-]+)\s*>=\s*([\w.]+)", dep).groups()
-              print(f"{name}=={floor}")
-          EOF
-          cat /tmp/floors.txt
-          pip install -r /tmp/floors.txt
-          pip install --no-deps -e .
 
       - name: DIAGNOSE cpu
-        run: lscpu | grep -E "Model name|Vendor ID"; grep -o -w -E "avx512f|avx512_vnni|avx512_bf16|amx_tile" /proc/cpuinfo | sort -u | tr '\n' ' '; echo
-      - name: DIAGNOSE full suite with canary
-        continue-on-error: true
-        env:
-          OPENBLAS_CORETYPE: ${{ matrix.coretype }}
-          PYTHONPATH: ${{ github.workspace }}/ci_diag
-          PYTEST_ADDOPTS: -p canary -q -rf --tb=line
+        run: lscpu | grep -E "Model name"; grep -o -w -E "avx512f|avx512_bf16|amx_tile" /proc/cpuinfo | sort -u | tr '\n' ' '; echo
+      - name: DIAGNOSE numpy sweep
         run: |
-          python -c "import numpy, scipy; numpy.show_config(); print(scipy.__version__)" 2>&1 | grep -iE "openblas|version" | head
-          make test-quick > /tmp/full.log 2>&1 || true
-          grep -E "^=+ .*(passed|failed)" /tmp/full.log
-          grep -E "^FAILED" /tmp/full.log | cut -c1-220
-          echo "---- canary"; grep -v "^ok after" /tmp/canary.log | cut -c1-600; echo "ok lines: $(grep -c '^ok after' /tmp/canary.log)"
+          cat > /tmp/probe.py <<'PY'
+          import numpy as np, threadpoolctl, os
+          rng = np.random.default_rng(7)
+          a = rng.normal(size=(40, 40)); a = a @ a.T + 1e-6 * np.eye(40)
+          x = np.linalg.solve(a, np.ones(40))
+          info = [(i["version"], i.get("architecture")) for i in threadpoolctl.threadpool_info() if i["internal_api"] == "openblas"]
+          print(f"numpy {np.__version__} core={os.environ.get('OPENBLAS_CORETYPE','-')} solve_sum={x.sum():.6f} resid={np.abs(a @ x - 1).max():.2e} {info}")
+          PY
+          for v in 1.23.2 1.23.5 1.24.4 1.25.2 1.26.4; do
+            python -m venv /tmp/v$v && /tmp/v$v/bin/pip -q install numpy==$v threadpoolctl
+            /tmp/v$v/bin/python /tmp/probe.py
+            OPENBLAS_CORETYPE=Haswell /tmp/v$v/bin/python /tmp/probe.py
+          done
 
 
   # tests/fortran_parity/test_live_vs_golden.py is the only thing standing
