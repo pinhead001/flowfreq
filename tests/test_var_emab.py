@@ -14,7 +14,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from flowfreq._var_emab import ci_ema_m3b, regmoms, var_emab
+from flowfreq._var_emab import NO_REGIONAL_INFO, ci_ema_m3b, regmoms, var_emab
 
 # Big Sandy's own converged weighted fit and threshold groups (TODO.md P3),
 # verified against the Fortran oracle in
@@ -76,6 +76,53 @@ class TestRegmoms:
             _BIG_SANDY_NOBS, _BIG_SANDY_TL, _BIG_SANDY_TU, _BIG_SANDY_MC, r_g_mse=1e10
         )
         assert weighted[2, 2] <= station_only[2, 2]
+
+
+class TestRegmomsRegionalMoments:
+    """The regional-mean and regional-variance branches of ``regmoms``.
+
+    flowfreq never passes ``r_m_mse`` or ``r_s2_mse`` itself; these pin the port
+    (live-Fortran comparison: tests/fortran_parity/test_regmoms_regional_live.py).
+    """
+
+    @staticmethod
+    def _regmoms(**kwargs):
+        return regmoms(
+            _BIG_SANDY_NOBS,
+            _BIG_SANDY_TL,
+            _BIG_SANDY_TU,
+            _BIG_SANDY_MC,
+            r_g_mse=_BIG_SANDY_R_G_MSE,
+            **kwargs,
+        )
+
+    def test_sentinel_regional_mean_changes_nothing(self):
+        base = self._regmoms()
+        assert np.array_equal(self._regmoms(r_m_mse=NO_REGIONAL_INFO), base)
+
+    def test_exact_regional_mean_removes_the_mean_variance(self):
+        s = self._regmoms(r_m_mse=0.0)
+        assert s[0, 0] == 0.0 and s[0, 1] == 0.0 and s[0, 2] == 0.0
+
+    def test_uncertain_regional_mean_shrinks_the_mean_variance(self):
+        base = self._regmoms()
+        s = self._regmoms(r_m_mse=0.01)
+        w = 0.01 / (base[0, 0] + 0.01)
+        assert s[0, 0] == pytest.approx(w**2 * base[0, 0] + (1 - w) ** 2 * 0.01)
+        assert s[0, 0] < base[0, 0]
+
+    def test_exact_regional_variance_removes_the_variance_variance(self):
+        s = self._regmoms(r_s2=_BIG_SANDY_MC[1], r_s2_mse=0.0)
+        assert s[1, 1] == 0.0
+
+    def test_uncertain_regional_variance_shrinks_it(self):
+        base = self._regmoms()
+        s = self._regmoms(r_s2=_BIG_SANDY_MC[1], r_s2_mse=1e-4)
+        assert 0.0 < s[1, 1] < base[1, 1]
+
+    def test_variance_mse_above_the_sentinel_returns_the_mean_blend_only(self):
+        base = self._regmoms()
+        assert np.array_equal(self._regmoms(r_s2=0.1, r_s2_mse=2 * NO_REGIONAL_INFO), base)
 
 
 class TestVarEmab:
