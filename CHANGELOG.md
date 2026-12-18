@@ -33,6 +33,10 @@ fails without its fix.
 
 ### Fixed
 
+- **Sub-daily peak timing** (`subdaily.circular_hour_statistics`): peaks all at the same hour have
+  concentration 1 and circular spread 0 whatever the hour. Rounding in the resultant length left a spread of
+  ~1e-7 hours for about a third of hours, which failed the lowest-dependencies CI job on some runner CPUs.
+
 - **Frequency plot** (`freq_plot.plot_frequency_curve`): the curve and band are the fit's own quantiles and
   confidence limits (the band drawn was a textbook approximation, up to 13 % off, and the curve ignored MOM's
   conditional probability adjustment), and historic peaks are drawn at peakfq's Hirsch-Stedinger plotting
