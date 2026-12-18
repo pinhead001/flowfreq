@@ -79,6 +79,7 @@ def test_runs_end_to_end_without_daily_flow(fake_gage, tmp_path):
     assert out["report_path"] == str(tmp_path / "flood_frequency_report.md")
     assert (tmp_path / "flood_frequency_report.md").is_file()
     assert np.isfinite(out["results"].skew_station)
+    assert "daily_timeseries" not in out["figures"]
 
 
 def test_refuses_a_gage_with_no_peaks(fake_gage_without_peaks, tmp_path):
@@ -97,5 +98,5 @@ def test_uses_daily_flow_and_regional_skew_when_available(fake_gage, tmp_path, m
     out = flowfreq.analyze_gage(
         SITE, output_dir=str(tmp_path), regional_skew=-0.1, regional_skew_mse=0.302
     )
-    assert out["gage"].daily_data is not None
+    assert "daily_timeseries" in out["figures"]
     assert out["results"].skew_weighted is not None

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any, Dict, List
@@ -161,13 +162,20 @@ class TestServer:
         assert "Every number in the report comes from a tool" in INSTRUCTIONS
 
     def test_tools_match_the_snapshot(self, chat):
-        """Names, order, descriptions and input schemas are what the snapshot recorded."""
+        """Names, order, descriptions and input schemas are what the snapshot recorded.
+
+        To change a tool's description or schema on purpose, rewrite the snapshot with
+        ``FLOWFREQ_UPDATE_MCP_SNAPSHOT=1 pytest tests/test_mcp_server.py -k snapshot``,
+        then review and commit the fixture diff.
+        """
         path = Path(__file__).parent / "fixtures" / "mcp_tools_snapshot.json"
-        snapshot = json.loads(path.read_text(encoding="utf-8"))
         listed = {
             tool.name: {"description": tool.description, "inputSchema": tool.input_schema}
             for tool in chat.tools()
         }
+        if os.environ.get("FLOWFREQ_UPDATE_MCP_SNAPSHOT") == "1":
+            path.write_text(json.dumps(listed, indent=2) + "\n", encoding="utf-8", newline="\n")
+        snapshot = json.loads(path.read_text(encoding="utf-8"))
         assert list(listed) == list(snapshot)
         assert listed == snapshot
 
