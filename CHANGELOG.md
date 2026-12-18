@@ -62,6 +62,9 @@ fails without its fix.
 - **StreamStats batches**: an HTTP 200 that is not JSON, or not the expected shape, counts toward the
   three-failure stop (`StreamStatsBadReplyError`); 25 of 25 points were sent before. Minnesota's optional
   Rainy River lookup skips a timeout or 5xx and passes a 403/429 to the batch stop.
+- **StreamStats refusals the batch stop missed**: a 403 or 429 from the NSS citations request is raised (it
+  was logged and dropped), and a `bylocation` entry that is not an object (`[null]`) raises
+  `StreamStatsBadReplyError`, so `BatchBreaker` counts both (issue #365).
 - **Water Data peaks** page through the shared pager: an error body, a short page or a repeated next link is
   refused rather than read as fewer peaks. `waterdata.request` retries a connection dropped mid-body.
 - **`load_flow_frame`** reads a local-time CSV across a clock change as UTC (it came back as text);

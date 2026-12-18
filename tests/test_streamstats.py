@@ -1330,6 +1330,51 @@ class TestOddReplyShapes:
             )
         assert estimates and estimates[0].citation is None
 
+    @pytest.mark.parametrize("status", [403, 429])
+    def test_citations_refusal_is_raised_for_the_batch_stop(self, status) -> None:
+        def get(url, **kwargs):
+            if "/nssservices/citations" in url:
+                return _mock_response({"message": "no"}, status_code=status)
+            return _nss_get_dispatch(url, **kwargs)
+
+        post = self._routes({})[1]
+        breaker = BatchBreaker()
+        with (
+            patch("flowfreq.streamstats.requests.get", side_effect=get),
+            patch("flowfreq.streamstats.requests.post", side_effect=post),
+            patch("flowfreq.streamstats.time.sleep"),
+        ):
+            with pytest.raises(requests.HTTPError) as caught:
+                estimate_flow_statistics("WA", _GOOD_CHARACTERISTICS, statistic_group_codes=["PFS"])
+        breaker.record(caught.value)
+        assert breaker.stopped
+
+    def test_citations_server_error_is_still_logged_not_raised(self) -> None:
+        def get(url, **kwargs):
+            if "/nssservices/citations" in url:
+                return _mock_response({"message": "boom"}, status_code=500)
+            return _nss_get_dispatch(url, **kwargs)
+
+        post = self._routes({})[1]
+        with (
+            patch("flowfreq.streamstats.requests.get", side_effect=get),
+            patch("flowfreq.streamstats.requests.post", side_effect=post),
+            patch("flowfreq.streamstats.time.sleep"),
+        ):
+            estimates, _ = estimate_flow_statistics(
+                "WA", _GOOD_CHARACTERISTICS, statistic_group_codes=["PFS"]
+            )
+        assert estimates and estimates[0].citation is None
+
+    def test_bylocation_null_entry_is_a_bad_reply(self) -> None:
+        with patch("flowfreq.streamstats.requests.post", return_value=_mock_response([None])):
+            with pytest.raises(StreamStatsBadReplyError) as caught:
+                locate_regression_regions("WA", GOAT_POLYGON)
+        breaker = BatchBreaker()
+        for _ in range(3):
+            breaker.record(caught.value)
+        assert breaker.stopped
+
 
 class TestListStatisticGroupsNSS:
     def test_no_region_lists_all_groups(self) -> None:
