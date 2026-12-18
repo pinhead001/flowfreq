@@ -81,9 +81,10 @@ def test_native_regmoms_matches_fortran(r_m_mse, r_s2, r_s2_mse):
         capture_output=True,
         text=True,
         env=env,
-        check=True,
+        check=False,
         timeout=120,
     )
+    assert out.returncode == 0, out.stderr
     fortran = np.array(json.loads(out.stdout.strip().splitlines()[-1]))
     native = regmoms(
         np.array(_NOBS),

@@ -329,7 +329,7 @@ def format_benchmark_report(results: dict[str, ComparisonResult]) -> str:
 def print_benchmark_report(results: dict[str, ComparisonResult]) -> None:
     """Print a formatted report of benchmark results.
 
-    .. deprecated::
+    .. deprecated:: 0.32.0
         Use :func:`format_benchmark_report`, which returns the text.
 
     Parameters

@@ -33,11 +33,19 @@ fails without its fix.
 
 ### Changed
 
-- `validation.benchmarks.format_benchmark_report` returns the benchmark report as text; `print_benchmark_report` is deprecated (it printed from library code).
+- `validation.benchmarks.format_benchmark_report` returns the benchmark report as text.
+
+### Deprecated
+
+- `validation.benchmarks.print_benchmark_report` (it printed from library code); use `format_benchmark_report`.
 
 ### Fixed
 
-- **LP3 density at small skew.** `core.log_pearson3_pdf` returned NaN for skews just above 0.001 in magnitude (4/skew² overflowed `y ** (alpha - 1)`); it is now computed in log space.
+- **LP3 density at small skew.** `core.log_pearson3_pdf` failed for every skew with 0.001 <= |skew| below
+  about 0.167 (measured: it failed at 0.165 and worked at 0.17). There alpha = 4/skew² is large enough that
+  `y ** (alpha - 1)` and `exp(gammaln(alpha))` overflow: a numpy float64 `log_q` got NaN (inf/inf; inf where
+  only the second term overflowed, 0.16 to 0.165), and a Python float raised `OverflowError`. It is now
+  computed in log space. Nothing in flowfreq calls it, so no fit result changes.
 - **numpy floor raised to 1.24.1** (was 1.23.2). numpy 1.23.x bundles OpenBLAS 0.3.20, which on CPUs it
   identifies as Cooperlake (AMD EPYC 9V45 and 9V74 among them) returns a wrong `np.linalg.solve`, and with it
   wrong GLS regressions, skew studies and transfer variances, with no error. It failed fifteen tests in the

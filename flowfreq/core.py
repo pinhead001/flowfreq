@@ -571,7 +571,25 @@ def log_pearson3_ppf(p: float, mean: float, std: float, skew: float) -> float:
 
 
 def log_pearson3_pdf(log_q: float, mean: float, std: float, skew: float) -> float:
-    """Compute PDF of Log-Pearson Type III distribution in log space."""
+    """Compute the Log-Pearson Type III probability density.
+
+    Parameters
+    ----------
+    log_q : float
+        log10 of the flow at which to evaluate the density.
+    mean : float
+        Mean of log10 flow.
+    std : float
+        Standard deviation of log10 flow.
+    skew : float
+        Skew of log10 flow.
+
+    Returns
+    -------
+    float
+        Density with respect to log10 flow. 0.0 outside the distribution's
+        support; for ``|skew| < 0.001`` the normal density.
+    """
     if abs(skew) < 0.001:
         z = (log_q - mean) / std
         return np.exp(-(z**2) / 2) / (std * np.sqrt(2 * np.pi))
