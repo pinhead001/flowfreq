@@ -5,8 +5,9 @@
 > in progress are tracked under "Roadmap Phase A, Wave 1 and Wave 2" in Open Items below.
 
 ## Status
-Last updated: 2026-12-17. Version **0.31.1** is released (tag `v0.31.1`, the owner's word of 2026-12-17): the
-thirteen priority-1 findings of the 2026-12-16 review (#457). Version 0.31.0 was tagged on 2026-12-15.
+Last updated: 2026-12-18. Version **0.31.2** is this release (tag `v0.31.2`, the owner's to push): the numpy
+floor raised to 1.24.1 and identical-hour circular spread (#470). Version 0.31.1 (tag `v0.31.1`, 2026-12-17) was
+the thirteen priority-1 findings of the 2026-12-16 review (#457); 0.31.0 was tagged on 2026-12-15.
 0.31.x patches come from `release/0.31.x`, cut from `v0.31.0`; 0.30.x patches from `release/0.30.x`
 (CLAUDE.md, Branches and Releases).
 flowfreq-app pins v0.30.0 (app #58).
