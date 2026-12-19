@@ -26,6 +26,32 @@ def test_format_matches_what_print_wrote():
     assert "Total: 1/1 passed" in text
 
 
+def test_format_is_exactly_the_old_printout():
+    """Line for line what print_benchmark_report printed before 0.32.0 (a name with no
+    known deviations, so the text is the whole report)."""
+    failed = _result(passed=False, max_diff_pct=1.5, summary="skew off")
+    failed.not_compared = ["confidence limits"]
+    text = format_benchmark_report({"example": failed})
+    assert text == "\n".join(
+        [
+            "",
+            "=" * 60,
+            "  FlowFreq Benchmark Report",
+            "=" * 60,
+            "",
+            "  [FAIL] example",
+            "         Max diff: 1.500%",
+            "         skew off",
+            "         not compared -- confidence limits",
+            "",
+            "-" * 60,
+            "  Total: 0/1 passed",
+            "=" * 60,
+            "",
+        ]
+    )
+
+
 def test_format_with_no_benchmarks():
     assert "Total: 0/0 passed" in format_benchmark_report({})
 

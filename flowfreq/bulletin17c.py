@@ -2873,7 +2873,11 @@ class Bulletin17C:
         Returns
         -------
         pandas.DataFrame
-            One row per AEP with the lower and upper limits in cfs.
+            One row per AEP, with columns ``aep``, ``return_period``,
+            ``flow_cfs`` (the quantile), ``lower_5pct`` and ``upper_5pct``
+            (the limits, in cfs) and ``variance_log`` (the variance of the
+            log10 quantile estimate, peakfq's ``var_est``). The limit columns
+            keep those names whatever ``confidence`` is.
         """
         if self._engine == "fortran":
             return self._fortran_quantiles(aep, confidence)[1]

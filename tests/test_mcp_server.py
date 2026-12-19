@@ -219,6 +219,7 @@ class TestServer:
         }
         if os.environ.get("FLOWFREQ_UPDATE_MCP_SNAPSHOT") == "1":
             path.write_text(json.dumps(listed, indent=2) + "\n", encoding="utf-8", newline="\n")
+            pytest.skip(f"rewrote {path.name}; review its diff and rerun without the variable")
         snapshot = json.loads(path.read_text(encoding="utf-8"))
         assert list(listed) == list(snapshot)
         assert listed == snapshot
