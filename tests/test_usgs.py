@@ -1102,6 +1102,31 @@ def test_live_default_download_is_the_water_data_api() -> None:
     assert gage.drainage_area == pytest.approx(205.0)
 
 
+class TestPeriodOfRecord:
+    """``period_of_record`` follows ``peak_data`` however the peaks arrive."""
+
+    @staticmethod
+    def _peaks(first: int, last: int) -> pd.DataFrame:
+        years = list(range(first, last + 1))
+        return pd.DataFrame({"water_year": years, "peak_flow_cfs": [100.0] * len(years)})
+
+    def test_none_before_any_peaks(self) -> None:
+        assert USGSgage("03606500").period_of_record is None
+
+    def test_assigning_peaks_after_a_read_updates_it(self) -> None:
+        gage = USGSgage("03606500")
+        assert gage.period_of_record is None
+        gage.peak_data = self._peaks(1950, 1999)
+        assert gage.period_of_record == (1950, 1999)
+
+    def test_reassigning_peaks_updates_it(self) -> None:
+        gage = USGSgage("03606500")
+        gage.peak_data = self._peaks(1950, 1999)
+        assert gage.period_of_record == (1950, 1999)
+        gage.peak_data = self._peaks(1930, 2020)
+        assert gage.period_of_record == (1930, 2020)
+
+
 class TestParsePeakDt:
     def test_garbage_is_nat_not_an_error(self) -> None:
         parsed = _parse_peak_dt(pd.Series(["1950-05-12", "not a date", "", "1950-13-01"]))

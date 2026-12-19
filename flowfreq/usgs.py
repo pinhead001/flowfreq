@@ -8,7 +8,6 @@ import logging
 import math
 import re
 from datetime import datetime, timezone
-from functools import cached_property
 from io import StringIO
 from pathlib import Path
 from typing import Any, ClassVar, Dict, List, Optional, Tuple, TypedDict
@@ -404,7 +403,7 @@ class USGSgage:
         """Last date of the instantaneous (unit-value) record, if known."""
         return self._iv_por_end
 
-    @cached_property
+    @property
     def period_of_record(self) -> Optional[Tuple[int, int]]:
         """First and last water year of the peak record, or None before peaks are loaded."""
         if self._peak_data is not None:
@@ -1356,9 +1355,6 @@ class USGSgage:
                 self._site_metadata_from_waterdata()
 
         self._peak_data = df.reset_index(drop=True)
-
-        if "period_of_record" in self.__dict__:
-            del self.__dict__["period_of_record"]
 
         return self._peak_data
 
