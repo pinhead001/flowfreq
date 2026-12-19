@@ -509,7 +509,7 @@ def _gaged_tools(report: ReportSession) -> Tuple[Callable[..., Any], ...]:
 
 
 def _regional_tools(report: ReportSession) -> Tuple[Callable[..., Any], ...]:
-    """The tools that bring in regional regressions and reference gages."""
+    """The tools that bring in a regional regression estimate."""
 
     def estimate_ungaged(
         state: str,
@@ -629,6 +629,12 @@ def _regional_tools(report: ReportSession) -> Tuple[Callable[..., Any], ...]:
         if allow_provisional:
             options["allow_provisional"] = True
         return report.add_section("ungaged", options, title=title, position=position)
+
+    return (estimate_ungaged, estimate_from_characteristics)
+
+
+def _gage_transfer_tools(report: ReportSession) -> Tuple[Callable[..., Any], ...]:
+    """The tools that combine a gage with a regression, another site or a reference."""
 
     def weight_gage_with_regression(
         gage_section_id: str,
@@ -813,8 +819,6 @@ def _regional_tools(report: ReportSession) -> Tuple[Callable[..., Any], ...]:
         )
 
     return (
-        estimate_ungaged,
-        estimate_from_characteristics,
         weight_gage_with_regression,
         transpose_gage_to_site,
         check_gage_against_reference,
@@ -1315,6 +1319,7 @@ def build_server(
         *_session_tools(report),
         *_gaged_tools(report),
         *_regional_tools(report),
+        *_gage_transfer_tools(report),
         *_daily_tools(report),
         *_other_analysis_tools(report),
         *_editing_tools(report),
