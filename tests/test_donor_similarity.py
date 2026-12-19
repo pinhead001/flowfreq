@@ -235,7 +235,7 @@ class TestRankDonorsBySimilarity:
 
 def _snowmelt(seed: int, scale: float, phase_days: int, years: int = 6) -> pd.DataFrame:
     index = pd.date_range("2000-10-01", periods=365 * years, freq="D")
-    doy = index.dayofyear.to_numpy() + phase_days
+    doy = index.day_of_year.to_numpy() + phase_days
     melt = np.exp(-(((doy - 150) % 365) ** 2) / (2 * 45.0**2))
     rng = np.random.default_rng(seed)
     flows = scale * (0.15 + 3.0 * melt) * np.exp(rng.normal(0, 0.25, len(index)))

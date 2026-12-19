@@ -46,7 +46,7 @@ DAYS = pd.date_range(START, "2020-03-31", freq="D")
 
 def _flows() -> np.ndarray:
     rng = np.random.default_rng(1)
-    doy = DAYS.dayofyear.to_numpy()
+    doy = DAYS.day_of_year.to_numpy()
     wave = 200.0 + 150.0 * np.sin(2.0 * np.pi * (doy - 100) / 365.25)
     return np.round(wave + rng.gamma(2.0, 20.0, len(DAYS)), 1)
 
