@@ -556,7 +556,7 @@ def mixed_population_screen(
         raise ValueError("no peak dates")
     n = int(len(dates))
     cool = float(dates.dt.month.isin(list(cool_months)).mean())
-    doy = dates.dt.dayofyear.to_numpy(dtype=float)
+    doy = dates.dt.day_of_year.to_numpy(dtype=float)
     days_in_year = np.where(dates.dt.is_leap_year.to_numpy(), 366.0, 365.0)
     theta = 2.0 * np.pi * doy / days_in_year
     c, s = float(np.mean(np.cos(theta))), float(np.mean(np.sin(theta)))
