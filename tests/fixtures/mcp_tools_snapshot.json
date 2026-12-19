@@ -5,7 +5,6 @@
       "type": "object",
       "properties": {
         "query": {
-          "title": "Query",
           "type": "string"
         },
         "state": {
@@ -17,8 +16,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "State"
+          "default": null
         },
         "min_years": {
           "anyOf": [
@@ -29,27 +27,23 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Min Years"
+          "default": null
         },
         "limit": {
           "default": 10,
-          "title": "Limit",
           "type": "integer"
         }
       },
       "required": [
         "query"
-      ],
-      "title": "find_gageArguments"
+      ]
     }
   },
   "report_outline": {
     "description": "The report so far: its title block, and each section's id, number, kind, title\nand narrative status (none, draft or reviewed). Section ids (s1, s2, ...) are what\nthe other tools take; they do not change when sections move.",
     "inputSchema": {
       "type": "object",
-      "properties": {},
-      "title": "report_outlineArguments"
+      "properties": {}
     }
   },
   "set_report_details": {
@@ -66,8 +60,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "subtitle": {
           "anyOf": [
@@ -78,8 +71,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Subtitle"
+          "default": null
         },
         "author": {
           "anyOf": [
@@ -90,8 +82,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Author"
+          "default": null
         },
         "project": {
           "anyOf": [
@@ -102,8 +93,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Project"
+          "default": null
         },
         "date": {
           "anyOf": [
@@ -114,11 +104,9 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Date"
+          "default": null
         }
-      },
-      "title": "set_report_detailsArguments"
+      }
     }
   },
   "run_ffa": {
@@ -135,12 +123,10 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Site No"
+          "default": null
         },
         "skew": {
           "default": "regional",
-          "title": "Skew",
           "type": "string"
         },
         "regional_skew": {
@@ -152,8 +138,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Regional Skew"
+          "default": null
         },
         "regional_skew_se": {
           "anyOf": [
@@ -164,8 +149,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Regional Skew Se"
+          "default": null
         },
         "regional_skew_citation": {
           "anyOf": [
@@ -176,17 +160,14 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Regional Skew Citation"
+          "default": null
         },
         "allow_provisional_skew": {
           "default": false,
-          "title": "Allow Provisional Skew",
           "type": "boolean"
         },
         "allow_regulated": {
           "default": false,
-          "title": "Allow Regulated",
           "type": "boolean"
         },
         "low_outlier_threshold": {
@@ -198,17 +179,14 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Low Outlier Threshold"
+          "default": null
         },
         "stationarity": {
           "default": true,
-          "title": "Stationarity",
           "type": "boolean"
         },
         "peaks_table": {
           "default": true,
-          "title": "Peaks Table",
           "type": "boolean"
         },
         "title": {
@@ -220,8 +198,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -232,8 +209,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         },
         "peaks": {
           "anyOf": [
@@ -248,8 +224,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Peaks"
+          "default": null
         },
         "site_name": {
           "anyOf": [
@@ -260,8 +235,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Site Name"
+          "default": null
         },
         "perception_thresholds": {
           "anyOf": [
@@ -278,8 +252,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Perception Thresholds"
+          "default": null
         },
         "regional_skew_state": {
           "anyOf": [
@@ -290,8 +263,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Regional Skew State"
+          "default": null
         },
         "regional_skew_region": {
           "anyOf": [
@@ -302,11 +274,9 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Regional Skew Region"
+          "default": null
         }
-      },
-      "title": "run_ffaArguments"
+      }
     }
   },
   "run_b17b_ffa": {
@@ -323,12 +293,10 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Site No"
+          "default": null
         },
         "skew": {
           "default": "regional",
-          "title": "Skew",
           "type": "string"
         },
         "regional_skew": {
@@ -340,8 +308,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Regional Skew"
+          "default": null
         },
         "regional_skew_se": {
           "anyOf": [
@@ -352,8 +319,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Regional Skew Se"
+          "default": null
         },
         "regional_skew_citation": {
           "anyOf": [
@@ -364,12 +330,10 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Regional Skew Citation"
+          "default": null
         },
         "allow_provisional_skew": {
           "default": false,
-          "title": "Allow Provisional Skew",
           "type": "boolean"
         },
         "generalized_skew": {
@@ -381,8 +345,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Generalized Skew"
+          "default": null
         },
         "generalized_skew_mse": {
           "anyOf": [
@@ -393,12 +356,10 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Generalized Skew Mse"
+          "default": null
         },
         "allow_regulated": {
           "default": false,
-          "title": "Allow Regulated",
           "type": "boolean"
         },
         "low_outlier_threshold": {
@@ -410,8 +371,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Low Outlier Threshold"
+          "default": null
         },
         "historic_period": {
           "anyOf": [
@@ -425,12 +385,10 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Historic Period"
+          "default": null
         },
         "apply_peak_codes": {
           "default": true,
-          "title": "Apply Peak Codes",
           "type": "boolean"
         },
         "aeps": {
@@ -445,8 +403,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Aeps"
+          "default": null
         },
         "title": {
           "anyOf": [
@@ -457,8 +414,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -469,8 +425,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         },
         "peaks": {
           "anyOf": [
@@ -485,8 +440,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Peaks"
+          "default": null
         },
         "site_name": {
           "anyOf": [
@@ -497,8 +451,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Site Name"
+          "default": null
         },
         "drainage_area_sqmi": {
           "anyOf": [
@@ -509,8 +462,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Drainage Area Sqmi"
+          "default": null
         },
         "perception_thresholds": {
           "anyOf": [
@@ -527,8 +479,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Perception Thresholds"
+          "default": null
         },
         "regional_skew_state": {
           "anyOf": [
@@ -539,8 +490,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Regional Skew State"
+          "default": null
         },
         "regional_skew_region": {
           "anyOf": [
@@ -551,11 +501,9 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Regional Skew Region"
+          "default": null
         }
-      },
-      "title": "run_b17b_ffaArguments"
+      }
     }
   },
   "estimate_ungaged": {
@@ -564,15 +512,12 @@
       "type": "object",
       "properties": {
         "state": {
-          "title": "State",
           "type": "string"
         },
         "lat": {
-          "title": "Lat",
           "type": "number"
         },
         "lon": {
-          "title": "Lon",
           "type": "number"
         },
         "site_name": {
@@ -584,8 +529,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Site Name"
+          "default": null
         },
         "region": {
           "anyOf": [
@@ -596,22 +540,18 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Region"
+          "default": null
         },
         "allow_extrapolation": {
           "default": false,
-          "title": "Allow Extrapolation",
           "type": "boolean"
         },
         "allow_provisional": {
           "default": false,
-          "title": "Allow Provisional",
           "type": "boolean"
         },
         "allow_inaccurate": {
           "default": false,
-          "title": "Allow Inaccurate",
           "type": "boolean"
         },
         "title": {
@@ -623,8 +563,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -635,8 +574,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         },
         "aeps": {
           "anyOf": [
@@ -650,8 +588,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Aeps"
+          "default": null
         },
         "weighting_space": {
           "anyOf": [
@@ -662,8 +599,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Weighting Space"
+          "default": null
         },
         "min_coverage_percent": {
           "anyOf": [
@@ -674,8 +610,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Min Coverage Percent"
+          "default": null
         },
         "supplied_characteristics": {
           "anyOf": [
@@ -689,16 +624,14 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Supplied Characteristics"
+          "default": null
         }
       },
       "required": [
         "state",
         "lat",
         "lon"
-      ],
-      "title": "estimate_ungagedArguments"
+      ]
     }
   },
   "estimate_from_characteristics": {
@@ -707,26 +640,21 @@
       "type": "object",
       "properties": {
         "state": {
-          "title": "State",
           "type": "string"
         },
         "lat": {
-          "title": "Lat",
           "type": "number"
         },
         "lon": {
-          "title": "Lon",
           "type": "number"
         },
         "characteristics": {
           "additionalProperties": {
             "type": "number"
           },
-          "title": "Characteristics",
           "type": "object"
         },
         "region": {
-          "title": "Region",
           "type": "string"
         },
         "site_name": {
@@ -738,17 +666,14 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Site Name"
+          "default": null
         },
         "allow_extrapolation": {
           "default": false,
-          "title": "Allow Extrapolation",
           "type": "boolean"
         },
         "allow_provisional": {
           "default": false,
-          "title": "Allow Provisional",
           "type": "boolean"
         },
         "title": {
@@ -760,8 +685,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -772,8 +696,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         },
         "aeps": {
           "anyOf": [
@@ -787,8 +710,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Aeps"
+          "default": null
         },
         "weighting_space": {
           "anyOf": [
@@ -799,8 +721,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Weighting Space"
+          "default": null
         }
       },
       "required": [
@@ -809,8 +730,7 @@
         "lon",
         "characteristics",
         "region"
-      ],
-      "title": "estimate_from_characteristicsArguments"
+      ]
     }
   },
   "weight_gage_with_regression": {
@@ -819,21 +739,17 @@
       "type": "object",
       "properties": {
         "gage_section_id": {
-          "title": "Gage Section Id",
           "type": "string"
         },
         "regression_section_id": {
-          "title": "Regression Section Id",
           "type": "string"
         },
         "detail": {
           "default": true,
-          "title": "Detail",
           "type": "boolean"
         },
         "keep_parts": {
           "default": false,
-          "title": "Keep Parts",
           "type": "boolean"
         },
         "title": {
@@ -845,8 +761,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -857,15 +772,13 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         }
       },
       "required": [
         "gage_section_id",
         "regression_section_id"
-      ],
-      "title": "weight_gage_with_regressionArguments"
+      ]
     }
   },
   "transpose_gage_to_site": {
@@ -874,15 +787,12 @@
       "type": "object",
       "properties": {
         "gage_section_id": {
-          "title": "Gage Section Id",
           "type": "string"
         },
         "target_area_sqmi": {
-          "title": "Target Area Sqmi",
           "type": "number"
         },
         "exponent_citation": {
-          "title": "Exponent Citation",
           "type": "string"
         },
         "exponent": {
@@ -894,8 +804,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Exponent"
+          "default": null
         },
         "exponent_aeps": {
           "anyOf": [
@@ -909,8 +818,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Exponent Aeps"
+          "default": null
         },
         "exponents": {
           "anyOf": [
@@ -924,8 +832,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Exponents"
+          "default": null
         },
         "exponent_region": {
           "anyOf": [
@@ -936,8 +843,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Exponent Region"
+          "default": null
         },
         "target_name": {
           "anyOf": [
@@ -948,8 +854,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Target Name"
+          "default": null
         },
         "donor_area_sqmi": {
           "anyOf": [
@@ -960,8 +865,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Donor Area Sqmi"
+          "default": null
         },
         "max_aep": {
           "anyOf": [
@@ -972,12 +876,10 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Max Aep"
+          "default": null
         },
         "allow_out_of_range": {
           "default": false,
-          "title": "Allow Out Of Range",
           "type": "boolean"
         },
         "donor_site_class": {
@@ -989,8 +891,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Donor Site Class"
+          "default": null
         },
         "target_site_class": {
           "anyOf": [
@@ -1001,17 +902,14 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Target Site Class"
+          "default": null
         },
         "allow_regulation_mismatch": {
           "default": false,
-          "title": "Allow Regulation Mismatch",
           "type": "boolean"
         },
         "detail": {
           "default": false,
-          "title": "Detail",
           "type": "boolean"
         },
         "title": {
@@ -1023,8 +921,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -1035,16 +932,14 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         }
       },
       "required": [
         "gage_section_id",
         "target_area_sqmi",
         "exponent_citation"
-      ],
-      "title": "transpose_gage_to_siteArguments"
+      ]
     }
   },
   "check_gage_against_reference": {
@@ -1053,7 +948,6 @@
       "type": "object",
       "properties": {
         "gage_section_id": {
-          "title": "Gage Section Id",
           "type": "string"
         },
         "reference_source": {
@@ -1065,8 +959,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Reference Source"
+          "default": null
         },
         "reference_aeps": {
           "anyOf": [
@@ -1080,8 +973,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Reference Aeps"
+          "default": null
         },
         "reference_flows_cfs": {
           "anyOf": [
@@ -1095,8 +987,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Reference Flows Cfs"
+          "default": null
         },
         "reference_lower_cfs": {
           "anyOf": [
@@ -1110,8 +1001,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Reference Lower Cfs"
+          "default": null
         },
         "reference_upper_cfs": {
           "anyOf": [
@@ -1125,8 +1015,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Reference Upper Cfs"
+          "default": null
         },
         "tolerance_pct": {
           "anyOf": [
@@ -1137,8 +1026,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Tolerance Pct"
+          "default": null
         },
         "ci_tolerance_pct": {
           "anyOf": [
@@ -1149,12 +1037,10 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Ci Tolerance Pct"
+          "default": null
         },
         "detail": {
           "default": false,
-          "title": "Detail",
           "type": "boolean"
         },
         "title": {
@@ -1166,8 +1052,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -1178,14 +1063,12 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         }
       },
       "required": [
         "gage_section_id"
-      ],
-      "title": "check_gage_against_referenceArguments"
+      ]
     }
   },
   "low_flow_frequency": {
@@ -1194,12 +1077,10 @@
       "type": "object",
       "properties": {
         "site_no": {
-          "title": "Site No",
           "type": "string"
         },
         "n_day": {
           "default": 7,
-          "title": "N Day",
           "type": "integer"
         },
         "non_exceedance": {
@@ -1214,17 +1095,14 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Non Exceedance"
+          "default": null
         },
         "year_type": {
           "default": "climatic",
-          "title": "Year Type",
           "type": "string"
         },
         "distribution": {
           "default": "lp3",
-          "title": "Distribution",
           "type": "string"
         },
         "start_date": {
@@ -1236,8 +1114,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Start Date"
+          "default": null
         },
         "end_date": {
           "anyOf": [
@@ -1248,12 +1125,10 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "End Date"
+          "default": null
         },
         "annual_table": {
           "default": true,
-          "title": "Annual Table",
           "type": "boolean"
         },
         "title": {
@@ -1265,8 +1140,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -1277,14 +1151,12 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         }
       },
       "required": [
         "site_no"
-      ],
-      "title": "low_flow_frequencyArguments"
+      ]
     }
   },
   "flow_duration": {
@@ -1293,7 +1165,6 @@
       "type": "object",
       "properties": {
         "site_no": {
-          "title": "Site No",
           "type": "string"
         },
         "exceedance_pct": {
@@ -1308,8 +1179,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Exceedance Pct"
+          "default": null
         },
         "start_date": {
           "anyOf": [
@@ -1320,8 +1190,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Start Date"
+          "default": null
         },
         "end_date": {
           "anyOf": [
@@ -1332,8 +1201,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "End Date"
+          "default": null
         },
         "title": {
           "anyOf": [
@@ -1344,8 +1212,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -1356,14 +1223,12 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         }
       },
       "required": [
         "site_no"
-      ],
-      "title": "flow_durationArguments"
+      ]
     }
   },
   "monthly_statistics": {
@@ -1372,12 +1237,10 @@
       "type": "object",
       "properties": {
         "site_no": {
-          "title": "Site No",
           "type": "string"
         },
         "annual_table": {
           "default": false,
-          "title": "Annual Table",
           "type": "boolean"
         },
         "start_date": {
@@ -1389,8 +1252,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Start Date"
+          "default": null
         },
         "end_date": {
           "anyOf": [
@@ -1401,8 +1263,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "End Date"
+          "default": null
         },
         "title": {
           "anyOf": [
@@ -1413,8 +1274,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -1425,14 +1285,12 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         }
       },
       "required": [
         "site_no"
-      ],
-      "title": "monthly_statisticsArguments"
+      ]
     }
   },
   "summary_hydrograph": {
@@ -1441,7 +1299,6 @@
       "type": "object",
       "properties": {
         "site_no": {
-          "title": "Site No",
           "type": "string"
         },
         "start_date": {
@@ -1453,8 +1310,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Start Date"
+          "default": null
         },
         "end_date": {
           "anyOf": [
@@ -1465,8 +1321,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "End Date"
+          "default": null
         },
         "title": {
           "anyOf": [
@@ -1477,8 +1332,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -1489,14 +1343,12 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         }
       },
       "required": [
         "site_no"
-      ],
-      "title": "summary_hydrographArguments"
+      ]
     }
   },
   "baseflow": {
@@ -1505,12 +1357,10 @@
       "type": "object",
       "properties": {
         "site_no": {
-          "title": "Site No",
           "type": "string"
         },
         "method": {
           "default": "ih_smoothed_minima",
-          "title": "Method",
           "type": "string"
         },
         "drainage_area_sqmi": {
@@ -1522,12 +1372,10 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Drainage Area Sqmi"
+          "default": null
         },
         "annual_table": {
           "default": true,
-          "title": "Annual Table",
           "type": "boolean"
         },
         "start_date": {
@@ -1539,8 +1387,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Start Date"
+          "default": null
         },
         "end_date": {
           "anyOf": [
@@ -1551,8 +1398,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "End Date"
+          "default": null
         },
         "title": {
           "anyOf": [
@@ -1563,8 +1409,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -1575,14 +1420,12 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         }
       },
       "required": [
         "site_no"
-      ],
-      "title": "baseflowArguments"
+      ]
     }
   },
   "apply_future_change_factors": {
@@ -1591,47 +1434,38 @@
       "type": "object",
       "properties": {
         "section_id": {
-          "title": "Section Id",
           "type": "string"
         },
         "factor_set_name": {
-          "title": "Factor Set Name",
           "type": "string"
         },
         "scenario": {
-          "title": "Scenario",
           "type": "string"
         },
         "horizon": {
-          "title": "Horizon",
           "type": "string"
         },
         "citation": {
-          "title": "Citation",
           "type": "string"
         },
         "factor_aeps": {
           "items": {
             "type": "number"
           },
-          "title": "Factor Aeps",
           "type": "array"
         },
         "factors": {
           "items": {
             "type": "number"
           },
-          "title": "Factors",
           "type": "array"
         },
         "legal_status": {
           "default": "informational",
-          "title": "Legal Status",
           "type": "string"
         },
         "level": {
           "default": "site",
-          "title": "Level",
           "type": "string"
         },
         "geography": {
@@ -1646,8 +1480,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Geography"
+          "default": null
         },
         "aeps": {
           "anyOf": [
@@ -1661,12 +1494,10 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Aeps"
+          "default": null
         },
         "detail": {
           "default": false,
-          "title": "Detail",
           "type": "boolean"
         },
         "title": {
@@ -1678,8 +1509,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -1690,8 +1520,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         }
       },
       "required": [
@@ -1702,8 +1531,7 @@
         "citation",
         "factor_aeps",
         "factors"
-      ],
-      "title": "apply_future_change_factorsArguments"
+      ]
     }
   },
   "extend_gage_record": {
@@ -1712,11 +1540,9 @@
       "type": "object",
       "properties": {
         "gage_section_id": {
-          "title": "Gage Section Id",
           "type": "string"
         },
         "index_gage_section_id": {
-          "title": "Index Gage Section Id",
           "type": "string"
         },
         "n_extend": {
@@ -1728,8 +1554,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "N Extend"
+          "default": null
         },
         "split_year": {
           "anyOf": [
@@ -1740,8 +1565,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Split Year"
+          "default": null
         },
         "title": {
           "anyOf": [
@@ -1752,8 +1576,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -1764,15 +1587,13 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         }
       },
       "required": [
         "gage_section_id",
         "index_gage_section_id"
-      ],
-      "title": "extend_gage_recordArguments"
+      ]
     }
   },
   "compare_estimates": {
@@ -1784,7 +1605,6 @@
           "items": {
             "type": "string"
           },
-          "title": "Section Ids",
           "type": "array"
         },
         "labels": {
@@ -1799,8 +1619,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Labels"
+          "default": null
         },
         "site_name": {
           "anyOf": [
@@ -1811,8 +1630,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Site Name"
+          "default": null
         },
         "aeps": {
           "anyOf": [
@@ -1826,12 +1644,10 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Aeps"
+          "default": null
         },
         "detail": {
           "default": false,
-          "title": "Detail",
           "type": "boolean"
         },
         "title": {
@@ -1843,8 +1659,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -1855,14 +1670,12 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         }
       },
       "required": [
         "section_ids"
-      ],
-      "title": "compare_estimatesArguments"
+      ]
     }
   },
   "add_site_summary": {
@@ -1874,7 +1687,6 @@
           "items": {
             "type": "string"
           },
-          "title": "Section Ids",
           "type": "array"
         },
         "locations": {
@@ -1882,7 +1694,6 @@
             "additionalProperties": true,
             "type": "object"
           },
-          "title": "Locations",
           "type": "array"
         },
         "labels": {
@@ -1897,8 +1708,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Labels"
+          "default": null
         },
         "site_name": {
           "anyOf": [
@@ -1909,8 +1719,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Site Name"
+          "default": null
         },
         "curves": {
           "anyOf": [
@@ -1924,8 +1733,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Curves"
+          "default": null
         },
         "characteristics_source": {
           "anyOf": [
@@ -1936,8 +1744,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Characteristics Source"
+          "default": null
         },
         "title": {
           "anyOf": [
@@ -1948,8 +1755,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Title"
+          "default": null
         },
         "position": {
           "anyOf": [
@@ -1960,15 +1766,13 @@
               "type": "null"
             }
           ],
-          "default": 1,
-          "title": "Position"
+          "default": 1
         }
       },
       "required": [
         "section_ids",
         "locations"
-      ],
-      "title": "add_site_summaryArguments"
+      ]
     }
   },
   "add_text_section": {
@@ -1977,11 +1781,9 @@
       "type": "object",
       "properties": {
         "title": {
-          "title": "Title",
           "type": "string"
         },
         "narrative": {
-          "title": "Narrative",
           "type": "string"
         },
         "position": {
@@ -1993,15 +1795,13 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Position"
+          "default": null
         }
       },
       "required": [
         "title",
         "narrative"
-      ],
-      "title": "add_text_sectionArguments"
+      ]
     }
   },
   "edit_narrative": {
@@ -2010,19 +1810,16 @@
       "type": "object",
       "properties": {
         "section_id": {
-          "title": "Section Id",
           "type": "string"
         },
         "narrative": {
-          "title": "Narrative",
           "type": "string"
         }
       },
       "required": [
         "section_id",
         "narrative"
-      ],
-      "title": "edit_narrativeArguments"
+      ]
     }
   },
   "mark_narrative_reviewed": {
@@ -2031,14 +1828,12 @@
       "type": "object",
       "properties": {
         "section_id": {
-          "title": "Section Id",
           "type": "string"
         }
       },
       "required": [
         "section_id"
-      ],
-      "title": "mark_narrative_reviewedArguments"
+      ]
     }
   },
   "get_section": {
@@ -2047,14 +1842,12 @@
       "type": "object",
       "properties": {
         "section_id": {
-          "title": "Section Id",
           "type": "string"
         }
       },
       "required": [
         "section_id"
-      ],
-      "title": "get_sectionArguments"
+      ]
     }
   },
   "remove_section": {
@@ -2063,14 +1856,12 @@
       "type": "object",
       "properties": {
         "section_id": {
-          "title": "Section Id",
           "type": "string"
         }
       },
       "required": [
         "section_id"
-      ],
-      "title": "remove_sectionArguments"
+      ]
     }
   },
   "move_section": {
@@ -2079,19 +1870,16 @@
       "type": "object",
       "properties": {
         "section_id": {
-          "title": "Section Id",
           "type": "string"
         },
         "position": {
-          "title": "Position",
           "type": "integer"
         }
       },
       "required": [
         "section_id",
         "position"
-      ],
-      "title": "move_sectionArguments"
+      ]
     }
   },
   "render_report": {
@@ -2100,14 +1888,12 @@
       "type": "object",
       "properties": {
         "filename": {
-          "title": "Filename",
           "type": "string"
         }
       },
       "required": [
         "filename"
-      ],
-      "title": "render_reportArguments"
+      ]
     }
   },
   "save_report": {
@@ -2116,14 +1902,12 @@
       "type": "object",
       "properties": {
         "filename": {
-          "title": "Filename",
           "type": "string"
         }
       },
       "required": [
         "filename"
-      ],
-      "title": "save_reportArguments"
+      ]
     }
   },
   "load_report": {
@@ -2132,14 +1916,12 @@
       "type": "object",
       "properties": {
         "filename": {
-          "title": "Filename",
           "type": "string"
         }
       },
       "required": [
         "filename"
-      ],
-      "title": "load_reportArguments"
+      ]
     }
   }
 }
