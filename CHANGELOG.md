@@ -41,6 +41,10 @@ fails without its fix.
 
 ### Fixed
 
+- **`USGSgage.period_of_record` after assigning peaks.** It was cached on first read, and only
+  `download_peak_flow` reset the cache: a gage read before its peaks were assigned through the
+  `peak_data` setter kept returning `None` (or a replaced record's years). It is now computed from
+  `peak_data` on each read.
 - **LP3 density at small skew.** `core.log_pearson3_pdf` failed for every skew with 0.001 <= |skew| below
   about 0.167 (measured: it failed at 0.165 and worked at 0.17). There alpha = 4/skew² is large enough that
   `y ** (alpha - 1)` and `exp(gammaln(alpha))` overflow: a numpy float64 `log_q` got NaN (inf/inf; inf where
