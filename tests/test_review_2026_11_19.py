@@ -69,7 +69,9 @@ def test_low_flow_limit_columns_are_named_for_the_level_given(confidence, pct):
     rng = np.random.default_rng(5)
     days = pd.date_range("1990-04-01", "2015-03-31", freq="D")
     flows = (
-        100.0 + 50.0 * np.sin(2 * np.pi * days.day_of_year / 365.25) + rng.gamma(2.0, 5.0, len(days))
+        100.0
+        + 50.0 * np.sin(2 * np.pi * days.day_of_year / 365.25)
+        + rng.gamma(2.0, 5.0, len(days))
     )
     fit = LowFlowFrequency(pd.DataFrame({"flow_cfs": flows}, index=days))
     fit.run_analysis()
