@@ -170,6 +170,14 @@ class TestTools:
 
         return asyncio.run(go())
 
+    @staticmethod
+    def _value(result: Any) -> Any:
+        """What a tool returned: mcp 2.3 wraps it as ``{"result": value}``, 2.4 does not."""
+        content = result.structured_content
+        if set(content) == {"result"}:
+            return content["result"]
+        return content
+
     def test_the_three_tools_through_a_client(self, session):
         server = build_server(session)
         compared = self._call(
@@ -179,7 +187,7 @@ class TestTools:
             labels=["Transposed", "Regression"],
         )
         assert not compared.is_error, compared.content
-        assert compared.structured_content["result"]["kind"] == "comparison"
+        assert self._value(compared)["kind"] == "comparison"
         summary = self._call(
             server,
             "add_site_summary",
@@ -189,7 +197,7 @@ class TestTools:
             site_name="the site",
         )
         assert not summary.is_error, summary.content
-        assert summary.structured_content["result"]["number"] == 1
+        assert self._value(summary)["number"] == 1
         refused = self._call(server, "compare_estimates", section_ids=["s1"])
         assert refused.is_error and "two or more estimates" in refused.content[0].text
 
@@ -204,7 +212,7 @@ class TestTools:
             index_gage_section_id="s2",
         )
         assert not result.is_error, result.content
-        assert result.structured_content["result"]["title"].endswith("record extended")
+        assert self._value(result)["title"].endswith("record extended")
 
     def test_the_instructions_name_them(self):
         for name in ("compare_estimates", "add_site_summary", "extend_gage_record"):
@@ -225,7 +233,7 @@ class TestTools:
             geography=["TN"],
         )
         assert not result.is_error, result.content
-        section_id = result.structured_content["result"]["section_id"]
+        section_id = self._value(result)["section_id"]
         assert "state-level" in session.section_markdown(section_id)
 
 

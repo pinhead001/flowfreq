@@ -89,6 +89,7 @@ class Chat:
 
     def __init__(self, server: Any) -> None:
         self.server = server
+        self._wrapped: Dict[str, bool] = {}
 
     def _run(self, work: Any) -> Any:
         async def go() -> Any:
@@ -105,7 +106,25 @@ class Chat:
         """What a tool returned; fails the test if the tool refused."""
         result = self.result(name, **arguments)
         assert not result.is_error, result.content[0].text
-        return result.structured_content["result"]
+        if self._is_wrapped(name):
+            return result.structured_content["result"]
+        return result.structured_content
+
+    def _is_wrapped(self, name: str) -> bool:
+        """Whether a tool's structured result is ``{"result": value}``.
+
+        mcp 2.3 wraps every return value that way; mcp 2.4 wraps only values
+        that are not objects, and returns a dict as it is. The tool's output
+        schema says which: the wrapper is an object whose one required
+        property is ``result``.
+        """
+        if not self._wrapped:
+            for tool in self.tools():
+                schema = tool.output_schema or {}
+                self._wrapped[tool.name] = schema.get("required") == ["result"] and list(
+                    schema.get("properties", {})
+                ) == ["result"]
+        return self._wrapped[name]
 
     def refusal(self, name: str, **arguments: Any) -> str:
         """The text of a tool's refusal; fails the test if it did not refuse."""
@@ -121,6 +140,28 @@ class Chat:
             return client.instructions
 
         return str(self._run(read))
+
+
+def _without_titles(schema: Any) -> Any:
+    """A JSON schema without its ``title`` annotations.
+
+    mcp 2.3 titles every schema and property (``"title": "Section Id"``,
+    derived from the names); mcp 2.4 leaves them out. A property that is
+    itself called ``title`` is kept: only the annotation goes.
+    """
+    if isinstance(schema, list):
+        return [_without_titles(item) for item in schema]
+    if not isinstance(schema, dict):
+        return schema
+    kept = {}
+    for key, value in schema.items():
+        if key == "title" and isinstance(value, str):
+            continue
+        if key == "properties" and isinstance(value, dict):
+            kept[key] = {name: _without_titles(sub) for name, sub in value.items()}
+        else:
+            kept[key] = _without_titles(value)
+    return kept
 
 
 @pytest.fixture
@@ -170,7 +211,10 @@ class TestServer:
         """
         path = Path(__file__).parent / "fixtures" / "mcp_tools_snapshot.json"
         listed = {
-            tool.name: {"description": tool.description, "inputSchema": tool.input_schema}
+            tool.name: {
+                "description": tool.description,
+                "inputSchema": _without_titles(tool.input_schema),
+            }
             for tool in chat.tools()
         }
         if os.environ.get("FLOWFREQ_UPDATE_MCP_SNAPSHOT") == "1":
@@ -181,13 +225,12 @@ class TestServer:
 
     def test_arguments_are_typed(self, chat):
         by_name = {tool.name: tool for tool in chat.tools()}
-        schema = by_name["run_ffa"].input_schema
+        schema = _without_titles(by_name["run_ffa"].input_schema)
         # site_no is optional since peaks can be given by hand instead.
         assert "required" not in schema
         assert schema["properties"]["skew"]["default"] == "regional"
         assert schema["properties"]["allow_regulated"] == {
             "default": False,
-            "title": "Allow Regulated",
             "type": "boolean",
         }
         assert by_name["estimate_from_characteristics"].input_schema["required"] == [
