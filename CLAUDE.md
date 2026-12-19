@@ -49,8 +49,8 @@ repo bumps its pin.
 pip install -e ".[dev]"
 
 # Full suite. ~380 s with the Fortran extension present, measured 2026-11-19 on a Windows
-# developer machine (CPython 3.12; 5786 passed, 6 xfailed, plus the 2 local-only failures
-# described under Validation Status). On 2026-10-31 it was ~225 s (4018 passed).
+# developer machine (CPython 3.12; 5786 passed, 6 xfailed, plus the 2 Windows-only strict
+# xfails described under Validation Status). On 2026-10-31 it was ~225 s (4018 passed).
 # About 130 s of it is live emafitpr calls in the vendored Fortran;
 # test_fixed_threshold_live.py alone takes ~100 s (80 s of it in
 # test_regional_weighting_inputs_match). The native code accounts for very little of it.
@@ -363,6 +363,8 @@ one-line `grep "xfail(strict=True"` finds only docstrings):
     Newton iterations without converging and returns that iterate unflagged. Its ADJE
     `as_G_mse` is 2.74 against 0.064 at the true root, giving weighted skew -0.281 (peakfq)
     vs -0.166 (native). The at-site fit agrees to 5e-8.
+- `GOLDEN_TOOLCHAIN_ONLY` (Windows only): the two bit-exact golden reproductions described
+  at the end of this section.
 - `tests/test_bulletin17b_peakfq.py`: Bulletin 17B against printed PEAKFQ output (PeakFQ 5's
   Big Sandy run in TM 4-B4, and PEAKFQ 2.3's five examples in its 1998 draft manual; fixtures in
   `tests/fixtures/b17b/peakfq5/` and `peakfq23/`). Strict xfails where PEAKFQ is not reproduced
@@ -385,19 +387,22 @@ attributed to is that switch: a standalone `mseg_all` call runs ADJE
 MGBT is the one part verified line-by-line against the Fortran (`GGBCRITP` / `FP_TNC_CDF`),
 validated on Orestimba Creek (USGS 11274500, B17C Appendix 10).
 
-**A `requires_fortran` parity test failing on a local Windows/MSYS2 build is not necessarily a
-regression.** The golden files were generated with gfortran 13.3.0 on Linux
-(`docs/FORTRAN_UPLOAD.md` §6.0). `emafitpr`'s EMA fit is a fixed point with condition number
-~1e13 -- one ulp of input moves the converged at-site skew by 3e-3 (see
-`tests/fortran_parity/test_fortran_oracles.py`'s module docstring) -- so a newer MSYS2
-gfortran (16.2.0 confirmed to reproduce this) computing the same deterministic Fortran call a
-few ulps differently is enough to fail a `rel=1e-12` oracle check directly, and to get
-amplified into a visibly different `skew_at_site`/`mse_skew` further downstream. Confirmed via
-`git stash` that the failure is identical with or without unrelated changes, and that CI's
-`ci / Fortran parity` job (Ubuntu, `apt-get install gfortran`, the same toolchain family as the
-golden files) stays green. Treat that CI job as the authoritative parity check; a local
-Windows mismatch on these two tests alone, with `ci / Fortran parity` green, is toolchain
-drift, not a code defect.
+**Two `requires_fortran` tests are strict xfails on Windows, by design.** They ask a live
+`emafitpr` call to reproduce a golden file to the last bit
+(`TestSkewMseOracle::test_reproduces_emafitpr_as_g_mse[big_sandy_03606500]` and
+`tests/validation/test_reference.py::TestFromEmafit::test_live_call_matches_the_golden_file`),
+and they are marked `GOLDEN_TOOLCHAIN_ONLY` (`tests/fortran_parity/conftest.py`). The golden
+files were generated with gfortran 13.3.0 on Linux (`docs/FORTRAN_UPLOAD.md` §6.0). A Windows
+(MSYS2 mingw-w64) build of the same Fortran gives Big Sandy's `mseg_all_sub` 1.1e-8 relative
+from the golden value, and gives it identically at `-O0` and `-O3` (checked 2026-12-19), so it
+is the platform's math runtime, not the compiler's optimization. An older gfortran on Windows
+would not remove it. `emafitpr`'s EMA fit is a fixed point with condition number ~1e13 -- one
+ulp of input moves the converged at-site skew by 3e-3 (see
+`tests/fortran_parity/test_fortran_oracles.py`'s module docstring) -- which turns that into a
+1e-5 difference in `skew_weighted` and `mse_skew`. A newer gfortran on Linux drifts the same
+way, which is why `ci / Fortran parity` pins `ubuntu-24.04`. That CI job runs both tests for
+real and is the authoritative parity check. Any *other* `requires_fortran` failure on Windows
+is a real failure.
 
 ## Test Data
 

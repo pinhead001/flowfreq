@@ -66,7 +66,7 @@ import math
 import numpy as np
 import pytest
 
-from tests.fortran_parity.conftest import load_golden
+from tests.fortran_parity.conftest import GOLDEN_TOOLCHAIN_ONLY, load_golden
 
 pytest.importorskip(
     "flowfreq.peakfqr",
@@ -132,7 +132,17 @@ def _weighted_moments(golden):
 class TestSkewMseOracle:
     """mseg_all_sub: the at-site skew MSE, through the default ADJE option."""
 
-    @pytest.mark.parametrize("name", CASES)
+    @pytest.mark.parametrize(
+        "name",
+        [
+            (
+                pytest.param(name, marks=GOLDEN_TOOLCHAIN_ONLY)
+                if name == "big_sandy_03606500"
+                else name
+            )
+            for name in CASES
+        ],
+    )
     def test_reproduces_emafitpr_as_g_mse(self, name):
         """Called directly it must give exactly what the full fit reports.
 

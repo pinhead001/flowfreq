@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 from flowfreq.validation.reference import ReferenceResult, cmoms_to_parameters
+from tests.fortran_parity.conftest import GOLDEN_TOOLCHAIN_ONLY
 
 GOLDEN = (
     Path(__file__).resolve().parents[1] / "fortran_parity" / "golden" / "big_sandy_03606500.json"
@@ -129,6 +130,7 @@ class TestFromEmafit:
             gbthrsh0=case.gbthrsh0,
         )
 
+    @GOLDEN_TOOLCHAIN_ONLY
     def test_live_call_matches_the_golden_file(self):
         """If these diverge, the golden file has drifted from vendor/peakfqr."""
         live = self._live()

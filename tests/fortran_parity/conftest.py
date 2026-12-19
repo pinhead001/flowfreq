@@ -3,12 +3,28 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 GOLDEN_DIR = Path(__file__).parent / "golden"
+
+# The golden files were generated on Linux with gfortran 13.3.0 (docs/FORTRAN_UPLOAD.md
+# section 6.0), and CI's Fortran parity job builds on the same toolchain. A Windows build
+# (MSYS2 mingw-w64) of the same Fortran differs in the last digits: on Big Sandy,
+# mseg_all_sub's at-site skew MSE comes out 1.1e-8 relative from the golden value,
+# identically at -O0 and -O3, so it is the platform's math runtime, not optimization.
+# emafitpr's fixed point (condition number ~1e13) amplifies that to 1e-5 in its outputs.
+# A test that asks a live call to reproduce a golden file to the last bit is marked with
+# this. It is strict, so it fails the moment a Windows build matches.
+GOLDEN_TOOLCHAIN_ONLY = pytest.mark.xfail(
+    sys.platform == "win32",
+    reason="bit-exact golden reproduction holds only on the golden files' toolchain "
+    "(Linux, gfortran 13.3.0); CI's Fortran parity job checks it",
+    strict=True,
+)
 
 
 def load_golden(name: str):
