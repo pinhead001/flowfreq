@@ -172,3 +172,9 @@ def test_a_refused_site_stops_the_rest_from_being_asked(tmp_path, monkeypatch):
     monkeypatch.setattr(bq, "run_site", refused)
     bq.run(tmp_path, workers=1, limit=None)
     assert asked == sites[:1]
+
+
+def test_one_percent_rows_match_however_the_aep_was_written():
+    """Rows are picked through flowfreq.aep.same_aep, not ``== 0.01``."""
+    aep = pd.Series([0.01, 0.0100000001, 0.010, 0.02, 0.002, float("nan"), 0.5])
+    assert bq._is_one_percent(aep).tolist() == [True, True, True, False, False, False, False]

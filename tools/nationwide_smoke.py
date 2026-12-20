@@ -28,6 +28,7 @@ import argparse
 import csv
 import json
 import logging
+import math
 import re
 import sys
 import time
@@ -227,7 +228,7 @@ def smoke_one(
 
 
 def _fmt(v: Any) -> str:
-    return "" if v is None or (isinstance(v, float) and v != v) else f"{v:,.0f}"
+    return "" if v is None or (isinstance(v, float) and math.isnan(v)) else f"{v:,.0f}"
 
 
 def _kinds(error: Optional[str]) -> List[str]:

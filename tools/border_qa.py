@@ -60,6 +60,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from flowfreq import streamstats as ss  # noqa: E402
+from flowfreq.aep import same_aep  # noqa: E402
 from flowfreq.catalog import load_catalog  # noqa: E402
 from flowfreq.regression.library import load_state  # noqa: E402
 from flowfreq.ungaged import OverlappingRegionsError, assemble, weighting_space_for  # noqa: E402
@@ -109,6 +110,11 @@ EXTRA_PROXIES: Dict[str, Tuple[str, ...]] = {
     "LC19IMP": ("LC21IMP", "LC16IMP", "LC11IMP"),
     "IMPNLCD01": ("LC01IMP", "LC06IMP", "LC11IMP"),
 }
+
+
+def _is_one_percent(aep: pd.Series) -> pd.Series:
+    """Rows at the 1 percent AEP however it was written, through ``flowfreq.aep.same_aep``."""
+    return aep.map(lambda a: same_aep(a, 0.01)).astype(bool)
 
 
 def neighbors(state: str) -> List[str]:
@@ -556,7 +562,7 @@ def summarize(rows: pd.DataFrame) -> Dict[str, Any]:
                 "3x_or_more": int((a >= math.log10(3)).sum()),
             }
         )
-    one = ok[ok["aep"] == 0.01].copy()
+    one = ok[_is_one_percent(ok["aep"])].copy()
     clean_col = one["clean"] if "clean" in one else pd.Series(True, index=one.index)
     one["clean"] = clean_col.fillna(False).astype(bool)
     pairs = []
@@ -584,7 +590,7 @@ def summarize(rows: pd.DataFrame) -> Dict[str, Any]:
         "pairs": pairs,
         "home_nearer": int((home_err < nb_err).sum()),
         "with_fit": len(fit),
-        "why_not": rows[(rows["aep"] == 0.01) & (rows["why_not"] != "")]["why_not"]
+        "why_not": rows[_is_one_percent(rows["aep"]) & (rows["why_not"] != "")]["why_not"]
         .value_counts()
         .to_dict(),
         "gages": int(rows["site_no"].nunique()),
@@ -615,7 +621,7 @@ def offsets(rows: pd.DataFrame) -> pd.DataFrame:
     nearer. This is ``flowfreq/data/border_offsets.csv``, which
     :mod:`flowfreq.regression.border` reads.
     """
-    one = rows[(rows["why_not"].fillna("") == "") & (rows["aep"] == 0.01)].copy()
+    one = rows[(rows["why_not"].fillna("") == "") & _is_one_percent(rows["aep"])].copy()
     one = one[one["clean"].fillna(False).astype(bool)]
     out = []
     for (h, n), g in one.groupby(["home", "neighbor"]):
