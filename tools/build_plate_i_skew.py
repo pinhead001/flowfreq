@@ -32,7 +32,10 @@ B-WLS/B-GLS regional skew study covers the area. This script writes the two file
 Usage::
 
     pip install rasterio pyproj   # this script only; flowfreq needs neither
-    python tools/build_plate_i_skew.py --cache <dir>
+    python tools/build_plate_i_skew.py
+
+Downloads are kept in ``.cache/plate_i/`` (gitignored), a fixed directory: no
+command-line argument names a path the script writes.
 """
 
 from __future__ import annotations
@@ -60,6 +63,7 @@ from flowfreq.waterdata import fetch_monitoring_location  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "flowfreq" / "data"
+CACHE = ROOT / ".cache" / "plate_i"
 
 STATES = ("MT", "ND", "SD", "WY")
 #: (south, west, north, east) of the four states, degrees, with a 0.5 degree buffer.
@@ -112,7 +116,7 @@ def _psf_values(path: Path) -> Dict[str, float]:
         }
         if fields.get("SkewOpt", "").lower() != "weighted":
             continue
-        if float(fields["SkewSE"]) != 0.55:
+        if not math.isclose(float(fields["SkewSE"]), 0.55):
             raise ValueError(f"{site}: SkewSE {fields['SkewSE']}, expected 0.55")
         value = round(float(fields["GenSkew"]), 3)
         if out.get(site, value) != value:
@@ -237,16 +241,15 @@ def _grid(cache: Path) -> Tuple[Dict[str, object], List[List[str]]]:
 
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--cache", type=Path, required=True, help="download directory")
-    args = parser.parse_args(argv)
-    _download(args.cache)
+    parser.parse_args(argv)
+    _download(CACHE)
 
-    meta, cells = _grid(args.cache)
+    meta, cells = _grid(CACHE)
     (DATA / "plate_i_grid.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     with gzip.GzipFile(DATA / "plate_i_grid.csv.gz", "wb", mtime=0) as raw:
         raw.write("".join(",".join(r) + "\n" for r in cells).encode("ascii"))
 
-    rows = _gage_rows(args.cache)
+    rows = _gage_rows(CACHE)
     with open(DATA / "plate_i_gages.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
