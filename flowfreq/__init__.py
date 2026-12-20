@@ -8,14 +8,13 @@ Includes:
   - Method of Moments (MOM)
   - Expected Moments Algorithm (EMA) with full PeakFQ parity
 - Historical flood information handling
-- Technical report generation
 - One-call analysis workflow (flowfreq.workflow.run_ffa)
 """
 
 import logging
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _installed_version
-from typing import Optional
+from typing import Dict, Optional
 
 from .bulletin17b import Bulletin17B, Bulletin17BError, Bulletin17BResults, bulletin17b_kwargs
 from .bulletin17c import (
@@ -76,7 +75,6 @@ from .regime import (
     separate_baseflow,
     tqmean,
 )
-from .report import HydroReport
 from .subdaily import (
     DEFAULT_MAX_GAP_MULTIPLE,
     INTERVAL_LABELS,
@@ -267,8 +265,11 @@ def analyze_gage(
     Returns
     -------
     dict
-        Keys ``gage``, ``analysis``, ``results``, ``figures``,
-        ``report_path`` and ``site_classification`` (the screen's provenance).
+        Keys ``gage``, ``analysis``, ``results``, ``figures`` (PNG paths by name:
+        ``annual_peaks`` and ``frequency_curve``, and ``daily_timeseries`` and
+        ``summary_hydrograph`` when daily flow downloaded) and ``site_classification``
+        (the screen's provenance). The Markdown report it also wrote before 0.35.0 is
+        ``flowfreq_report.HydroReport(gage, analysis)`` in flowfreq-report.
     """
     import os
 
@@ -321,22 +322,54 @@ def analyze_gage(
         logger.info("EMA iterations: %s", results.ema_iterations)
         logger.info("EMA converged: %s", results.ema_converged)
 
-    logger.info("Generating report and figures...")
-    report = HydroReport(gage, analysis)
-    figures = report.generate_all_figures(output_dir)
-
-    report_path = os.path.join(output_dir, "flood_frequency_report.md")
-    report.save_report(report_path)
-    logger.info("Report saved to: %s", report_path)
+    logger.info("Drawing figures...")
+    figures = _gage_figures(gage, analysis, output_dir)
 
     return {
         "gage": gage,
         "analysis": analysis,
         "results": results,
         "figures": figures,
-        "report_path": report_path,
         "site_classification": site_classification,
     }
+
+
+def _gage_figures(gage: USGSgage, analysis: Bulletin17C, output_dir: str) -> Dict[str, str]:
+    """Draw ``analyze_gage``'s figures into ``output_dir``; their paths by name.
+
+    The daily hydrographs need daily flow; the peaks and the frequency curve are always drawn.
+    """
+    import os
+
+    import matplotlib.pyplot as plt
+
+    from .freq_plot import plot_annual_peaks
+
+    figures: Dict[str, str] = {}
+    name, number = gage.site_name, gage.site_no
+    if gage.daily_data is not None:
+        for key, filename, draw in (
+            ("daily_timeseries", "fig1_daily_timeseries.png", Hydrograph.plot_daily_timeseries),
+            (
+                "summary_hydrograph",
+                "fig2_summary_hydrograph.png",
+                Hydrograph.plot_summary_hydrograph,
+            ),
+        ):
+            path = os.path.join(output_dir, filename)
+            draw(gage.daily_data, name, number, save_path=path)
+            plt.close()
+            figures[key] = path
+    assert gage.peak_data is not None  # analyze_gage refuses a gage without peaks
+    path = os.path.join(output_dir, "fig3_annual_peaks.png")
+    plot_annual_peaks(gage.peak_data, name, number, save_path=path)
+    plt.close()
+    figures["annual_peaks"] = path
+    path = os.path.join(output_dir, "fig4_frequency_curve.png")
+    analysis.plot_frequency_curve(name, number, save_path=path)
+    plt.close()
+    figures["frequency_curve"] = path
+    return figures
 
 
 # Read from the installed distribution rather than repeated here as a
@@ -482,7 +515,6 @@ __all__ = [
     "Bulletin17BResults",
     "bulletin17b_kwargs",
     # Report
-    "HydroReport",
     # Convenience
     "analyze_gage",
 ]

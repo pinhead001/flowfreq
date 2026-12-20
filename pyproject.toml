@@ -114,26 +114,10 @@ dev = [
     "mypy>=1.8",
     "pandas-stubs",
     "types-requests",
-    # The `report` extra below, so CI runs the DOCX tests and mypy sees its types.
-    "python-docx>=1.1,<2",
-    # The `mcp` extra below, for the same two reasons (tests/test_mcp_server.py).
-    "mcp>=2.3,<3",
 ]
 
-# DOCX output for flowfreq.reporting (`flowfreq report spec.json -o report.docx`). Markdown
-# output needs nothing extra. Pure Python over lxml, which has wheels for 3.11-3.14.
-report = [
-    "python-docx>=1.1,<2",
-]
-
-# The report tools as a Model Context Protocol server (`flowfreq-mcp`, docs/CHAT_REPORTS.md):
-# a chat client calls flowfreq to build a report section by section. DOCX is the output a
-# chat is asked for, so python-docx comes with it. 2.x only: it replaced FastMCP with
-# mcp.server.mcpserver.MCPServer, which is what flowfreq.mcp_server imports.
-mcp = [
-    "mcp>=2.3,<3",
-    "python-docx>=1.1,<2",
-]
+# The `report` and `mcp` extras went with flowfreq.reporting and flowfreq-mcp to
+# flowfreq-report (github.com/pinhead001/flowfreq-report) in 0.35.0.
 
 # Raster reading for the regression-study tools under tools/ (basin
 # characteristics from PRISM and NOAA Atlas 2 grids). Nothing under flowfreq/
@@ -144,7 +128,6 @@ study = [
 
 [project.scripts]
 flowfreq = "flowfreq.cli:cli"
-flowfreq-mcp = "flowfreq.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

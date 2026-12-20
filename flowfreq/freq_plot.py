@@ -852,3 +852,59 @@ def plot_peak_flows_with_thresholds(
 #: Figure -- and it became actively misleading once the app moved out. Prefer
 #: the new name; this alias can go once no pinned consumer uses it.
 plot_frequency_curve_streamlit = plot_frequency_curve
+
+
+def plot_annual_peaks(
+    peaks: pd.DataFrame,
+    site_name: Optional[str] = None,
+    site_no: Optional[str] = None,
+    save_path: Optional[str] = None,
+) -> plt.Figure:
+    """Bar chart of annual peak flows, with the mean and the largest peak noted.
+
+    Parameters
+    ----------
+    peaks : pd.DataFrame
+        Annual peaks with columns ``water_year`` and ``peak_flow_cfs``, as
+        :attr:`flowfreq.USGSgage.peak_data` holds them.
+    site_name, site_no : str, optional
+        Named in the title when both are given (``None`` or empty leaves them out).
+    save_path : str, optional
+        Write the figure here (300 dpi).
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+
+    Raises
+    ------
+    ValueError
+        When ``peaks`` has no finite peak flow.
+    """
+    flows = peaks["peak_flow_cfs"].to_numpy(dtype=float)
+    if not np.isfinite(flows).any():
+        raise ValueError("no finite annual peak flow to plot")
+    fig, ax = plt.subplots(figsize=(12, 5))
+    ax.bar(peaks["water_year"], flows, color="steelblue", edgecolor="darkblue", linewidth=0.5)
+    ax.set_xlabel("Water Year", fontsize=11)
+    ax.set_ylabel("Peak Discharge (cfs)", fontsize=11)
+    title = "Annual Peak Streamflow"
+    if site_name and site_no:
+        title = f"Annual Peak Streamflow\nUSGS {site_no} - {site_name}"
+    ax.set_title(title, fontsize=12, fontweight="bold", parse_math=False)
+    ax.grid(True, axis="y", alpha=0.3)
+    largest = int(np.nanargmax(flows))
+    max_year = int(peaks["water_year"].to_numpy()[largest])
+    ax.annotate(
+        f"Mean: {np.nanmean(flows):,.0f} cfs\nMax: {flows[largest]:,.0f} cfs (WY {max_year})",
+        xy=(0.02, 0.98),
+        xycoords="axes fraction",
+        fontsize=9,
+        ha="left",
+        va="top",
+        bbox=dict(boxstyle="round", facecolor="white", alpha=0.8),
+    )
+    fig.tight_layout()
+    if save_path:
+        fig.savefig(save_path, dpi=300, bbox_inches="tight")
+    return fig

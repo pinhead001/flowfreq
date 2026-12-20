@@ -239,20 +239,11 @@ CI should test the supported Python matrix.
 - **`ghcn.py`** — NCEI daily TMIN/TMAX (`fetch_ghcn_daily`) through `waterdata.request`, without the USGS key
 - **`lowflow.py`** / **`regime.py`** / **`subdaily.py`** — low-flow frequency, flow-regime and
   sub-daily metrics
-- **`reporting/`** — reports from a JSON specification: `spec` (`ReportSpec`, `SectionSpec`),
-  `sections` (the registry of section kinds; each kind's builder is in its own module, `gaged`, `b17b`, `regional`, `weighted`, `transposed`, `engine_check`, `comparison`, `future`, over `_base`; to replace a builder's helper in a test, patch it in the module that defines it. The kinds: `gaged_ffa`, `b17b_ffa` (Bulletin 17B, superseded; only on request), `ungaged`, `weighted`, `transposed`, `engine_check`, `future_flow`, `comparison`, `text`), `summary` (`site_summary`: characteristics, a map, flows by method and a curve plot for one site), `daily` (`low_flow` and `flow_duration`, from a daily record stored in the spec), `regime_sections` (`monthly_statistics`, `summary_hydrograph` and `baseflow`, the same way), `blocks` (content blocks and
-  the Markdown subset), `build` (`build_report`, Markdown output), `word` (DOCX through
-  python-docx, the `report` extra), `session` (`ReportSession`: a report built a section at a
-  time, stable section ids, files named inside one output directory). A section's tables and
-  figures come from the analysis it runs; prose is a labeled draft `narrative` until marked
-  reviewed; gaged fits are memoised on their options, so a report fits each gage once
-  (`gaged.clear_fit_cache` forgets them). `report.py` (`HydroReport`) is the older single-gage Markdown report
-- **`mcp_server.py`** — `flowfreq-mcp`: `ReportSession` as twenty-eight Model Context Protocol tools
-  for a chat client (the `mcp` extra, mcp 2.x; `docs/CHAT_REPORTS.md`). Tool calls take turns
-  behind a lock and matplotlib is put on Agg, because mcp runs sync tools on worker threads.
-  Tests drive it in process through `mcp.Client`
-- **`report.py`**, **`hydrograph.py`**,
-  **`freq_plot.py`**, **`flowio.py`**, **`cli.py`**
+- Reports (`reporting/`, `mcp_server.py` / `flowfreq-mcp`, `report.py` / `HydroReport`) moved to
+  [pinhead001/flowfreq-report](https://github.com/pinhead001/flowfreq-report) in 0.35.0, with their
+  history. Nothing here may import it: flowfreq-report depends on flowfreq, not the reverse
+- **`hydrograph.py`**,
+  **`freq_plot.py`** (`plot_annual_peaks`, the frequency curve), **`flowio.py`**, **`cli.py`**
 
 ## Data Sources
 

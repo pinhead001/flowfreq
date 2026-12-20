@@ -84,14 +84,6 @@ def test_a_failed_asymmetric_computation_is_reported():
     assert result.ci_method == CI_SYMMETRIC_FALLBACK
 
 
-def test_the_gaged_report_cautions_when_limits_are_not_peakfqs():
-    from flowfreq.reporting.gaged import _ci_method_note
-
-    assert _ci_method_note(CI_ASYMMETRIC) is None
-    assert "symmetric approximation" in (_ci_method_note(CI_SYMMETRIC_FALLBACK) or "")
-    assert "iteration limit" in (_ci_method_note(CI_ASYMMETRIC_UNCONVERGED) or "")
-
-
 def test_run_ffa_passes_the_method_on():
     from flowfreq.workflow import run_ffa
 
