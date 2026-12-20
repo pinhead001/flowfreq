@@ -8,7 +8,7 @@ on this library.
 
 ## It's Peaking Outside
 
-*A jingle for flowfreq's 2026. First released with 0.32.0; this is 0.33.0, 19 December 2026.*
+*A jingle for flowfreq's 2026. First released with 0.32.0; this is 0.34.0, 19 December 2026.*
 
 > The Fortran sat in its vendor dir,<br>
 > peakfq eight-point-one, crystal clear.<br>
@@ -43,7 +43,7 @@ on this library.
 >
 > *It's peaking outside, it's peaking outside,<br>
 > three-eleven to three-fourteen, every test is green,<br>
-> point-thirty-three-oh is on PyPI.<br>
+> point-thirty-four-oh is on PyPI.<br>
 > So pour the cocoa, let the peak flows rise,<br>
 > flowfreq's ready for the new year's skies!*
 
@@ -116,7 +116,7 @@ pip install -e ".[dev]"
 Or install a released version straight from GitHub:
 
 ```bash
-pip install git+https://github.com/pinhead001/flowfreq@v0.33.0
+pip install git+https://github.com/pinhead001/flowfreq@v0.34.0
 ```
 
 **Dependencies:** `numpy`, `pandas` (2.2 or later), `matplotlib`, `scipy` (1.10 or later), `requests`, `click`,
@@ -654,6 +654,7 @@ England, J.F., Jr., et al., 2019, Guidelines for determining flood flow frequenc
 
 | Version | Date | Changes |
 |---------|------|---------|
+| **v0.34.0** | 2026-12-19 | Regional skew in MT, ND, SD and WY is Bulletin 17B Plate I, SE 0.55, as USGS applies it (SIR 2025-5019; SIR 2018-5046): the value USGS tabulated for the gage, else Plate I at the site from PeakFQ's raster (`flowfreq.plate_i`). Western Montana no longer takes the Pacific Northwest study. See CHANGELOG.md. |
 | **v0.33.0** | 2026-12-19 | Report Markdown headings parsed in linear time (one long line used to stall a report); `run_ffa` names a fit that left no results; `--pdftotext` accepts only poppler's pdftotext; SonarQube fixes. See CHANGELOG.md. |
 | **v0.32.0** | 2026-12-19 | The priority-2 and -3 findings of the 2026-12-16 review (monotone native EMA limits, QPPQ ties, `pandas>=2.2` and `scipy>=1.10`, new refusals of invalid inputs); `core.log_pearson3_pdf` no longer fails for 0.001 <= abs(skew) < 0.167; `USGSgage.period_of_record` follows `peak_data`; `format_benchmark_report` (and `print_benchmark_report` deprecated); docstrings on every public name, enforced; the MCP server works with mcp 2.3 and 2.4. See CHANGELOG.md. |
 | **v0.31.2** | 2026-12-18 | numpy floor raised to 1.24.1 (OpenBLAS 0.3.20 gave a wrong `np.linalg.solve` on some AVX-512 AMD CPUs); sub-daily peak timing of identical hours. See CHANGELOG.md. |
