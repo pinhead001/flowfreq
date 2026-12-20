@@ -92,7 +92,6 @@ class Narrative:
 
 Block = Union[Heading, Paragraph, Bullets, Table, Figure, Narrative]
 
-_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _BULLET = re.compile(r"^\s*[-*+]\s+(.*)$")
 _NUMBERED = re.compile(r"^\s*\d+[.)]\s+")
 _RULE = re.compile(r"^\s*([-*_])(\s*\1){2,}\s*$")
@@ -122,9 +121,22 @@ def _alignment(cell: str) -> str:
     return "right" if cell.endswith(":") else "left"
 
 
+def _heading(line: str) -> Optional[Tuple[int, str]]:
+    """Level and text of an ATX heading line, or None.
+
+    One to six ``#`` then whitespace; the text drops surrounding whitespace and a
+    closing run of ``#``. String methods rather than a regex: the regex this replaced
+    backtracked super-linearly, and one long line of report prose stalled the parse.
+    """
+    level = len(line) - len(line.lstrip("#"))
+    if not 1 <= level <= 6 or len(line) == level or not line[level].isspace():
+        return None
+    return level, line[level:].strip().rstrip("#").rstrip()
+
+
 def _starts_block(line: str, following: Optional[str]) -> bool:
     """Whether ``line`` opens something other than a paragraph continuation."""
-    if _HEADING.match(line) or _BULLET.match(line) or _NUMBERED.match(line) or _RULE.match(line):
+    if _heading(line) or _BULLET.match(line) or _NUMBERED.match(line) or _RULE.match(line):
         return True
     return "|" in line and following is not None and _is_separator(following)
 
@@ -152,9 +164,9 @@ def parse_markdown(text: str) -> List[Block]:
         if not line.strip() or _RULE.match(line):
             i += 1
             continue
-        heading = _HEADING.match(line)
+        heading = _heading(line)
         if heading:
-            blocks.append(Heading(len(heading.group(1)), heading.group(2)))
+            blocks.append(Heading(*heading))
             i += 1
             continue
         if "|" in line and following is not None and _is_separator(following):

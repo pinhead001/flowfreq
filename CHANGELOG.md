@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Report Markdown headings in linear time.** `reporting.blocks.parse_markdown` read headings with a regex that
+  backtracked super-linearly: one 2,000-character heading line took 6 s, and a 20,000-character one did not
+  finish. Report prose can come from a chat client through `flowfreq-mcp`. Headings are now read with string
+  methods, with the same result on every line (checked against the old regex on 5,000 random lines).
+- **`run_ffa` names a fit that left no results.** The check was an `assert` inside the function's
+  `except Exception`, so the error came back as an empty string (and `python -O` removed the check).
+
 ## [0.32.0] - 2026-12-19
 
 The priority-2 and -3 findings of the 2026-12-16 whole-repository review (items 14-39), each with a test that

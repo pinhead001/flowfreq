@@ -537,7 +537,8 @@ def run_ffa(
 
         b17c.run_analysis(method="ema")
         method = "ema"
-        assert b17c.results is not None  # set by run_analysis()
+        if b17c.results is None:
+            raise RuntimeError("run_analysis() left no results")
         converged = bool(b17c.results.ema_converged)
 
         # Only fall back to MOM when the record is plain systematic peaks -- MOM has no
@@ -570,7 +571,8 @@ def run_ffa(
         )
 
         r = b17c.results
-        assert r is not None  # set by run_analysis()
+        if r is None:
+            raise RuntimeError("run_analysis() left no results")
         result.update(
             {
                 "b17c": b17c,
