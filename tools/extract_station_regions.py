@@ -44,6 +44,7 @@ import collections
 import csv
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -219,7 +220,22 @@ def _pdf(url: str, cache: Path) -> Path:
     return path
 
 
+def _resolve_pdftotext(exe: str) -> str:
+    """Resolve ``--pdftotext`` to poppler's pdftotext, refusing any other program.
+
+    The option names the program ``subprocess`` runs, so only an executable
+    named pdftotext is accepted (an allowlist of one), found on PATH or by path.
+    """
+    path = shutil.which(exe)
+    if path is None:
+        raise SystemExit(f"pdftotext not found: {exe!r}")
+    if Path(path).stem.lower() != "pdftotext":
+        raise SystemExit(f"--pdftotext must name poppler's pdftotext executable, not {path!r}")
+    return path
+
+
 def _pdftotext(exe: str, pdf: Path, *args: str) -> str:
+    """Run pdftotext (resolved by ``_resolve_pdftotext``) on ``pdf``; return its text."""
     out = subprocess.run(
         [exe, *args, str(pdf), "-"], check=True, capture_output=True, encoding="utf-8"
     )
@@ -233,15 +249,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--cache", type=Path, default=REPO_ROOT / ".cache" / "station_regions")
     ap.add_argument("--out", type=Path, default=OUT_DIR)
     args = ap.parse_args(argv)
+    pdftotext = _resolve_pdftotext(args.pdftotext)
     for state in args.states:
         name, url = REPORTS[state]
         pdf = _pdf(url, args.cache)
         if state == "NV":
             first, last = NV_PAGES
-            html = _pdftotext(args.pdftotext, pdf, "-bbox", "-f", str(first), "-l", str(last))
+            html = _pdftotext(pdftotext, pdf, "-bbox", "-f", str(first), "-l", str(last))
             rows = parse_nv(html, first)
         else:
-            text = _pdftotext(args.pdftotext, pdf, "-layout")
+            text = _pdftotext(pdftotext, pdf, "-layout")
             rows = parse_wy(text) if state == "WY" else parse_nm(text)
         counts = check_counts(state, rows)
         write_table(args.out / name, rows)
