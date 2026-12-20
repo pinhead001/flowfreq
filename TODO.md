@@ -5,7 +5,12 @@
 > in progress are tracked under "Roadmap Phase A, Wave 1 and Wave 2" in Open Items below.
 
 ## Status
-Last updated: 2026-12-15. Release **0.31.0** is merged (#454, f188e09, the owner's word of 2026-12-15); `main`
+Last updated: 2026-12-19. Release **0.32.0** (the owner's word of 2026-12-19) carries the 2026-12-16 review's
+items 14-39, the Elf audit fixes (#474-#480, #483-#485), the `period_of_record` fix (#481) and mcp 2.4 support (#482);
+tag `v0.32.0` goes on the release PR's merge commit and `release.yml` publishes it and makes the GitHub release.
+**Waiting on the owner:** push `release/0.32.x` from `v0.32.0`. flowfreq-app pins v0.31.2 (app #60).
+
+Earlier: 2026-12-15. Release **0.31.0** is merged (#454, f188e09, the owner's word of 2026-12-15); `main`
 carries **0.32.0.dev0**. Tag `v0.31.0` (annotated, on f188e09) and its GitHub release were made on the owner's word of
 2026-12-15. `release.yml` published 0.31.0 to PyPI; its own release step then failed because the release had
 already been made by hand (as for v0.30.0); its wheel and sdist were attached afterwards from PyPI. Next time, push the tag and let

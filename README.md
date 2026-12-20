@@ -6,6 +6,47 @@ The Streamlit web application that used to live here is now a separate project:
 [pinhead001/flowfreq-app](https://github.com/pinhead001/flowfreq-app), which depends
 on this library.
 
+## It's Peaking Outside
+
+*A jingle for flowfreq's 2026, released as 0.32.0 on 19 December 2026.*
+
+> The Fortran sat in its vendor dir,<br>
+> peakfq eight-point-one, crystal clear.<br>
+> We ported EMA line by line,<br>
+> till Big Sandy's skew matched to two in a million, that's fine!<br>
+> Twenty-four stations, Wyoming to Montana,<br>
+> every quantile matched, and nobody fudged the data.
+>
+> *It's peaking outside, it's peaking outside,<br>
+> the floods are rolling and the bounds are wide!<br>
+> With a Grubbs-Beck sweep and a weighted skew,<br>
+> Bulletin 17C, we'll fit the curve for you!*
+>
+> Fifty-six jurisdictions, coast to coast,<br>
+> NSS equations, we parsed the most.<br>
+> Regional skews in rows galore,<br>
+> and we never call StreamStats twice when it says "no more!"<br>
+> Water Data APIs, with keys and backoff,<br>
+> and the 17B ghost comes out only when asked.
+>
+> *It's peaking outside, it's peaking outside,<br>
+> the floods are rolling and the bounds are wide!<br>
+> From the Methow to the Moyie's December flow,<br>
+> it's a one-in-ten year, but still, ho ho ho!*
+>
+> Twenty-eight tools for a chat to call,<br>
+> reports in Word with the tables and all.<br>
+> An AMD chip with a kernel gone wrong,<br>
+> OpenBLAS Cooperlake, we found you before long!<br>
+> The Elf came by and audited the lot:<br>
+> docstrings for all, and the print calls are not!
+>
+> *It's peaking outside, it's peaking outside,<br>
+> three-eleven to three-fourteen, every test is green,<br>
+> point-thirty-two-oh is on PyPI.<br>
+> So pour the cocoa, let the peak flows rise,<br>
+> flowfreq's ready for the new year's skies!*
+
 ## Features
 
 - **USGS Data Retrieval** — Download mean daily flow, annual peak flow, and
@@ -75,7 +116,7 @@ pip install -e ".[dev]"
 Or install a released version straight from GitHub:
 
 ```bash
-pip install git+https://github.com/pinhead001/flowfreq@v0.31.1
+pip install git+https://github.com/pinhead001/flowfreq@v0.32.0
 ```
 
 **Dependencies:** `numpy`, `pandas` (2.2 or later), `matplotlib`, `scipy` (1.10 or later), `requests`, `click`,
@@ -613,6 +654,8 @@ England, J.F., Jr., et al., 2019, Guidelines for determining flood flow frequenc
 
 | Version | Changes |
 |---------|---------|
+| **v0.32.0** | The priority-2 and -3 findings of the 2026-12-16 review (monotone native EMA limits, QPPQ ties, `pandas>=2.2` and `scipy>=1.10`, new refusals of invalid inputs); `core.log_pearson3_pdf` no longer fails for 0.001 <= abs(skew) < 0.167; `USGSgage.period_of_record` follows `peak_data`; `format_benchmark_report` (and `print_benchmark_report` deprecated); docstrings on every public name, enforced; the MCP server works with mcp 2.3 and 2.4. See CHANGELOG.md. |
+| **v0.31.2** | numpy floor raised to 1.24.1 (OpenBLAS 0.3.20 gave a wrong `np.linalg.solve` on some AVX-512 AMD CPUs); sub-daily peak timing of identical hours. See CHANGELOG.md. |
 | **v0.31.1** | Fixes from a whole-repository review: EMA skew floor at -1.41 and no +3 cap; the 150-year reference record in the skew MSE; peakfq's Newton solver where the asymmetric confidence limits fell back to symmetric (`ci_method` says which); Fortran limits in any AEP order; `run_ffa` reads `lower_cfs`/`upper_cfs`; NaN inputs refused; station numbers without the leading zero; alternative equation sets for a basin partly out of state; ambiguous region names refused; the return-period axis; report file names Windows cannot keep; Hamed-Rao on noise; StreamStats batches stop at the first refusal. See CHANGELOG.md. |
 | **v0.31.0** | `Bulletin17B` compared with PeakFQ's printed output (PeakFq 5.0, PEAKFQ 2.3); code-7 peaks take perception thresholds; `kfactor` refuses AEPs past 1e-8; `Urban 2014 HR1 large` starts at 0.1 percent impervious; a caution when a region gate refuses the set used. See CHANGELOG.md. |
 | **v0.30.0** | A multi-region basin averaged in flow in every state; flow duration by Weibull's plotting position; an urban basin's refusal names the urban sets; Montana refuses mixed channel-width methods; `run_b17b_ffa` chat tool; fixes from an independent review of every change since 0.28 (Bulletin 17B thresholds of 1E+20, Lyne-Hollick short runs, the report fit cache, `$` in figure titles). See CHANGELOG.md. |
