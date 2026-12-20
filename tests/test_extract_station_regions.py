@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 
 import pytest
@@ -123,3 +124,29 @@ def test_check_counts(ext):
     assert ext.check_counts("NV", nv)[6] == 80
     with pytest.raises(ValueError, match="NV region 6: 79 listed"):
         ext.check_counts("NV", nv[1:])
+
+
+def _fake_pdftotext(tmp_path: Path, stem: str = "pdftotext") -> Path:
+    exe = tmp_path / (stem + (".exe" if sys.platform == "win32" else ""))
+    exe.write_bytes(b"")
+    exe.chmod(0o755)
+    return exe
+
+
+def test_resolve_pdftotext_accepts_poppler_by_path(ext, tmp_path):
+    exe = _fake_pdftotext(tmp_path)
+    assert Path(ext._resolve_pdftotext(str(exe))) == exe
+
+
+def test_resolve_pdftotext_refuses_another_program(ext, tmp_path):
+    # --pdftotext names the program subprocess runs; only pdftotext is allowed.
+    other = _fake_pdftotext(tmp_path, stem="cmd")
+    with pytest.raises(SystemExit, match="pdftotext"):
+        ext._resolve_pdftotext(str(other))
+    with pytest.raises(SystemExit, match="pdftotext"):
+        ext._resolve_pdftotext(sys.executable)
+
+
+def test_resolve_pdftotext_refuses_a_missing_program(ext, tmp_path):
+    with pytest.raises(SystemExit, match="not found"):
+        ext._resolve_pdftotext(str(tmp_path / "pdftotext-missing"))

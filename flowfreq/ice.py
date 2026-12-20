@@ -112,7 +112,7 @@ def cold_air_days(tmin: pd.Series, threshold_c: float, lookback_days: int) -> pd
         (values[order] <= threshold_c).astype(float),
         index=pd.DatetimeIndex(tmin.index)[order],
     )
-    flagged = (sorted_cold.rolling(f"{lookback_days + 1}D", min_periods=1).max() > 0).to_numpy()
+    flagged = sorted_cold.rolling(f"{lookback_days + 1}D", min_periods=1).max().to_numpy() > 0
     result = np.empty(len(values), dtype=bool)
     result[order] = flagged
     return pd.Series(result, index=tmin.index)
