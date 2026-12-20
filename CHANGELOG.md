@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-19
+
+SonarQube findings: the two blockers, the report heading parse, and small fixes in the library and tools.
+
 ### Fixed
 
 - **Report Markdown headings in linear time.** `reporting.blocks.parse_markdown` read headings with a regex that
