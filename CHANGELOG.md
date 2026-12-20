@@ -23,8 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   -0.07 with an advisory, and the rest of Montana raised; `regional_skew_at_huc` for a Montana HUC with
   neither a point nor `site_no` now raises, since Plate I varies by location. `allow_provisional=True`
   still returns the provisional east-of-the-Divide study where it applies. New: `flowfreq.plate_i`,
-  `regional_skew.plate_i_skew`, `tools/build_plate_i_skew.py`. The data cover ND, SD and WY too; only
-  Montana is enabled (`plate_i.PLATE_I_STATES`).
+  `regional_skew.plate_i_skew`, `tools/build_plate_i_skew.py`.
+- **North Dakota, South Dakota and Wyoming likewise.** SIR 2025-5019 is the current USGS method for all
+  four states and applies Plate I, SE 0.55, in each (pp. 9-10); `plate_i.PLATE_I_STATES` is now MT, ND,
+  SD and WY, with 28 more tabulated gages (16 ND, 6 SD, 6 WY). These states used to raise (pending rows);
+  a Wyoming site in the Snake headwaters (HU 1704) used to raise as outside the Pacific Northwest study
+  and now gets Plate I too. ND's NSS report (SIR 2015-5096) used zone means of station skews; SIR
+  2025-5019 replaces that with Plate I.
 
 ### Fixed
 

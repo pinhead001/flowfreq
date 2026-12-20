@@ -20,8 +20,9 @@ from flowfreq import plate_i
 from flowfreq.regional_skew import RegionalSkewUnavailable, plate_i_skew, regional_skew_for_site
 
 
-def test_montana_is_the_plate_i_state():
-    assert plate_i.PLATE_I_STATES == frozenset({"MT"})
+def test_the_plate_i_states():
+    # SIR 2025-5019 pp. 9-10: no B-WLS/B-GLS study covers any of the four.
+    assert plate_i.PLATE_I_STATES == frozenset({"MT", "ND", "SD", "WY"})
     assert plate_i.PLATE_I_MSE == 0.3025 and math.isclose(plate_i.PLATE_I_SE**2, 0.3025)
 
 
@@ -105,6 +106,21 @@ def test_lookup_prefers_the_tabulated_value():
 def test_lookup_needs_a_location_for_an_untabulated_site():
     with pytest.raises(plate_i.PlateIUnavailable, match="varies by location"):
         plate_i.lookup("MT", site_no="99999999")
+
+
+@pytest.mark.parametrize(
+    "site, state, skew",
+    [
+        ("05100000", "ND", -0.348),  # SIR 2025-5019
+        ("06450500", "SD", 0.358),  # SIR 2025-5019
+        ("13027500", "WY", -0.300),  # SIR 2025-5019, Salt River in the Snake basin
+        ("06186500", "WY", -0.053),  # SIR 2018-5046
+    ],
+)
+def test_dakotas_and_wyoming_tabulated(site, state, skew):
+    rs = plate_i_skew(state, site_no=site)
+    assert (rs.state, rs.skew, rs.skew_mse) == (state, skew, 0.3025)
+    assert rs.advisory.startswith("BULLETIN 17B PLATE I") and "SIR 2018-5046" not in rs.advisory
 
 
 def test_lookup_ignores_another_states_tabulated_gage():

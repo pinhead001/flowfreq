@@ -455,10 +455,11 @@ def regional_skew_at_huc(
     """Return the verified regional skew for a hydrologic unit.
 
     In a state whose USGS practice is Bulletin 17B Plate I
-    (:data:`flowfreq.plate_i.PLATE_I_STATES`, Montana) the result is the Plate I
+    (:data:`flowfreq.plate_i.PLATE_I_STATES`: MT, ND, SD, WY) the result is the Plate I
     generalized skew instead, SE 0.55: the value USGS tabulated for ``site_no``, else
-    Plate I at ``point``. That includes western Montana's Columbia basin, which the
-    Pacific Northwest study covers but USGS Montana has not adopted. With
+    Plate I at ``point``. That includes western Montana's Columbia basin and Wyoming's
+    Snake headwaters, which the Pacific Northwest study covers or borders but USGS has
+    not applied there. With
     ``allow_provisional=True`` a provisional flowfreq study covering the unit still
     wins there, as before.
 
@@ -931,7 +932,7 @@ def regional_skew_for_site(
     Uses the Water Data API monitoring-locations record
     (:func:`flowfreq.waterdata.fetch_monitoring_location`): its 12-digit
     ``hydrologic_unit_code``, its ``state_code`` and its ``drainage_area``. In a
-    Plate I state (Montana) a gage USGS tabulated takes that generalized skew; any
+    Plate I state (MT, ND, SD, WY) a gage USGS tabulated takes that generalized skew; any
     other takes Plate I at the record's coordinates, fetched with
     :func:`flowfreq.waterdata.fetch_monitoring_location_feature`.
 

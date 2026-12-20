@@ -87,9 +87,12 @@ def test_fort_benton_needs_opt_in():
 
 
 def test_provisional_row_does_not_apply_in_wyoming():
-    # A Bighorn HUC8 shared by MT and WY: WY gages were used, but the row is MT's.
-    with pytest.raises(RegionalSkewUnavailable, match="WY is outside"):
+    # A Bighorn HUC8 shared by MT and WY: WY gages were used, but the row is MT's, so
+    # even with opt-in a Wyoming site gets Plate I (USGS WY practice), not this study.
+    with pytest.raises(RegionalSkewUnavailable, match="Plate I"):
         regional_skew_at_huc("10080010", "WY", allow_provisional=True)
+    rs = regional_skew_at_huc("10080010", "WY", allow_provisional=True, point=(45.1, -108.3))
+    assert rs.skew_region == "Bulletin 17B Plate I" and not rs.provisional
 
 
 def test_west_of_divide_is_plate_i_even_with_opt_in():

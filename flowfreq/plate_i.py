@@ -36,7 +36,7 @@ GRID_META = DATA / "plate_i_grid.json"
 GRID_VALUES = DATA / "plate_i_grid.csv.gz"
 
 #: States whose regional skew is Bulletin 17B Plate I, per current USGS practice.
-PLATE_I_STATES = frozenset({"MT"})
+PLATE_I_STATES = frozenset({"MT", "ND", "SD", "WY"})
 
 #: Standard error of the Plate I generalized skew (SIR 2025-5019 pp. 9-10; Bulletin 17B).
 PLATE_I_SE = 0.55
