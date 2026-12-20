@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-19
+
+Regional skew for Montana, North Dakota, South Dakota and Wyoming: Bulletin 17B Plate I, as USGS applies it.
+
 ### Changed
 
 - **Montana's regional skew is Bulletin 17B Plate I, as USGS Montana applies it.** No B-WLS/B-GLS study
