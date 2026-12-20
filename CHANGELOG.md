@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-19
+
 The priority-2 and -3 findings of the 2026-12-16 whole-repository review (items 14-39), each with a test that
 fails without its fix.
 
@@ -50,17 +52,6 @@ fails without its fix.
   `y ** (alpha - 1)` and `exp(gammaln(alpha))` overflow: a numpy float64 `log_q` got NaN (inf/inf; inf where
   only the second term overflowed, 0.16 to 0.165), and a Python float raised `OverflowError`. It is now
   computed in log space. Nothing in flowfreq calls it, so no fit result changes.
-- **numpy floor raised to 1.24.1** (was 1.23.2). numpy 1.23.x bundles OpenBLAS 0.3.20, which on CPUs it
-  identifies as Cooperlake (AMD EPYC 9V45 and 9V74 among them) returns a wrong `np.linalg.solve`, and with it
-  wrong GLS regressions, skew studies and transfer variances, with no error. It failed fifteen tests in the
-  `Lowest dependencies` CI job on those runners only. numpy 1.24 bundles OpenBLAS 0.3.21, which is correct
-  there; 1.24.0 is passed over because its `np.ma.masked_invalid` breaks matplotlib's `fill_between` on
-  dates. `tests/test_linear_algebra_backend.py` names the cause if such a backend is installed again.
-
-- **Sub-daily peak timing** (`subdaily.circular_hour_statistics`): peaks all at the same hour have
-  concentration 1 and circular spread 0 whatever the hour. Rounding in the resultant length left a spread of
-  ~1e-7 hours for about a third of hours, which failed the lowest-dependencies CI job on some runner CPUs.
-
 - **Frequency plot** (`freq_plot.plot_frequency_curve`): the curve and band are the fit's own quantiles and
   confidence limits (the band drawn was a textbook approximation, up to 13 % off, and the curve ignored MOM's
   conditional probability adjustment), and historic peaks are drawn at peakfq's Hirsch-Stedinger plotting
@@ -116,6 +107,23 @@ fails without its fix.
 - **`report.HydroReport`** builds its figures after a fit with `engine="fortran"`. It plotted through the
   facade's native analyzer, which a Fortran fit leaves unset, and stopped on an assert; it now draws through
   `Bulletin17C.plot_frequency_curve`, which plots either engine's fit.
+
+## [0.31.2] - 2026-12-18
+
+From `release/0.31.x`; both fixes are in 0.32.0 as well.
+
+### Fixed
+
+- **numpy floor raised to 1.24.1** (was 1.23.2). numpy 1.23.x bundles OpenBLAS 0.3.20, which on CPUs it
+  identifies as Cooperlake (AMD EPYC 9V45 and 9V74 among them) returns a wrong `np.linalg.solve`, and with it
+  wrong GLS regressions, skew studies and transfer variances, with no error. It failed fifteen tests in the
+  `Lowest dependencies` CI job on those runners only. numpy 1.24 bundles OpenBLAS 0.3.21, which is correct
+  there; 1.24.0 is passed over because its `np.ma.masked_invalid` breaks matplotlib's `fill_between` on
+  dates. `tests/test_linear_algebra_backend.py` names the cause if such a backend is installed again.
+
+- **Sub-daily peak timing** (`subdaily.circular_hour_statistics`): peaks all at the same hour have
+  concentration 1 and circular spread 0 whatever the hour. Rounding in the resultant length left a spread of
+  ~1e-7 hours for about a third of hours, which failed the lowest-dependencies CI job on some runner CPUs.
 
 ## [0.31.1] - 2026-12-17
 
