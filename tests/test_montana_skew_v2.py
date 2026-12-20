@@ -78,9 +78,10 @@ def test_table_row_is_the_east_only_constant(results):
 
 
 def test_fort_benton_needs_opt_in():
-    # Missouri River at Fort Benton, MT (06090800), HUC12 100301021602.
-    with pytest.raises(RegionalSkewUnavailable, match="provisional"):
-        regional_skew_at_huc("100301021602", "MT")
+    # Missouri River at Fort Benton, MT (06090800), HUC12 100301021602. Without
+    # opt-in it is Bulletin 17B Plate I (USGS practice), not this study.
+    rs = regional_skew_at_huc("100301021602", "MT", point=(47.8183, -110.6669))
+    assert rs.skew_region == "Bulletin 17B Plate I" and not rs.provisional
     rs = regional_skew_at_huc("100301021602", "MT", allow_provisional=True)
     assert rs.provisional and rs.skew_region == REGION and rs.skew == -0.04
 
@@ -91,6 +92,9 @@ def test_provisional_row_does_not_apply_in_wyoming():
         regional_skew_at_huc("10080010", "WY", allow_provisional=True)
 
 
-def test_west_of_divide_keeps_verified_pnw():
-    rs = regional_skew_at_huc("170102040104", "MT", allow_provisional=True)
-    assert rs.skew_region == "Pacific Northwest" and not rs.provisional
+def test_west_of_divide_is_plate_i_even_with_opt_in():
+    # The provisional study is east of the Divide only; west of it Montana is Plate I.
+    rs = regional_skew_at_huc(
+        "170102040104", "MT", allow_provisional=True, point=(46.87676389, -113.9321194)
+    )
+    assert rs.skew_region == "Bulletin 17B Plate I" and not rs.provisional

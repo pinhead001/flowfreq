@@ -1,0 +1,18 @@
+{
+  "description": "Bulletin 17B Plate I generalized skew, a window of USGS PeakFQ's b17b_skew.tif covering MT, ND, SD and WY; values in plate_i_grid.csv.gz, row 0 northernmost, blank = no data. Built by tools/build_plate_i_skew.py.",
+  "source": "USGS peakfq R package, inst/extdata/skew_tif/b17b_skew.tif at commit c2d88433c2db8b4d54c54e95ad093a42287e26e8 (https://code.usgs.gov/water/peakfqr; CC0)",
+  "crs": "ESRI:102039 (USA Contiguous Albers Equal Area Conic, USGS version; NAD83)",
+  "albers": {
+    "a": 6378137.0,
+    "inverse_flattening": 298.257222101,
+    "lat_origin": 23.0,
+    "lon_origin": -96.0,
+    "standard_parallel_1": 29.5,
+    "standard_parallel_2": 45.5
+  },
+  "x_west": -1718433.507496051,
+  "y_north": 3044494.118641004,
+  "cell_m": 4000.0,
+  "rows": 276,
+  "cols": 432
+}

@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Montana's regional skew is Bulletin 17B Plate I, as USGS Montana applies it.** No B-WLS/B-GLS study
+  covers Montana, and current USGS practice (SIR 2025-5019 pp. 9-10; SIR 2018-5046) weights with Plate I,
+  SE 0.55, statewide. `regional_skew_for_site`, `regional_skew_at` and `regional_skew_at_huc` (given a point
+  or `site_no`) now return it for Montana sites:
+  - the generalized skew USGS tabulated for the gage, from the SIR 2025-5019 and SIR 2018-5046 data
+    releases (77 Montana gages; the 3 in both agree), else
+  - the Plate I cell at the site, from the raster USGS PeakFQ ships (`b17b_skew.tif`, 4 km; a lookup of
+    3,000 random points matches it exactly).
+
+  Each carries MSE 0.3025 and a `BULLETIN 17B PLATE I` advisory (Bulletin 17C p. 31 does not recommend
+  Plate I). **Read before upgrading:** western Montana (HU 1701) used to get the Pacific Northwest study's
+  -0.07 with an advisory, and the rest of Montana raised; `regional_skew_at_huc` for a Montana HUC with
+  neither a point nor `site_no` now raises, since Plate I varies by location. `allow_provisional=True`
+  still returns the provisional east-of-the-Divide study where it applies. New: `flowfreq.plate_i`,
+  `regional_skew.plate_i_skew`, `tools/build_plate_i_skew.py`. The data cover ND, SD and WY too; only
+  Montana is enabled (`plate_i.PLATE_I_STATES`).
+
 ### Fixed
 
 - **Report Markdown headings in linear time.** `reporting.blocks.parse_markdown` read headings with a regex that
