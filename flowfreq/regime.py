@@ -520,7 +520,7 @@ def _hysep_local_minimum(flows: np.ndarray, interval_days: int) -> np.ndarray:
     interpolated exactly as the IH method does."""
     roll_min = _centered_minimum(flows, interval_days)
     is_turning = (pd.Series(flows) == roll_min) & roll_min.notna()
-    positions = np.where(is_turning.to_numpy())[0]
+    positions = np.nonzero(is_turning.to_numpy())[0]
     return _interpolate_baseflow(flows, positions, flows[positions])
 
 

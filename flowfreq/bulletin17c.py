@@ -462,7 +462,7 @@ def _draw_frequency_curve(
         threshold = results.low_outlier_threshold
         low_outliers = peak_flows[peak_flows < threshold]
         for lo in low_outliers:
-            idx = np.where(sorted_flows == lo)[0]
+            idx = np.nonzero(sorted_flows == lo)[0]
             if len(idx) > 0:
                 ax.scatter(
                     [x_data[i] for i in idx],

@@ -14,6 +14,7 @@ bulletin is ambiguous are in ``tests/fixtures/b17b/procedure.md``.
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Mapping, NamedTuple, Optional, Sequence
@@ -1429,7 +1430,7 @@ def _threshold_row(row: object) -> tuple[int, int, float]:
         raise Bulletin17BError(
             f"a threshold must be a number; got {row['threshold_cfs']!r}"
         ) from None
-    if threshold != threshold:
+    if math.isnan(threshold):
         raise Bulletin17BError("a threshold must not be NaN")
     if end < start:
         raise Bulletin17BError(f"a perception threshold ends before it begins: {start} to {end}")
@@ -1582,7 +1583,7 @@ def _read_peaks(
         if isinstance(code, (Mapping, pd.DataFrame, pd.Series, bytes)):
             raise Bulletin17BError(f"the peak code of {year} is not a code: {code!r}")
         try:
-            interval = peak_interval(0.0 if flow != flow else flow, as_code)
+            interval = peak_interval(0.0 if math.isnan(flow) else flow, as_code)
         except (TypeError, ValueError):
             raise Bulletin17BError(f"the peak code of {year} is not a code: {code!r}") from None
         out.append(_Coded(year, flow, code, interval))
@@ -1734,7 +1735,7 @@ def bulletin17b_kwargs(
             )
         if interval.treatment is PeakTreatment.LESS_THAN:
             below.append(p.year)
-        elif p.flow != p.flow:
+        elif math.isnan(p.flow):
             (no_flow_historic if interval.is_historic else no_flow).append(p.year)
         else:
             (historic if interval.is_historic else kept).append((p.year, p.flow))

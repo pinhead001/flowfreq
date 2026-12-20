@@ -685,3 +685,12 @@ class TestRunFfaThresholdForms:
             flows, years, station_skew_only=True, peak_codes=codes, perception_thresholds=[row]
         )
         assert out["error"] and "perception threshold" in out["error"]
+
+
+def test_run_ffa_names_missing_results(monkeypatch):
+    """A fit that leaves no results reports why; an assert gave an empty error."""
+    monkeypatch.setattr(Bulletin17C, "run_analysis", lambda self, *a, **k: None)
+    flows, years = _big_sandy_arrays()
+    result = run_ffa(flows, years, use_default_skew=True)
+    assert result["error"]
+    assert "results" in result["error"]
