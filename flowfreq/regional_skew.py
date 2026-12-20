@@ -13,8 +13,11 @@ Two rules the table enforces:
 - ``provisional`` rows are flowfreq-developed studies (USGS procedures, not a
   USGS publication). They are returned only to a caller who passes
   ``allow_provisional=True``, and always with an advisory saying so.
-- There is no silent fallback to the Bulletin 17B Plate I map. A caller who
-  wants a fallback must pass one explicitly, and it is labelled as such.
+- There is no silent fallback to the Bulletin 17B Plate I map. The one
+  exception is the states where current USGS practice is Plate I itself
+  (:data:`flowfreq.plate_i.PLATE_I_STATES`; SIR 2025-5019 pp. 9-10): there the
+  location lookups return the Plate I value USGS tabulated for the gage, or
+  Plate I at the site, SE 0.55, with an advisory naming it (:mod:`flowfreq.plate_i`).
 
 The location lookups decide by hydrologic-unit membership
 (``regional_skew_hucs.csv``). For a unit with no membership encoded they fall
@@ -35,6 +38,8 @@ from typing import Dict, List, Optional, Set, Tuple, Union
 
 import pandas as pd
 import requests
+
+from flowfreq import plate_i
 
 logger = logging.getLogger(__name__)
 
@@ -441,12 +446,22 @@ def regional_skew_at_huc(
     huc_path: Union[str, Path, None] = None,
     states_path: Union[str, Path, None] = None,
     point: Optional[Tuple[float, float]] = None,
+    site_no: Optional[str] = None,
     timeout: int = 60,
     allow_provisional: bool = False,
     allow_state_fallback: bool = True,
     drainage_area_sqmi: Optional[float] = None,
 ) -> RegionalSkew:
     """Return the verified regional skew for a hydrologic unit.
+
+    In a state whose USGS practice is Bulletin 17B Plate I
+    (:data:`flowfreq.plate_i.PLATE_I_STATES`: MT, ND, SD, WY) the result is the Plate I
+    generalized skew instead, SE 0.55: the value USGS tabulated for ``site_no``, else
+    Plate I at ``point``. That includes western Montana's Columbia basin and Wyoming's
+    Snake headwaters, which the Pacific Northwest study covers or borders but USGS has
+    not applied there. With
+    ``allow_provisional=True`` a provisional flowfreq study covering the unit still
+    wins there, as before.
 
     Skew studies define their regions by drainage, so membership is decided
     by hydrologic unit: the most specific (longest) prefix of ``huc`` listed
@@ -490,10 +505,13 @@ def regional_skew_at_huc(
     huc_path, states_path : str or Path, optional
         Overrides for the HUC membership and HUC8-states tables.
     point : (float, float), optional
-        The site's ``(lat, lon)``. Only consulted for a ``boundary`` HU -- one
+        The site's ``(lat, lon)``. Consulted for a ``boundary`` HU -- one
         the Snake River Plain exclusion covers in part -- which is then decided
         by a live query of the SIR 2016-5083 region polygons
-        (:data:`IDAHO_REGIONS_QUERY_URL`). Without it such an HU raises.
+        (:data:`IDAHO_REGIONS_QUERY_URL`); without it such an HU raises. And in a
+        Plate I state, where it locates the Plate I value.
+    site_no : str, optional
+        The gage, in a Plate I state: one USGS tabulated takes that value.
     timeout : int
         Request timeout for that query, seconds.
     allow_provisional : bool
@@ -511,9 +529,8 @@ def regional_skew_at_huc(
     -------
     RegionalSkew
         With ``advisory`` set when the value is a state-level fallback, when
-        it is provisional, or when the study covers the site but the state has
-        no verified row adopting it (western Montana: USGS Montana applies the
-        Bulletin 17B map statewide instead; see the MT row's notes).
+        it is provisional, when the study covers the site but the state has
+        no verified row adopting it, or when it is Bulletin 17B Plate I.
 
     Raises
     ------
@@ -525,11 +542,117 @@ def regional_skew_at_huc(
         one usable row); it is excluded by its study (the Snake River Plain),
         unresolved by the report, only partly covered at the resolution
         given, or in a state the study does not cover; or ``state`` is one the HUC
-        does not touch (see ``state``).
+        does not touch (see ``state``); or, in a Plate I state, the gage is not
+        tabulated and ``point`` is missing or off the Plate I grid.
     """
     huc = str(huc).strip()
     if not _is_huc(huc):
         raise ValueError(f"huc must be 2-12 digits of even length, got {huc!r}")
+
+    def membership(provisional: bool) -> RegionalSkew:
+        return _by_membership(
+            huc,
+            state,
+            path=path,
+            huc_path=huc_path,
+            states_path=states_path,
+            point=point,
+            timeout=timeout,
+            allow_provisional=provisional,
+            allow_state_fallback=allow_state_fallback,
+            drainage_area_sqmi=drainage_area_sqmi,
+        )
+
+    plate_state = _plate_i_state(huc, state, states_path)
+    if plate_state is None:
+        return membership(allow_provisional)
+    if allow_provisional:
+        try:
+            found: Optional[RegionalSkew] = membership(True)
+        except RegionalSkewUnavailable:
+            found = None
+        if found is not None and found.provisional:
+            return found
+    return plate_i_skew(plate_state, site_no=site_no, point=point)
+
+
+def _plate_i_state(
+    huc: str, state: Optional[str], states_path: Union[str, Path, None]
+) -> Optional[str]:
+    """The site's state if it is a Plate I state: given, or the HUC's only state."""
+    touched = _states_of(huc, states_path)
+    if state:
+        st = state.upper()
+        # A state the HUC does not touch is left to the membership lookup, which refuses it.
+        foreign = bool(touched) and st not in touched
+        return st if st in plate_i.PLATE_I_STATES and not foreign else None
+    if len(touched) == 1:
+        only = next(iter(touched))
+        return only if only in plate_i.PLATE_I_STATES else None
+    return None
+
+
+def plate_i_skew(
+    state: str,
+    *,
+    site_no: Optional[str] = None,
+    point: Optional[Tuple[float, float]] = None,
+) -> RegionalSkew:
+    """The Bulletin 17B Plate I regional skew in a Plate I state.
+
+    Parameters
+    ----------
+    state : str
+        Postal code, one of :data:`flowfreq.plate_i.PLATE_I_STATES`.
+    site_no : str, optional
+        A gage USGS tabulated (SIR 2025-5019, SIR 2018-5046) takes that value.
+    point : (float, float), optional
+        ``(lat, lon)``: Plate I there, for any other site.
+
+    Returns
+    -------
+    RegionalSkew
+        MSE 0.3025 (SE 0.55), with the Plate I advisory.
+
+    Raises
+    ------
+    RegionalSkewUnavailable
+        Not tabulated, and ``point`` is missing or off the grid.
+    ValueError
+        ``state`` is not a Plate I state.
+    """
+    st = state.upper()
+    try:
+        skew, citation, table = plate_i.lookup(st, site_no=site_no, point=point)
+    except plate_i.PlateIUnavailable as exc:
+        raise RegionalSkewUnavailable(str(exc)) from exc
+    advisory = plate_i.advisory(st)
+    logger.warning("%s: %s", site_no or point, advisory)
+    return RegionalSkew(
+        state=st,
+        skew_region=plate_i.SKEW_REGION,
+        skew=skew,
+        skew_mse=plate_i.PLATE_I_MSE,
+        citation=citation,
+        table=table,
+        advisory=advisory,
+    )
+
+
+def _by_membership(
+    huc: str,
+    state: Optional[str] = None,
+    *,
+    path: Union[str, Path, None] = None,
+    huc_path: Union[str, Path, None] = None,
+    states_path: Union[str, Path, None] = None,
+    point: Optional[Tuple[float, float]] = None,
+    timeout: int = 60,
+    allow_provisional: bool = False,
+    allow_state_fallback: bool = True,
+    drainage_area_sqmi: Optional[float] = None,
+) -> RegionalSkew:
+    """:func:`regional_skew_at_huc` by study membership alone, without Plate I."""
     st = state.upper() if state else None
     # A state the HUC is known not to touch (WBD's own list) is a wrong state or a wrong
     # HUC. It may still name a study the HUC's own states share (a WA unit given "OR",
@@ -808,7 +931,10 @@ def regional_skew_for_site(
 
     Uses the Water Data API monitoring-locations record
     (:func:`flowfreq.waterdata.fetch_monitoring_location`): its 12-digit
-    ``hydrologic_unit_code``, its ``state_code`` and its ``drainage_area``.
+    ``hydrologic_unit_code``, its ``state_code`` and its ``drainage_area``. In a
+    Plate I state (MT, ND, SD, WY) a gage USGS tabulated takes that generalized skew; any
+    other takes Plate I at the record's coordinates, fetched with
+    :func:`flowfreq.waterdata.fetch_monitoring_location_feature`.
 
     Parameters
     ----------
@@ -833,7 +959,7 @@ def regional_skew_for_site(
     requests.RequestException
         The monitoring-location request failed.
     """
-    from flowfreq.waterdata import fetch_monitoring_location
+    from flowfreq.waterdata import fetch_monitoring_location, fetch_monitoring_location_feature
 
     props = fetch_monitoring_location(str(site_no), timeout=timeout)
     huc = str(props.get("hydrologic_unit_code") or "").strip()
@@ -845,9 +971,18 @@ def regional_skew_for_site(
             drainage_area_sqmi = float(props["drainage_area"])
         except (TypeError, ValueError):
             logger.debug("site %s: unusable drainage_area %r", site_no, props["drainage_area"])
+    point: Optional[Tuple[float, float]] = None
+    if state in plate_i.PLATE_I_STATES and plate_i.tabulated(str(site_no)) is None:
+        # Plate I varies by location; the coordinates are in the feature's geometry.
+        geometry = fetch_monitoring_location_feature(str(site_no), timeout).get("geometry") or {}
+        coords = geometry.get("coordinates") or []
+        if len(coords) >= 2:
+            point = (float(coords[1]), float(coords[0]))
     return regional_skew_at_huc(
         huc,
         state,
+        point=point,
+        site_no=str(site_no),
         allow_provisional=allow_provisional,
         allow_state_fallback=allow_state_fallback,
         drainage_area_sqmi=drainage_area_sqmi,
@@ -957,6 +1092,9 @@ def regional_skew_at(
     requests.RequestException
         The WBD request failed.
     """
+    if state and state.upper() in plate_i.PLATE_I_STATES and not allow_provisional:
+        # Plate I is read at the point itself: no hydrologic unit is needed.
+        return plate_i_skew(state, point=(lat, lon))
     huc, states = huc12_at(lat, lon, timeout=timeout)
     if state is None and len(states) == 1:
         state = states[0]

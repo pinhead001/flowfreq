@@ -33,8 +33,14 @@ PNW_SITES = {
     "12048000": ("171100200306", "WA"),  # Dungeness River near Sequim, WA
     "14306500": ("171002050403", "OR"),  # Alsea River near Tidewater, OR
     "13336500": ("170603020403", "ID"),  # Selway River near Lowell, ID
-    "12340500": ("170102040104", "MT"),  # Clark Fork above Missoula, MT
-    "12354000": ("170102040712", "MT"),  # St. Regis River near St. Regis, MT
+}
+
+#: Western Montana gages in the Pacific Northwest study's HU 1701. USGS Montana does
+#: not use that study; they take Bulletin 17B Plate I (flowfreq.plate_i).
+WESTERN_MT_SITES = {
+    # site: (HU12, state, approximate (lat, lon))
+    "12340500": ("170102040104", "MT", (46.877, -113.932)),  # Clark Fork above Missoula
+    "12354000": ("170102040712", "MT", (47.30, -115.09)),  # St. Regis River near St. Regis
 }
 
 
@@ -118,12 +124,29 @@ def test_huc8_touching_canada_needs_state():
         regional_skew_at_huc(PNW_SITES["12048000"][0])
 
 
-def test_western_montana_carries_the_advisory(caplog):
-    """USGS MT has not adopted the PNW study (MT row notes); the lookup says so."""
-    rs = regional_skew_at_huc("170102040104", "MT")
-    assert rs.skew == PNW_SKEW
-    assert "MT has no verified row" in rs.advisory
-    assert "no verified row" in caplog.text
+@pytest.mark.parametrize("site", sorted(WESTERN_MT_SITES))
+def test_western_montana_is_plate_i_not_pnw(site, caplog):
+    """USGS MT applies Plate I statewide (SIR 2018-5046, SIR 2025-5019), not the PNW study."""
+    huc, state, point = WESTERN_MT_SITES[site]
+    with pytest.raises(RegionalSkewUnavailable, match="Plate I, which varies by location"):
+        regional_skew_at_huc(huc, state)
+    rs = regional_skew_at_huc(huc, state, site_no=site, point=point)
+    assert rs.skew_region == "Bulletin 17B Plate I" and rs.skew_mse == 0.3025
+    assert rs.advisory.startswith("BULLETIN 17B PLATE I") and "BULLETIN 17B PLATE I" in caplog.text
+    assert not rs.provisional
+
+
+def test_western_montana_tabulated_and_mapped_values():
+    # Clark Fork above Missoula: SIR 2018-5046 Table 1-4 tabulates -0.189; the Plate I
+    # cell at the gage reads -0.188.
+    huc = WESTERN_MT_SITES["12340500"][0]
+    tab = regional_skew_at_huc(huc, "MT", site_no="12340500")
+    assert tab.skew == -0.189 and "Table 1-4" in tab.table and "sir20185046" in tab.citation
+    mapped = regional_skew_at_huc(huc, "MT", point=(46.87676389, -113.9321194))
+    assert mapped.skew == -0.188 and mapped.table.startswith("Plate I grid cell")
+    # A tabulated gage keeps its tabulated value even with a point.
+    both = regional_skew_at_huc(huc, "MT", site_no="12340500", point=(46.87676389, -113.9321194))
+    assert both.skew == -0.189
 
 
 def test_snake_river_plain_raises():
@@ -182,11 +205,13 @@ def test_snake_river_plain_boundary_decided_by_point(monkeypatch, on_plain):
         ("090400010404", "St. Mary River near Babb, MT (05017500; Hudson Bay)"),
     ],
 )
-def test_eastern_montana_raises(huc, what):
-    # Only the provisional flowfreq study (docs/MONTANA_REGIONAL_SKEW_V2.md) covers
-    # these; without opt-in they still refuse.
-    with pytest.raises(RegionalSkewUnavailable, match="provisional"):
+def test_eastern_montana_is_plate_i(huc, what):
+    # Plate I by location; the provisional flowfreq study
+    # (docs/MONTANA_REGIONAL_SKEW_V2.md) still wins with opt-in.
+    with pytest.raises(RegionalSkewUnavailable, match="Plate I"):
         regional_skew_at_huc(huc, "MT")
+    rs = regional_skew_at_huc(huc, "MT", point=(47.82, -110.67))
+    assert rs.skew_region == "Bulletin 17B Plate I" and not rs.provisional
     assert regional_skew_at_huc(huc, "MT", allow_provisional=True).provisional
 
 
@@ -209,7 +234,8 @@ def test_state_with_no_huc_membership_raises_or_falls_back():
     [
         ("171200030108", "OR", "provisional"),  # Donner und Blitzen, OR (10396000): opt-in
         ("180102010605", "OR", "1801.*unresolved"),  # Williamson River, OR (11502500)
-        ("170401030103", "WY", "WY is outside"),  # Cache Creek near Jackson, WY (13018300)
+        # Cache Creek near Jackson, WY (13018300): Wyoming is Plate I, which needs a location.
+        ("170401030103", "WY", "Plate I, which varies by location"),
         ("170401030103", None, "WY"),  # Greys-Hoback HUC8 touches ID and WY
         ("17020017", None, "CN, outside"),  # Headwaters Columbia River, Canada only
         ("170402100403", None, "Pass state="),  # ID/UT border HU of study gage 13078000
@@ -218,6 +244,13 @@ def test_state_with_no_huc_membership_raises_or_falls_back():
 def test_edges_raise(huc, state, match):
     with pytest.raises(RegionalSkewUnavailable, match=match):
         regional_skew_at_huc(huc, state)
+
+
+def test_wyoming_in_the_pnw_study_area_is_plate_i():
+    # Cache Creek near Jackson, WY, in the Snake headwaters (HU 1704). The PNW study does not
+    # cover WY; USGS WY practice (SIR 2025-5019) is Plate I.
+    rs = regional_skew_at_huc("170401030103", "WY", point=(43.32, -110.68))
+    assert (rs.state, rs.skew_region, rs.skew) == ("WY", "Bulletin 17B Plate I", -0.324)
 
 
 @pytest.mark.parametrize(
@@ -297,9 +330,25 @@ def _wbd(huc: str, states: str):
 
 
 def test_regional_skew_at_mocked(monkeypatch):
+    monkeypatch.setattr(rs_mod.requests, "get", _wbd("170603020403", "ID"))
+    rs = regional_skew_at(46.87676389, -113.9321194)
+    assert (rs.skew, rs.state) == (PNW_SKEW, "ID")
+
+
+def test_regional_skew_at_montana_mocked(monkeypatch):
+    # The WBD names MT: Plate I at the point.
     monkeypatch.setattr(rs_mod.requests, "get", _wbd("170102040104", "MT"))
     rs = regional_skew_at(46.87676389, -113.9321194)
-    assert (rs.skew, rs.state) == (PNW_SKEW, "MT")
+    assert (rs.skew, rs.state, rs.skew_region) == (-0.188, "MT", "Bulletin 17B Plate I")
+
+
+def test_regional_skew_at_montana_needs_no_wbd(monkeypatch):
+    def refuse(*a, **k):
+        raise AssertionError("no WBD query is needed when state='MT'")
+
+    monkeypatch.setattr(rs_mod.requests, "get", refuse)
+    rs = regional_skew_at(46.87676389, -113.9321194, "MT")
+    assert rs.skew == -0.188
 
 
 def test_regional_skew_at_no_hu(monkeypatch):
@@ -417,20 +466,21 @@ def _skip_on_service_outage():
 @pytest.mark.requires_network
 def test_live_point_lookups():
     with _skip_on_service_outage():
-        assert regional_skew_at(46.87676389, -113.9321194).skew == PNW_SKEW  # 12340500
+        assert regional_skew_at(46.87676389, -113.9321194).skew == -0.188  # 12340500, Plate I
         assert regional_skew_at(44.25916667, -112.4102778).skew == PNW_SKEW  # 13116500
         with pytest.raises(RegionalSkewUnavailable, match="Snake River Plain"):
             regional_skew_at(43.12527778, -112.5188889)  # 13069500
-        with pytest.raises(RegionalSkewUnavailable):
-            regional_skew_at(45.800119, -108.468031)  # 06214500
+        billings = regional_skew_at(45.800119, -108.468031)  # 06214500
+        assert billings.skew_region == "Bulletin 17B Plate I"
 
 
 @pytest.mark.requires_network
 def test_live_site_lookup():
     with _skip_on_service_outage():
         assert regional_skew_for_site("12048000").state == "WA"
-        with pytest.raises(RegionalSkewUnavailable):
-            regional_skew_for_site("06214500")
+        billings = regional_skew_for_site("06214500")
+        assert billings.skew_region == "Bulletin 17B Plate I" and billings.state == "MT"
+        assert regional_skew_for_site("12340500").skew == -0.189  # tabulated, SIR 2018-5046
 
 
 def test_outage_helper_skips_5xx_but_not_4xx():
@@ -468,7 +518,8 @@ def _provisional_tables(tmp_path):
 def test_provisional_huc_region_needs_opt_in(tmp_path):
     skew, hucs = _provisional_tables(tmp_path)
     kw = dict(path=skew, huc_path=hucs)
-    with pytest.raises(RegionalSkewUnavailable, match="provisional"):
+    # Without opt-in Montana is Plate I, which needs the site's location.
+    with pytest.raises(RegionalSkewUnavailable, match="Plate I"):
         regional_skew_at_huc("100301021602", "MT", **kw)
     rs = regional_skew_at_huc("100301021602", "MT", allow_provisional=True, **kw)
     assert rs.provisional and rs.skew == -0.05
