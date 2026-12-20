@@ -296,7 +296,7 @@ def report(out: Dict[str, Any]) -> None:
     print("\nOutside the Methow HUC8:")
     for label, by_aep in out["outside_methow_huc8"].items():
         print("  " + label + ": " + "; ".join(
-            f"AEP {a} gm {r['methow_geomean']:.2f}" + (f" t {list(r['t'].values())[0]:.2f}" if r["t"] else "")
+            f"AEP {a} gm {r['methow_geomean']:.2f}" + (f" t {next(iter(r['t'].values())):.2f}" if r["t"] else "")
             for a, r in by_aep.items()))  # fmt: skip
 
 

@@ -70,6 +70,7 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 from flowfreq import streamstats as ss  # noqa: E402
+from flowfreq.aep import same_aep  # noqa: E402
 from flowfreq.catalog import load_catalog, peaks_by_site  # noqa: E402
 from flowfreq.regression.library import load_state  # noqa: E402
 from flowfreq.validation import wave_qa as qa  # noqa: E402
@@ -94,6 +95,11 @@ TIGER = (
 # ----------------------------------------------------------------------------
 # cache helpers
 # ----------------------------------------------------------------------------
+
+
+def _is_one_percent(aep: pd.Series) -> pd.Series:
+    """Rows at the 1 percent AEP however it was written, through ``flowfreq.aep.same_aep``."""
+    return aep.map(lambda a: same_aep(a, 0.01)).astype(bool)
 
 
 def _read(path: Path) -> Any:
@@ -830,7 +836,7 @@ def report(cache: Path, out: Path) -> None:
     parts.append(f"## Flagged site-pairs ({len(flagged)})\n\n" + _md(flagged, ".2f"))
 
     # 3. not evaluable, by side, state and reason
-    unev = cross[cross["aep"] == 0.01]
+    unev = cross[_is_one_percent(cross["aep"])]
     reasons = []
     for role in ("home", "neighbor"):
         r = unev[unev[f"{role}_why"].fillna("") != ""]
@@ -913,7 +919,7 @@ def report(cache: Path, out: Path) -> None:
     s2.to_csv(out / "regression_by_region.csv", index=False)
     parts.append(
         "## Home-state equations vs. B17C by dominant region (AEP 0.01)\n\n"
-        + _md(s2[s2["aep"] == 0.01])
+        + _md(s2[_is_one_percent(s2["aep"])])
     )
 
     # 5. DAR LOOCV
@@ -943,7 +949,7 @@ def vignette(cache: Path, path: Path) -> None:
     longest record. Only the characteristics its equations use are kept.
     """
     ev = pd.read_csv(cache / "evaluate.csv", dtype={"site_no": str})
-    ev = ev[(ev["aep"] == 0.01) & ev["home_q"].notna() & ev["home_oor"].isna()]
+    ev = ev[_is_one_percent(ev["aep"]) & ev["home_q"].notna() & ev["home_oor"].isna()]
     libs = {st: load_state(st) for st in STATES}
     sites: Dict[str, Any] = {}
     for st in STATES:

@@ -101,3 +101,9 @@ def test_a_streamstats_refusal_stops_the_run(tmp_path, monkeypatch):
     assert len(calls) == 1
     assert not out.exists()
     assert list((tmp_path / "cache").glob("*.json")) == []
+
+
+def test_fmt_leaves_nan_and_none_blank():
+    assert ns._fmt(float("nan")) == ""
+    assert ns._fmt(None) == ""
+    assert ns._fmt(12345.6) == "12,346"
