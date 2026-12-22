@@ -1,0 +1,20 @@
+{
+ "recordCount": 3,
+ "records": [
+  {
+   "indexId": "sir20255047",
+   "publicationYear": "2026",
+   "title": "Peak-, mean-, and low-streamflow regional-regression equations for natural streamflow in central and western Colorado, 2019"
+  },
+  {
+   "indexId": "sir20175107",
+   "publicationYear": "2017",
+   "title": "Peak discharge, flood frequency, and peak stage of floods on Big Cottonwood Creek at U.S. Highway 50 near Coaldale, Colorado, and Fountain Creek below U.S. Highway 24 in Colorado Springs, Colorado, 2016"
+  },
+  {
+   "indexId": "sir20165099",
+   "publicationYear": "2016",
+   "title": "Paleoflood investigations to improve peak-streamflow regional-regression equations for natural streamflow in eastern Colorado, 2015"
+  }
+ ]
+}

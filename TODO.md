@@ -8,7 +8,8 @@
 2026-12-22: `main` is **0.35.0.dev0**. 0.34.0 is released (2026-12-19), but its dev bump (#494) left
 `pyproject.toml` at 0.34.0, so `main` without reporting called itself 0.34.0 until now. `ci / lint` ignores
 CVE-2026-137940 for Pillow 13.0.0 only (`ci.yml`). The live run gives up on a host after three timeouts in a row
-and reports running out of time. Open: `test_live_point_lookups` failed in the live run of 2026-12-21, whose
+and reports running out of time. `tools/check_publications.py` asks weekly whether the New Mexico report and data release, the Wyoming
+report and Atlas 15 Volume 2 have appeared, and opens a `publication-watch` issue when one does. Open: `test_live_point_lookups` failed in the live run of 2026-12-21, whose
 timeout lost the traceback; the next run prints it.
 
 Last updated: 2026-12-19. Release **0.32.0** (the owner's word of 2026-12-19) carries the 2026-12-16 review's

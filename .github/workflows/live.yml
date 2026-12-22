@@ -69,3 +69,53 @@ jobs:
           else
             gh issue create --title "Live-service tests failing" --label live-tests --body "$body"
           fi
+
+  # Have the reports and data releases flowfreq waits on appeared?
+  # (tools/publication_watch.toml). Independent of the live tests' result.
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install
+        run: pip install -e .
+
+      # Exit 1 means something changed; 2, a bad watch file, fails the job.
+      - name: Check publications
+        id: check
+        run: |
+          code=0
+          python tools/check_publications.py --json watch.json > watch.txt || code=$?
+          cat watch.txt
+          { echo '```'; cat watch.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          test "$code" -le 1
+
+      # The body goes through a file: text from a fetched page never reaches the shell.
+      - name: Report a change
+        if: steps.check.outputs.code == '1' && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json
+          rows = [r for r in json.load(open("watch.json")) if r["status"] == "changed"]
+          with open("body.md", "w", encoding="utf-8") as fh:
+              for r in rows:
+                  evidence = r["evidence"].replace("`", "'").replace("\n", " ")
+                  fh.write(f"**{r['id']}**: {r['waiting_for']}\n\n")
+                  fh.write(f"- Where it matters: {r['todo_ref']}\n- Seen: `{evidence}`\n\n")
+              fh.write("Remove the entry from `tools/publication_watch.toml` when it is acted on.\n")
+          PY
+          gh label create publication-watch --color 0E8A16 \
+            --description "A report or data release flowfreq waits on" 2>/dev/null || true
+          existing=$(gh issue list --label publication-watch --state open --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file body.md
+          else
+            gh issue create --title "A watched publication changed" --label publication-watch --body-file body.md
+          fi
