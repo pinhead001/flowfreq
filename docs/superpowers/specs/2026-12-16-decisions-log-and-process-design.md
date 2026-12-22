@@ -1,6 +1,6 @@
 # A decisions log, a rule for when to write a design, and the roadmap's stale boxes
 
-Proposed 2026-12-16. Not yet approved by the owner. Documentation only: no code under `flowfreq/` changes.
+Proposed 2026-12-16. Approved by the owner 2026-12-22, with the proposed answers to the open questions. Documentation only: no code under `flowfreq/` changes.
 
 ## Intent
 
@@ -31,7 +31,7 @@ says, what a service returned) is not one and stays where it is.
 ## When to write a design
 
 One paragraph in CLAUDE.md, under Agent ops: write a design in `docs/superpowers/specs/` before the first test
-when a change adds a public function or a report section kind, stores numbers from a new source, or changes a
+when a change adds a public function, stores numbers from a new source, or changes a
 default. A fix, a single-function refactor and a data correction with a citation need none. The design may be
 twenty lines; what it must have is intent, non-goals, acceptance from a published source, and review focus.
 

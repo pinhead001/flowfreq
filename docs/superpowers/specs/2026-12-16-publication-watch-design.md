@@ -1,6 +1,6 @@
 # Publication watch: a scheduled check for the reports and data releases flowfreq is waiting on
 
-Proposed 2026-12-16. Not yet approved by the owner. The owner chose the mechanism the same day: extend
+Proposed 2026-12-16. Approved by the owner 2026-12-22, with the proposed answers to the open questions. The owner chose the mechanism the same day: extend
 `.github/workflows/live.yml`.
 
 ## Intent

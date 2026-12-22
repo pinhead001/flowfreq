@@ -9,6 +9,8 @@ You implement exactly one task card in this worktree. The card's prompt and acce
   read/write/edit tools only; do not use shell commands (they are denied in headless mode and end your turn
   with no output). Read files, edit files, then end your turn with a one-line summary.
 - Never launch subagents or research agents; read the named files yourself.
+- A card cites its design (`docs/superpowers/specs/`) when one exists; the design settles what the card leaves
+  open.
 - Read only the files the card names (plus this file and the parts of `CLAUDE.md` the card points to). Do not
   browse the repository, list directories recursively, or open other modules for context: every file you
   read costs quota.

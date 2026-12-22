@@ -1,6 +1,6 @@
 # Design-flow hydrograph table for hydraulic models
 
-Proposed 2026-12-16. Not yet approved by the owner. The owner chose the shape the same day: flowfreq writes a
+Proposed 2026-12-16. Approved by the owner 2026-12-22, with the proposed answers to the open questions. The owner chose the shape the same day: flowfreq writes a
 hydrograph table; the HEC-RAS 2025 `.h5` is written elsewhere, from a template of the model's own.
 
 ## Intent
@@ -45,7 +45,7 @@ computed by hand in the test, since that tool is not a dependency.
 
 ## Open questions for the owner
 
-- Whether a report section (`design_flows`: the table of plateaus and their sources) belongs in the same PR.
+- Settled 2026-12-22: no report section here, since reports moved to flowfreq-report on 2026-12-19.
 - Whether the order should default to ascending or to the order given.
 - The sibling request `docs/requests/OUT-001-flowfield2d-design-flows.md` asks flowfield2d what it reads; if it
   wants another column layout, this function gains a writer, not a second hydrograph.

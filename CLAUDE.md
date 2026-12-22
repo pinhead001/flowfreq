@@ -173,6 +173,13 @@ then `cards accept` (archive) or `cards reject --reason`, after review. The gove
 committed with `profile = "pro"`; `gov profile <name>` overrides it for one machine in the
 gitignored state directory and never touches the committed file.
 
+**Design first.** Write a design in `docs/superpowers/specs/` before the first test when a change adds
+a public function, stores numbers from a new source, or changes a default. A fix, a single-function
+refactor and a data correction with a citation need none. Twenty lines will do; it must have intent,
+non-goals, acceptance from a published source, and review focus (`docs/superpowers/README.md`). The
+lead may waive it by saying so in the PR description. What the owner decides goes in
+`docs/DECISIONS.md`, not TODO.md.
+
 ## Python Compatibility
 
 flowfreq supports Python 3.11–3.14.

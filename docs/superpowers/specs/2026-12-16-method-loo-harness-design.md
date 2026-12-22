@@ -1,6 +1,6 @@
 # Leave-one-out comparison of ungaged methods over a state's gage network
 
-Proposed 2026-12-16. Not yet approved by the owner.
+Proposed 2026-12-16. Approved by the owner 2026-12-22, with the proposed answers to the open questions.
 
 ## Intent
 

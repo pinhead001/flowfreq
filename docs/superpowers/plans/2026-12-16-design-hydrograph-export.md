@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** proposed 2026-12-16; do not start until the owner approves the spec and answers its open questions.
+**Status:** approved 2026-12-22 (`docs/DECISIONS.md`).
 
 **Goal:** Write a stepped or ramped flow series, with provenance, from a set of design flows.
 
@@ -72,5 +72,5 @@ writing code, and correct the test, not the semantics, if one is wrong.
 ### Task 3: `flows_from_estimate` and the CLI
 
 - [ ] **Step 1: failing tests:** flows from a Big Sandy fit at AEPs 0.1 and 0.01 equal the fit's quantiles; `limit="upper"` gives the upper confidence limits; AEP 0.667 matches a fit's 0.67; a missing AEP raises naming it.
-- [ ] **Step 2:** `flowfreq design-hydrograph` taking either `--flows label=value,...` or a saved report specification and a section id, plus `--holds-hr`, `--ramp-hr`, `--dt-hr`, `--out`. It prints the `--flows` and `--holds-hr` lists for the boundary-condition tool.
+- [ ] **Step 2:** `flowfreq design-hydrograph` taking `--flows label=value,...`, plus `--holds-hr`, `--ramp-hr`, `--dt-hr`, `--out`. It prints the `--flows` and `--holds-hr` lists for the boundary-condition tool.
 - [ ] **Step 3:** `docs/vignette_cli.md` gains a short example. `make check`, commit, push, PR.
