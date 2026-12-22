@@ -1,0 +1,87 @@
+# Decisions
+
+What the owner chose where the sources allowed more than one answer, newest first. A finding (what a report
+says, what a service returned) is not a decision and stays where it is. Text moved here from TODO.md on
+2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
+that reverses an earlier one names it.
+
+### 2026-12-22 — The designs of 2026-12-16 are approved and built in a set order
+Owner. Decisions log, publication watch, leave-one-out comparison and then statewide 17C, spot-check sheets,
+hydrograph export. The designs' open questions were not answered one by one: each build takes the design's own
+proposed answer and says so. Lives in: `docs/superpowers/specs/`.
+
+### 2026-12-19 — Reports leave flowfreq, removed outright
+Owner. Reporting, the chat server and `HydroReport` moved to flowfreq-report with no compatibility layer. Source:
+CHANGELOG.md, Unreleased; commit 7a27f55.
+
+### 2026-12-16 — The publication watch extends the weekly live workflow; the hydrograph export is a table
+Owner. Not a scheduled Claude session, and no HDF5 in flowfreq. Lives in: `.github/workflows/live.yml`,
+`docs/superpowers/specs/2026-12-16-design-hydrograph-export-design.md`.
+
+### 2026-12-07 — Averaging in flow is the default for a basin in several regions
+Owner. States whose reports are silent average in flow by drainage area, as StreamStats does (SIR 2013-5086,
+p. 34); their files set nothing. `weighting_space="log"` still averages the logarithms. Lives in:
+`flowfreq.ungaged.DEFAULT_WEIGHTING_SPACE`. Source: CHANGELOG.md.
+
+### 2026-12-07 — Montana's channel-width sets are never weighted across methods
+Owner. NW-BF with NWF-AC is refused, and the refusal names the same-method pairs. Lives in: `method_groups` in
+`flowfreq/data/regression/MT.json`.
+
+### 2026-12-07 — A basin over a rural set's impervious limit stays refused, and the refusal names the urban sets
+Owner. GA, NC, SC, MS and TN; the urban set is chosen with `region=`. Alabama's rural sets have no such limit.
+Lives in: `flowfreq.ungaged`.
+
+### 2026-11-25 — Lyne-Hollick baseflow does not reflect the ends of the record
+Owner. Ladson and others' BFI.R reflects 30 days; the difference matters only on a record of a year or two.
+Lives in: `flowfreq.regime.separate_baseflow`.
+
+### 2026-11-24 — `ih_smoothed_minima_log_wy` restarts the blocks each October 1
+Owner. As the USGS BFI program does. Lives in: `flowfreq.regime.separate_baseflow`.
+
+### 2026-11-24 — N-day low-flow windows stay inside each year
+Owner. Lives in: `flowfreq.lowflow`.
+
+### 2026-11-24 — Bulletin 17B leaves years under an infinite perception threshold out of H
+Owner. A gap with no row is counted. Lives in: `flowfreq.bulletin17b.bulletin17b_kwargs`.
+
+### 2026-11-24 — SIR 2014-5030's other urban equations are stored as `Urban 2014`, used only when named
+Owner. GA, NC and SC, to the report's own drainage areas; a basin in two of its regions is not averaged.
+Lives in: `flowfreq/data/regression/GA.json`, `flowfreq/data/regression/NC.json`,
+`flowfreq/data/regression/SC.json`. Source: `docs/VERIFICATION_PLAN.md`.
+
+### 2026-11-23 — SIR 2025-5104 is stored in GA, NC and SC as well, used only with `region="Urban 2026"`
+Owner. That it may be used there is this decision, not the report's statement. Source:
+`docs/VERIFICATION_PLAN.md`.
+
+### 2026-11-23 — Texas's `Statewide OmegaEM` set stays out of the order
+Owner. SIR 2009-5087 is used only with `region=`. Lives in: `flowfreq/data/regression/TX.json`.
+
+### 2026-11-23 — `ih_smoothed_minima_log` is an option; the default baseflow method is unchanged
+Owner. Lives in: `flowfreq.regime.separate_baseflow`.
+
+### 2026-11-17 — Alabama's and Mississippi's derived covariance is accepted
+Owner. It is derived, not printed. Lives in: `tools/build_urban_2026.py`.
+
+### 2026-11-08 — The region choices of #340 and the method-choice orders are confirmed
+Owner. Lives in: `flowfreq.ungaged`.
+
+### 2026-11-06 — Delaware's Coastal Plain takes Table 8's model error variance, not Table 6's
+Owner; the date is that of the entry in `docs/VERIFICATION_PLAN.md`. Lives in: `flowfreq/data/regression/DE.json`.
+
+### 2026-11-05 — `allow_extrapolation` stays allowed everywhere
+Owner; the date is that of the check that raised it, and no date was recorded for the choice. It includes GA, NC
+and SC above 10 percent impervious, and Maryland's Piedmont urban set below its limit. The estimate is marked
+and says why. Lives in: `flowfreq.regression.equations.evaluate`. Source: `docs/VERIFICATION_PLAN.md`.
+
+### 2026-10-31 — Issue #36 (future flow) is closed
+Owner. Reverses 2026-10-11, which kept it open for per-site state tools. Source: `docs/FUTURE_FLOW_GUIDANCE.md`.
+
+### 2026-10-31 — The stationarity figure is on request
+Owner. `run_ffa(stationarity_figure=True)`. Lives in: `flowfreq.workflow.run_ffa`. Source:
+`docs/MASTER_ROADMAP.md`.
+
+### 2026-10-30 — Where sets overlap, `region=` stays explicit, with no per-state default
+Owner (#209). Lives in: `flowfreq.ungaged.estimate_at_site`, `tools/nationwide_smoke_points.csv`.
+
+### 2026-10-11 — Issue #36 (future flow) stays open
+Owner. Reversed 2026-10-31.

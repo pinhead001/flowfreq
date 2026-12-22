@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** proposed 2026-12-16; do not start until the owner approves the spec and answers its open questions.
+**Status:** approved 2026-12-22 (`docs/DECISIONS.md`); built the same day except the envelope flag (Tasks 3 and 4), which is blocked.
 
 **Goal:** Statewide Bulletin 17C runs with a published-appendix diff, an envelope-curve flag, and the probability-union combination for mixed populations.
 
@@ -64,12 +64,14 @@ def test_compare_pairs_aeps_written_differently():
 
 ### Task 3: read the envelope sources (no code)
 
+**Stopped 2026-12-22:** WSP 1887 plots its curves and prints no coefficients. Needs Crippen (1982).
+
 - [ ] **Step 1:** obtain Crippen and Bue (1977, WSP 1887) and Crippen (1982). Transcribe each region's curve to `flowfreq/data/envelope/crippen_bue.json` with page and table, and three of the report's own plotted or tabulated points per region as test fixtures.
 - [ ] **Step 2:** record in the spec whether a digital region boundary exists. If the curves cannot be transcribed to the printed figures, stop and report; do not fit curves to a scanned plot.
 
 ### Task 4: `envelope` (branch `feat/envelope-flag`)
 
-**Files:** Create `flowfreq/envelope.py`, `tests/test_envelope.py`. Modify `reporting/summary.py` and the gaged section (the caution).
+**Files:** Create `flowfreq/envelope.py`, `tests/test_envelope.py`. (Reports are flowfreq-report's; it prints the caution.)
 
 - [ ] **Step 1: failing tests:** each region's fixture points reproduce to the printed figures; a drainage area outside the curve's stated range is refused; `check_quantiles` returns no caution below the envelope and one naming the envelope flow, region and citation above it; the quantiles passed in are unchanged.
 - [ ] **Step 2:** implement, `make check`, PR. Tick roadmap section 2.

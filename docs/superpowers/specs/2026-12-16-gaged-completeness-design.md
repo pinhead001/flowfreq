@@ -1,6 +1,6 @@
 # Bulletin 17C at gaged sites: statewide runs, an envelope-curve flag, mixed populations
 
-Proposed 2026-12-16. Not yet approved by the owner. Three independent parts, three PRs, in this order.
+Proposed 2026-12-16. Approved by the owner 2026-12-22, with the proposed answers to the open questions. Three independent parts, three PRs, in this order.
 
 The fourth open box of roadmap section 2, Appendix 8 record extension, is already built (`peak_extension.py`);
 the box is stale and is ticked by the decisions-log plan.
@@ -35,7 +35,12 @@ except through a per-gage overrides file that the comparison names as the reason
 `flowfreq.envelope.envelope_flow(region, drainage_area_sqmi)` and `check_quantiles(quantiles, region,
 drainage_area_sqmi) -> list[str]`: a caution when a quantile at 1 percent AEP or rarer exceeds the regional
 envelope of maximum observed floods, naming the envelope value and the source. Nothing changes the quantile. A
-report section and `site_summary` print the caution when a region is given.
+caller prints it; showing it in a report is flowfreq-report's to do, since reports moved there on 2026-12-19.
+
+**Blocked, found 2026-12-22:** WSP 1887 only plots its curves (figures 3-19) and prints no equation or
+coefficient, and a curve is not to be read off a scanned plot. USGS WRIR 94-4002 cites Crippen (1982) for the
+fitted form and prints one value from it (101,000 ft3/s in region 3), but not the coefficients. The part waits on
+a copy of Crippen (1982).
 
 **What must be verified before code.** The 17 regions' curves are in Crippen and Bue (1977, USGS Water-Supply
 Paper 1887) and the fitted form in Crippen (1982). Neither the coefficients nor the equation is written here from

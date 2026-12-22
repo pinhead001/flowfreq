@@ -1,0 +1,40 @@
+{
+ "recordCount": 7,
+ "records": [
+  {
+   "indexId": "sir20185046",
+   "publicationYear": "2018",
+   "title": "Methods for peak-flow frequency analysis and reporting for streamgages in or near Montana based on data through water year 2015"
+  },
+  {
+   "indexId": "70159804",
+   "publicationYear": "2015",
+   "title": "Changes in seasonality and timing of peak streamflow in snow and semi-arid climates of the north-central United States, 1910\u20132012"
+  },
+  {
+   "indexId": "wri034308",
+   "publicationYear": "2004",
+   "title": "Methods for estimating flood frequency in Montana based on data through water year 1998"
+  },
+  {
+   "indexId": "wri034261",
+   "publicationYear": "2004",
+   "title": "Estimating the magnitude of bankfull flows for streams in Idaho"
+  },
+  {
+   "indexId": "wri034107",
+   "publicationYear": "2003",
+   "title": "Peak-flow characteristics of Wyoming streams"
+  },
+  {
+   "indexId": "wri20024170",
+   "publicationYear": "2002",
+   "title": "Estimating the magnitude of peak flows at selected recurrence intervals for streams in Idaho"
+  },
+  {
+   "indexId": "70015599",
+   "publicationYear": "1989",
+   "title": "Basin-scale relations via conditioning"
+  }
+ ]
+}

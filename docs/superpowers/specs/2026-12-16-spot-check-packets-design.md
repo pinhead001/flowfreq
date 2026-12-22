@@ -1,6 +1,6 @@
 # Spot-check packets: one sheet per state for a person to check against the report
 
-Proposed 2026-12-16. Not yet approved by the owner.
+Proposed 2026-12-16. Approved by the owner 2026-12-22, with the proposed answers to the open questions.
 
 ## Intent
 
@@ -38,8 +38,8 @@ blob hash checked; `tools/gen_spot_check.py --stale` lists states whose JSON has
 
 ## Approaches
 
-Markdown from the JSON alone (chosen) against a DOCX through `flowfreq.reporting` (prints better, but adds the
-`report` extra to a development tool and a layout nobody has opened in Word) and against pulling the report's
+Markdown from the JSON alone (chosen) against a DOCX through flowfreq-report (prints better, but adds
+another package to a development tool and a layout nobody has opened in Word) and against pulling the report's
 tables from the PDF to fill the "report prints" column (that is the agents' transcription again, which is what
 the person is there to check independently).
 

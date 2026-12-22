@@ -1,0 +1,43 @@
+# What flowfreq is waiting on. tools/check_publications.py asks each question weekly
+# (.github/workflows/live.yml) and an issue is opened when an answer changes.
+# Remove an entry in the PR that acts on it.
+#
+# kind = "pubs_warehouse": changed when a record of `query` has a title matching `title` (a
+#        case-insensitive regular expression) and a publication year of `min_year` or later.
+# kind = "sciencebase":    changed when item `item` has files, or its title no longer says
+#        "Under Revision".
+# kind = "page_text":      changed when `url`, which must contain `anchor`, lacks `not_yet`.
+
+[[watch]]
+id = "nm-report"
+waiting_for = "New Mexico flood-frequency report (Tillery and others, 2026), with a new regional skew"
+todo_ref = "TODO.md, New Mexico: newer USGS report"
+kind = "pubs_warehouse"
+query = "New Mexico magnitude frequency floods"
+title = "flood.*ungaged.*New Mexico|regional regression.*New Mexico|magnitude and frequency of floods.*New Mexico"
+min_year = 2026
+
+[[watch]]
+id = "nm-data-release"
+waiting_for = "New Mexico data release (doi 10.5066/P9QWEXCY), withdrawn for revision 2026-09-29"
+todo_ref = "TODO.md, New Mexico: newer USGS report"
+kind = "sciencebase"
+item = "6abbe8201ba49b5433bab3fc"
+
+[[watch]]
+id = "wy-report"
+waiting_for = "Wyoming peak-flow report (Taylor and others), which NSS already serves as SIR 2027-XXXX"
+todo_ref = "TODO.md, Next steps item 14"
+kind = "pubs_warehouse"
+query = "Wyoming peak regional regression"
+title = "(peak|flood).*Wyoming"
+min_year = 2026
+
+[[watch]]
+id = "atlas-15-volume-2"
+waiting_for = "NOAA Atlas 15 published estimates for the contiguous United States"
+todo_ref = "docs/FUTURE_FLOW_GUIDANCE.md, National"
+kind = "page_text"
+url = "https://water.noaa.gov/about/atlas15"
+anchor = "NOAA Atlas 15 timeline"
+not_yet = "No earlier than September 2027 - Published estimates available"

@@ -8,7 +8,7 @@
 
 ## What flowfreq proposes to provide
 
-`docs/superpowers/specs/2026-12-16-design-hydrograph-export-design.md` (proposed, not approved, not built): a
+`docs/superpowers/specs/2026-12-16-design-hydrograph-export-design.md` (built 2026-12-22 as `flowfreq.design_flows`): a
 stepped or ramped flow series built from design flows (Bulletin 17C at a gage, a regional regression, a weighted
 or transposed estimate), written as a CSV with columns `hours,flow_cfs` and a JSON file beside it giving, for
 each plateau, its label, flow, first and last row, method, site and AEP. Flows are in ft3/s and unrounded. The
@@ -21,7 +21,7 @@ layout was chosen to match the HEC-RAS 2025 boundary-condition tool; flowfield2d
 2. Does it run steady state by holding a flow until the solution stops changing? If so, does it want hold
    lengths from flowfreq, or does it decide them itself and want only the flows?
 3. Does it need more than peak flows: a flood hydrograph shape, a volume, a duration, low flows or
-   flow-duration quantiles (`lowflow`, `regime`, `reporting.daily` have the last two)?
+   flow-duration quantiles (`lowflow`, `regime`, flowfreq-report have the last two)?
 4. Does it want the provenance (method, AEP, confidence limits, cautions) carried into its own outputs, and if
    so under what keys?
 5. Would it take flowfreq as a pinned git dependency and call the function, as methow-temperature does, or read

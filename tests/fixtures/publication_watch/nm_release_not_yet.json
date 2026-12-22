@@ -1,0 +1,21 @@
+{
+ "id": "6abbe8201ba49b5433bab3fc",
+ "title": "Data from 346 streamgages used in the development of regional regression equations for the estimation of magnitude and frequency of floods at ungaged locations in New Mexico (Under Revision)",
+ "dates": [
+  {
+   "type": "Publication",
+   "dateString": "2025-09-15",
+   "label": "Publication Date"
+  },
+  {
+   "type": "Start",
+   "dateString": "1860",
+   "label": ""
+  },
+  {
+   "type": "End",
+   "dateString": "2021",
+   "label": ""
+  }
+ ]
+}

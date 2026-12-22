@@ -146,12 +146,12 @@ first is on you at every invocation:
 
 ## Branches and Releases
 
-`main` carries the next minor release as a `.dev0` version (currently `0.34.0.dev0`), so
+`main` carries the next minor release as a `.dev0` version (currently `0.35.0.dev0`), so
 `flowfreq.__version__` shows whether a session is running development code or a release.
-Patch releases for the current minor line come from `release/0.33.x` (cut at `v0.33.0`): branch
-a fix from it, PR it there, and tag `v0.33.N` on that merge commit. Port the fix to `main` as
+Patch releases for the current minor line come from `release/0.34.x` (cut at `v0.34.0`): branch
+a fix from it, PR it there, and tag `v0.34.N` on that merge commit. Port the fix to `main` as
 well. If `origin` doesn't have that branch yet (the owner pushes `release/*`; a hook blocks it for
-agents), cut it from the tag, `git switch -c release/0.33.x v0.33.0`, never from `main`, which
+agents), cut it from the tag, `git switch -c release/0.34.x v0.34.0`, never from `main`, which
 carries the next minor's unreleased work. Earlier `release/0.N.x` branches are kept for reference.
 Version bumps are hand edits of `pyproject.toml` in the release PR and the following dev-bump PR;
 there is no bump tool.
@@ -172,6 +172,13 @@ then `cards accept` (archive) or `cards reject --reason`, after review. The gove
 (`pro`, `max`, `overnight`) sets when teammates/workflows are allowed. `config/agents.toml` is
 committed with `profile = "pro"`; `gov profile <name>` overrides it for one machine in the
 gitignored state directory and never touches the committed file.
+
+**Design first.** Write a design in `docs/superpowers/specs/` before the first test when a change adds
+a public function, stores numbers from a new source, or changes a default. A fix, a single-function
+refactor and a data correction with a citation need none. Twenty lines will do; it must have intent,
+non-goals, acceptance from a published source, and review focus (`docs/superpowers/README.md`). The
+lead may waive it by saying so in the PR description. What the owner decides goes in
+`docs/DECISIONS.md`, not TODO.md.
 
 ## Python Compatibility
 
@@ -231,6 +238,13 @@ CI should test the supported Python matrix.
 - **`future_flow.py`** — future-condition change-factor framework
 - **`aep.py`** — `same_aep` / `match_aep`: pairing AEPs that two sources write differently (0.67 in a Bulletin 17C fit, 0.667 in a regression report). Anything that pairs AEPs from two sources goes through it, never `==` or a `1e-9` tolerance
 - **`ungaged.py`** — `estimate_at_site` / `estimate_from_characteristics` / `assemble`: the regional regression at a site, with region selection, overlap rules, cautions and provenance
+- **`statewide.py`** — Bulletin 17C at every catalog gage of a state (`run_state`, a refusal is a row with its
+  reason) and `compare_with_published`; `flowfreq statewide`
+- **`mixed.py`** — mixed populations: seasonal maxima from daily flows, and the probability union of
+  per-population curves (OFR 78-352). No confidence limits
+- **`design_flows.py`** — design flows as a stepped inflow series for a hydraulic model (CSV and JSON);
+  `flowfreq design-hydrograph`
+- **`validation/method_loo.py`** — leave-one-out comparison of the ungaged-site methods on one gage network
 - **`peak_extension.py`** — record extension of annual peaks from an index gage (Bulletin 17C Appendix 8: Matalas-Jacobs moments, effective record length, the MOVE line); `record_extension.py` is MOVE.1 for daily flows
 - **`naturalize.py`** — naturalization add-back of upstream diversions (caller-supplied rates, return fractions, seasons)
 - **`stationarity.py`** — Mann-Kendall (Hamed-Rao), Sen's slope, Spearman, Pettitt, CUSUM and Lombard screening of annual series; field significance (FDR/Walker, block bootstrap); change-point attribution (peak codes, NID dams, NLCD impervious); peaks-over-threshold count trends; `stationarity_report` (one-page figure and Markdown); mixed-population seasonality screen

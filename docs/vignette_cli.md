@@ -3,7 +3,7 @@
 FlowFreq installs a `flowfreq` CLI entry point (via `pyproject.toml`). This vignette covers its two
 validation commands, which fit the packaged benchmark records natively and compare them against the
 USGS peakfq 8.1.0 reference. `flowfreq --help` lists the others (`compare`, `ungaged`,
-`ungaged-chars`, `report`, ...), and `flowfreq --version` prints the installed version.
+`ungaged-chars`, `statewide`, ...), and `flowfreq --version` prints the installed version.
 
 ## Setup
 
@@ -103,6 +103,24 @@ benchmark with one fails.
 ```
 
 ---
+
+### `flowfreq design-hydrograph`
+
+Writes design flows as a stepped inflow series for a steady-state-by-ramp model run, with a JSON file
+beside it giving the row at which each plateau ends:
+
+```bash
+flowfreq design-hydrograph --flows "10%=4210,1%=9870" --holds-hr 191,72 --ramp-hr 48 --out bc.csv
+```
+
+### `flowfreq statewide`
+
+Fits Bulletin 17C at every catalog gage of a state, one row per gage with the reason where there is no fit.
+Peaks are saved to `--cache-dir`, so a stopped run resumes:
+
+```bash
+flowfreq statewide WA --cache-dir peaks/ --through-year 2014 --out wa.csv
+```
 
 ## Exit Codes
 

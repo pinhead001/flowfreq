@@ -5,6 +5,13 @@
 > in progress are tracked under "Roadmap Phase A, Wave 1 and Wave 2" in Open Items below.
 
 ## Status
+2026-12-22: `main` is **0.35.0.dev0**. 0.34.0 is released (2026-12-19), but its dev bump (#494) left
+`pyproject.toml` at 0.34.0, so `main` without reporting called itself 0.34.0 until now. `ci / lint` ignores
+CVE-2026-137940 for Pillow 13.0.0 only (`ci.yml`). The live run gives up on a host after three timeouts in a row
+and reports running out of time. `tools/check_publications.py` asks weekly whether the New Mexico report and data release, the Wyoming
+report and Atlas 15 Volume 2 have appeared, and opens a `publication-watch` issue when one does. Open: `test_live_point_lookups` failed in the live run of 2026-12-21, whose
+timeout lost the traceback; the next run prints it.
+
 Last updated: 2026-12-19. Release **0.32.0** (the owner's word of 2026-12-19) carries the 2026-12-16 review's
 items 14-39, the Elf audit fixes (#474-#480, #483-#485), the `period_of_record` fix (#481) and mcp 2.4 support (#482);
 tag `v0.32.0` goes on the release PR's merge commit and `release.yml` publishes it and makes the GitHub release.
@@ -66,7 +73,7 @@ on 2026-11-24; the fixes are #426. Left:
 
 - Done 2026-12-13: MD, with GC1480's inputs missing and `allow_extrapolation`, still uses the Piedmont urban set
   (GC1481) below its 10 percent impervious limit, marked extrapolated, as GA/NC/SC's rural sets are used above 10
-  percent (the owner's decision on `allow_extrapolation`). The estimate now says why: a caution, and
+  percent (DECISIONS.md, 2026-11-05). The estimate now says why: a caution, and
   `provenance["gate_refused"]`, that the region gate puts the basin in GC1480 and that GC1480 needs LIME and
   FOREST_MD. Without `allow_extrapolation` it is refused, as before.
 - Done 2026-12-13: `tools/build_urban_2026.py` keeps a note written after its own (`splice_note`: its note runs to
@@ -112,8 +119,7 @@ CI cache). CHANGELOG.md, Unreleased, has the detail. Still open from it:
      column differ, cause not found (strict xfails). No PeakFQ 5 run with a historic period, low outliers or
      zero years has been compared.
    - Done 2026-12-07: the chat tool `run_b17b_ffa` adds a `b17b_ffa` section, and `compare_estimates` takes it.
-   - Years under an infinite perception threshold are left out of H (the owner's decision, 2026-11-24). A gap
-     with no row is counted. A threshold of 1E+20 is read as infinite (peakfq's "not observed"), and an infinite
+   - Years under an infinite perception threshold are left out of H (DECISIONS.md, 2026-11-24). A threshold of 1E+20 is read as infinite (peakfq's "not observed"), and an infinite
      row between a historic row and the record joins them (both from the review of #432, 2026-12-07).
    - Done 2026-12-13: a record with code-7 peaks and `perception_thresholds` takes one set of options for
      `gaged_ffa` and `b17b_ffa`, codes applied in both. `peak_code_kwargs` writes the caller's thresholds
@@ -141,16 +147,15 @@ Owner's:
 
    The #340 choices and the method-choice orders are confirmed (2026-11-08). A drop to a drainage-area-only set
    for a missing characteristic now says so in `region_choice_source`, which the app's caption shows.
-3. **`allow_extrapolation`** stays allowed everywhere by your decision, including GA, NC and SC above 10 percent
-   impervious. The app cautions before proceeding and marks the result (app #37), and the report names the inputs.
+3. **`allow_extrapolation`:** see DECISIONS.md, 2026-11-05. The app cautions before proceeding and marks the result (app #37), and the report names the inputs.
 4. **Known-miss cautions** cover the three traced cases (OK, MN, LA; `known_misses` in each state's file).
    Add a case by tracing it first, as in `docs/VERIFICATION_PLAN.md`, Checks of 2026-11-05. The 12 of 54
    cross-border gages differing by 2 times or more aren't cautioned, since none is traced to a miss.
 5. **MD** stays at the Third Edition, with a caution on every estimate that the Sixth (2023) replaces it for state
    practice (`region_cautions`). A Piedmont boundary basin still needs `region=`.
 6. **TX:** the regional sets come before Statewide, and the Colorado sets split at 32 mi2. SIR 2009-5087 (the authors'
-   preferred report, not in NSS) is stored as region `Statewide OmegaEM` (2026-11-23), used only with `region=`; the
-   owner left it out of the order (2026-11-23). It needs the main-channel slope (`MCSLOPE`, whole length, not 10-85)
+   preferred report, not in NSS) is stored as region `Statewide OmegaEM` (2026-11-23), used only with `region=`
+   (DECISIONS.md, 2026-11-23). It needs the main-channel slope (`MCSLOPE`, whole length, not 10-85)
    and the contributing drainage area (`CONTDA`), neither of which StreamStats returned at the 8 Texas gages saved
    from the cross-border run; give them as `supplied_characteristics`.
 7. **LA's southern gap** uses the 1998 Non-Pine Hills set (TR 60, NSS GC879) when NSS locates no current region,
@@ -160,7 +165,8 @@ Owner's:
 9. Open the app in a browser: the resizable period grips (app #24), and app #42-#45 (raster hydrograph, basin
    changes, the Bulletin 17C curve, the characteristics form) have never run in one here. The same holds for
    app #47-#52 (merged), which were checked with Streamlit's AppTest only.
-10. Have a person spot-check the highest-use states against their reports. Every set was checked only by agents.
+10. Have a person spot-check the highest-use states against their reports. Every set was checked only by agents. Sheets for
+    WA, OR, ID and MT are in `docs/spot_checks/`, unsigned.
 
 Library follow-ups the batches found, none changed:
 
@@ -180,12 +186,8 @@ Library follow-ups the batches found, none changed:
       MD is not (above). IN picks a region by point location. The Navajo Nation's report (Waltemeyer, 2006; NM and
       UT) is silent by a text search too (2026-11-24), so every stored report has been searched.
     - SIR 2013-5086 (p. 34) says StreamStats itself weights in flow by drainage area for a site draining more
-      than one region, citing Ries and others (2008). Decided 2026-12-07 (the owner): `linear` is the default
-      everywhere (`ungaged.DEFAULT_WEIGHTING_SPACE`, and `evaluate_weighted`'s default), so the silent states
-      above average in flow too, as StreamStats does; their files still set nothing. A caller's
-      `weighting_space="log"` still averages the logarithms. A basin in one region is unchanged.
-    - Montana's channel-width sets are never weighted across methods (decided 2026-12-07): NW-BF with NWF-AC
-      is refused, naming the same-method pairs (`method_groups` in `MT.json`).
+      than one region, citing Ries and others (2008). So the silent states above average in flow too
+      (DECISIONS.md, 2026-12-07).
 12. `power` at base 0 (IL stores an offset of 1e-12, which moves a term by at most 1.1e-6 log10 units, so it
     was left). Done: IL's adjusted sets use the report's degrees of freedom (`Variable.fitted`); a rounded AVP now gives way to the SEP in AL
     and TN, IA's CCM above 3.87 goes to the drainage-area-only set, and LA's MAP slope is `CSL10_85` by the
@@ -218,22 +220,16 @@ Library follow-ups the batches found, none changed:
     `MS.json`, SIR 2025-5104 in `TN.json`, from their data releases through `tools/build_urban_2026.py`. Open:
     - NSS served neither on 2026-11-18 (it still serves Alabama's 2010 set and Tennessee's 1984 sets). When it
       does, key the sets to its region codes and decide whether the older sets go.
-    - Alabama's and Mississippi's covariance is derived, not printed (the owner accepted this, 2026-11-17).
-    - SIR 2025-5104 is stored in GA, NC and SC as well (the owner's decision, 2026-11-23), used only with
+    - SIR 2025-5104 is stored in GA, NC and SC as well (DECISIONS.md, 2026-11-23), used only with
       `region="Urban 2026"`. It estimates high at the report's South Carolina gages (observed flow 0.69 of the
       equations' at 10 percent AEP), which its caution there says. Nothing checks the basin's ecoregion.
       Alabama and Mississippi, also in the report's area, have SIR 2026-5044 instead.
     - In GA, NC and SC the state's other USGS urban equations (SIR 2014-5030) are stored to the report's own drainage
-      areas as the `Urban 2014` sets, used only when named (the owner's decision, 2026-11-24). A basin in two of its
-      regions is not averaged. Checked live against NSS's own urban regions on 2026-12-07 (the owner's word), at eight
+      areas as the `Urban 2014` sets, used only when named (DECISIONS.md, 2026-11-24). Checked live against NSS's own urban regions on 2026-12-07 (the owner's word), at eight
       urban gages of the report's Table 8 (GA, NC, SC; HR1 over and under 3 mi2, HR3, HR4), with StreamStats'
       characteristics: at seven, all 8 AEPs agree with the region NSS located (GC1539, GC1540, GC1576, GC1577,
       GC1584, GC1585) within 0.46 percent, NSS's three-figure rounding. At the eighth, 02093229 (HR4), NSS skips its
       region for I24H50Y 10.912 over 10.9, which flowfreq flags as extrapolation.
-    - A basin over a rural set's impervious or developed-land limit in GA, NC, SC, MS and TN is still refused,
-      and since 2026-12-07 the refusal names the state's urban sets with their drainage-area ranges, to be chosen
-      with `region=` (the owner's decision). Alabama's rural sets have no such limit, so nothing there is refused
-      on it.
     - Whether StreamStats computes `L3_PIEDMNT` and `L3_RDGVLY` for Tennessee is unknown, and whether the
       2026-5044 set applies in Alabama's flood region 3 or the Mississippi Alluvial Plain isn't stated.
     - SIR 2025-5034 (Levin, 2025), nonstationary flood frequency by regression in the north-central United
@@ -260,20 +256,19 @@ page in the app was dropped, since only the owner chats. Not yet done:
   API at USGS 03606500 (80 years used, 18 left out as incomplete; 7Q10 37.8 ft3/s), through `build_report`
   and not through a chat client. The methods were checked on 2026-11-24 against USGS SIR 2026-5021's published low flows
   and flow durations at 32 gages (`tests/fixtures/lowflow/README.md`): 31 agree to the figures printed, with n-day
-  windows kept inside each year (the owner's decision, 2026-11-24). The other, 02065500, has printed 7-day statistics that
+  windows kept inside each year (DECISIONS.md, 2026-11-24). The other, 02065500, has printed 7-day statistics that
   its approved record does not give.
 - `monthly_statistics`, `summary_hydrograph` and `baseflow` (2026-11-22): built once from the Water Data API at USGS
   03606500 and read in Word. HYSEP is checked against WRIR 96-4040's French Creek example (#412, ported to 0.28.x in
   #413). `lyne_hollick` was checked on 2026-11-24 against Ladson and others' BFI.R (2013): the same to 1e-7 of the mean
   flow away from the ends of a record, where theirs reflects 30 days and ours does not. The index differs by 0.0002 at most on
-  25 years and up, but is 0.10 against 0.20 on their 67-day sample. Not reflected: the owner's decision, 2026-11-25, since it matters only on a
-  record of a year or two.
-  `ih_smoothed_minima_log_wy` (the owner's decision, 2026-11-24) restarts the blocks each October 1 as the USGS BFI program
+  25 years and up, but is 0.10 against 0.20 on their 67-day sample. Not reflected (DECISIONS.md, 2026-11-25).
+  `ih_smoothed_minima_log_wy` (DECISIONS.md, 2026-11-24) restarts the blocks each October 1 as the USGS BFI program
   does: 0.541 at 04131500 against 0.544 published, where `ih_smoothed_minima_log` gives 0.511.
   `ih_smoothed_minima` was, on 23 gages against the USGS BFI program's published indexes (OFR 03-146,
   2026-11-23): 0.016 high on average (median 0.012, most 0.061), mostly because the program joins the logarithms of the
-  turning points and ours joins the flows. `ih_smoothed_minima_log` joins logarithms (mean difference -0.001, largest 0.033; the owner's
-  decision of 2026-11-23, as an option, with the default unchanged). Each daily section stores its
+  turning points and ours joins the flows. `ih_smoothed_minima_log` joins logarithms (mean difference -0.001, largest 0.033; an
+  option, DECISIONS.md, 2026-11-23). Each daily section stores its
   own copy of the record.
 
 Python 3.11–3.14 (`requires-python >= 3.11`; CI matrix in `.github/workflows/ci.yml`).
@@ -419,8 +414,7 @@ Follow-ups from the rollout reviews (issues opened 2026-10-26):
 - [x] **NSS region mismatches** (#207, PR #240; #211). `region=` names a library region where NSS
       locates no peak-flow region (WY, NV), and NC's GC1936 parses since #211.
 - [x] **SC GC1587** (#208): not a range error; the gage belongs to GC1935 (#211). SC passes.
-- [x] **Region choice where sets overlap** (#209): decided 2026-10-30. Keep the explicit
-      `region=`, with no per-state default. The rerun's picks, with the reason for each, are in
+- [x] **Region choice where sets overlap** (#209): DECISIONS.md, 2026-10-30. The rerun's picks, with the reason for each, are in
       `tools/nationwide_smoke_points.csv`.
 - [x] **Unsnappable smoke points** (#210, PR #232): `--points` with hand-checked pour points.
       IL, NH and PR snap a few tens of metres from the gage. At ME, AL, VT and HI the gage
