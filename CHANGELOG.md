@@ -34,6 +34,11 @@ Saved report specifications load unchanged.
 - `validation.method_loo`: `compare_methods` and `summarize` score the regression, the area ratio, the
   regression-weighted transfer and the variance blend on one gage network, each gage left out in turn.
   Washington's result is in `docs/METHOD_LOO_WA.md`.
+- `statewide.run_state` and `flowfreq statewide`: Bulletin 17C at every catalog gage of a state, each gage
+  fitted or listed with the reason it was not; `compare_with_published` sets it beside a report's appendix.
+- `mixed.combine` and `mixed.seasonal_maxima`: frequency curves of separate flood populations combined by the
+  probability union (Crippen, 1978, USGS OFR 78-352, whose Merced River example it reproduces).
+- `design_flows` and `flowfreq design-hydrograph`: design flows as a stepped inflow series, CSV and JSON.
 - `freq_plot.plot_annual_peaks`: the annual peak bar chart `analyze_gage` draws (it was HydroReport's).
 
 ## [0.34.0] - 2026-12-19

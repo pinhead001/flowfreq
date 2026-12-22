@@ -238,6 +238,13 @@ CI should test the supported Python matrix.
 - **`future_flow.py`** — future-condition change-factor framework
 - **`aep.py`** — `same_aep` / `match_aep`: pairing AEPs that two sources write differently (0.67 in a Bulletin 17C fit, 0.667 in a regression report). Anything that pairs AEPs from two sources goes through it, never `==` or a `1e-9` tolerance
 - **`ungaged.py`** — `estimate_at_site` / `estimate_from_characteristics` / `assemble`: the regional regression at a site, with region selection, overlap rules, cautions and provenance
+- **`statewide.py`** — Bulletin 17C at every catalog gage of a state (`run_state`, a refusal is a row with its
+  reason) and `compare_with_published`; `flowfreq statewide`
+- **`mixed.py`** — mixed populations: seasonal maxima from daily flows, and the probability union of
+  per-population curves (OFR 78-352). No confidence limits
+- **`design_flows.py`** — design flows as a stepped inflow series for a hydraulic model (CSV and JSON);
+  `flowfreq design-hydrograph`
+- **`validation/method_loo.py`** — leave-one-out comparison of the ungaged-site methods on one gage network
 - **`peak_extension.py`** — record extension of annual peaks from an index gage (Bulletin 17C Appendix 8: Matalas-Jacobs moments, effective record length, the MOVE line); `record_extension.py` is MOVE.1 for daily flows
 - **`naturalize.py`** — naturalization add-back of upstream diversions (caller-supplied rates, return fractions, seasons)
 - **`stationarity.py`** — Mann-Kendall (Hamed-Rao), Sen's slope, Spearman, Pettitt, CUSUM and Lombard screening of annual series; field significance (FDR/Walker, block bootstrap); change-point attribution (peak codes, NID dams, NLCD impervious); peaks-over-threshold count trends; `stationarity_report` (one-page figure and Markdown); mixed-population seasonality screen

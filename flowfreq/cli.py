@@ -490,6 +490,121 @@ def _parse_day(ctx: click.Context, param: click.Parameter, value: str) -> str:
     return value
 
 
+@cli.command()
+@click.argument("state")
+@click.option(
+    "--cache-dir",
+    type=click.Path(file_okay=False, path_type=Path),
+    required=True,
+    help="Directory of saved peaks; a stopped run resumes from it.",
+)
+@click.option(
+    "--out", type=click.Path(dir_okay=False, path_type=Path), required=True, help="CSV to write."
+)
+@click.option("--min-years", type=int, default=10, show_default=True)
+@click.option("--through-year", type=int, default=None, help="Last water year used.")
+@click.option("--offline", is_flag=True, help="Use only saved peaks.")
+def statewide(
+    state: str,
+    cache_dir: Path,
+    out: Path,
+    min_years: int,
+    through_year: Optional[int],
+    offline: bool,
+) -> None:
+    """Fit Bulletin 17C at every catalog gage of STATE and write one row per gage.
+
+    A gage that cannot be fitted is a row with the reason. Peaks come from the Water
+    Data API, one gage at a time; set USGS_API_KEY for a large state. Exits 1 if the
+    service refuses, and the same command then resumes.
+    """
+    import requests
+
+    from flowfreq.statewide import run_state
+
+    try:
+        run = run_state(
+            state,
+            min_years=min_years,
+            through_year=through_year,
+            cache_dir=cache_dir,
+            fetch=not offline,
+        )
+    except requests.RequestException as exc:
+        raise click.ClickException(f"{exc}. Peaks so far are in {cache_dir}; run again to resume.")
+    if not run.rows:
+        raise click.ClickException(f"no catalog gages in {state!r}")
+    run.table().to_csv(out)
+    fitted = sum(r.status == "fitted" for r in run.rows)
+    click.echo(f"{len(run.rows)} gages, {fitted} fitted, {len(run.rows) - fitted} refused: {out}")
+
+
+def _parse_flows(ctx: click.Context, param: click.Parameter, value: str) -> Dict[str, float]:
+    flows: Dict[str, float] = {}
+    for item in value.split(","):
+        label, sep, flow = item.rpartition("=")
+        try:
+            if not sep or not label.strip() or label.strip() in flows:
+                raise ValueError
+            flows[label.strip()] = float(flow)
+        except ValueError:
+            raise click.BadParameter(f"{item!r}: use label=value, each label once") from None
+    return flows
+
+
+def _parse_hours(ctx: click.Context, param: click.Parameter, value: str) -> List[float]:
+    try:
+        return [float(x) for x in value.split(",")]
+    except ValueError:
+        raise click.BadParameter(f"{value!r}: use hours separated by commas") from None
+
+
+@cli.command("design-hydrograph")
+@click.option(
+    "--flows",
+    callback=_parse_flows,
+    required=True,
+    help="Design flows in cfs: label=value,... (10%=4210,1%=9870).",
+)
+@click.option(
+    "--holds-hr",
+    callback=_parse_hours,
+    required=True,
+    help="Hours to hold: one number, or one per flow from smallest flow to largest.",
+)
+@click.option("--ramp-hr", type=float, default=0.0, show_default=True, help="Hours per ramp.")
+@click.option("--dt-hr", type=float, default=1.0, show_default=True, help="Timestep, hours.")
+@click.option(
+    "--out", type=click.Path(dir_okay=False, path_type=Path), required=True, help="CSV to write."
+)
+def design_hydrograph(
+    flows: Dict[str, float], holds_hr: List[float], ramp_hr: float, dt_hr: float, out: Path
+) -> None:
+    """Write design flows as a stepped inflow series for a steady-state-by-ramp model run.
+
+    Flows run from smallest to largest. Writes the series to --out and, beside it, a JSON
+    file with each plateau's label, flow and first and last row, and prints the flow and
+    hold lists for a boundary-condition tool.
+    """
+    from flowfreq.design_flows import stepped_hydrograph, write_hydrograph
+
+    try:
+        hydrograph = stepped_hydrograph(
+            flows, hold_hours=holds_hr, ramp_hours=ramp_hr, dt_hours=dt_hr
+        )
+        csv, sidecar = write_hydrograph(
+            hydrograph, out, {"source": "flows given on the command line"}
+        )
+    except (ValueError, FileExistsError) as exc:
+        raise click.ClickException(str(exc))
+    holds = holds_hr * len(flows) if len(holds_hr) == 1 else holds_hr
+    listed = ",".join(f"{p.flow_cfs:.15g}" for p in hydrograph.plateaus)
+    click.echo(f"{csv}, {sidecar}")
+    for p in hydrograph.plateaus:
+        click.echo(f"  {p.label}: {p.flow_cfs:.15g} cfs, equilibrium at row {p.last_index}")
+    click.echo(f"--flows {listed} --holds-hr {','.join(f'{h:g}' for h in holds)}")
+
+
 @cli.command("ice-events")
 @click.option("--gauge", "gauges", multiple=True, required=True, help="USGS site number (repeat).")
 @click.option(

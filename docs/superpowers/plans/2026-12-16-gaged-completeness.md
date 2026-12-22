@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** approved 2026-12-22 (`docs/DECISIONS.md`).
+**Status:** approved 2026-12-22 (`docs/DECISIONS.md`); built the same day except the envelope flag (Tasks 3 and 4), which is blocked.
 
 **Goal:** Statewide Bulletin 17C runs with a published-appendix diff, an envelope-curve flag, and the probability-union combination for mixed populations.
 

@@ -213,9 +213,10 @@ Standing rules carried over from this repo's history, which apply to every phase
 - [x] Close the Cains Coulee `as_G_mse` discrepancy or document it as permanent (`TODO.md` P3).
       Closed by #64: `emafitpr` switches the at-site skew MSE to the B17B formula when MGBT
       finds low outliers, and the native engine now does the same.
-- [ ] **Batch B17C for a whole state.** Run every catalog gage with its regional skew and
+- [x] **Batch B17C for a whole state.** Run every catalog gage with its regional skew and
       emit a table matching the form of the state report's at-site appendix. Diff it against
-      the published appendix values as a per-state validation (§7).
+      the published appendix values as a per-state validation (§7). *Done:* `statewide.py`,
+      `flowfreq statewide`.
 - [x] **B17C Appendix 8 record extension** from a correlated long-record gage, feeding the
       extended record into EMA with correct effective-record accounting. *Done:*
       `peak_extension.py`, checked against the appendix's own example
@@ -226,11 +227,12 @@ Standing rules carried over from this repo's history, which apply to every phase
       `confidence_limits["variance_log"]` (peakfq's `var_est`) and the regression's as
       `RegressionEstimate.prediction_variance`. The two are treated as independent.
 - [~] Mixed-population analysis (e.g., snowmelt vs. rain, tropical vs. frontal). *Done:* the
-      seasonal screen that warns (`stationarity.mixed_population_screen`). Open: separate fits
-      combined by the probability-union rule
-      (`docs/superpowers/specs/2026-12-16-gaged-completeness-design.md`, Part 3).
+      seasonal screen that warns (`stationarity.mixed_population_screen`). and the
+      union of separately fitted curves (`mixed.combine`, checked against USGS OFR 78-352).
+      Open: instantaneous peaks per population; `mixed.seasonal_maxima` has daily means only.
 - [ ] Crippen-Bue / envelope-curve sanity check on every quantile. It is a flag, not a
-      correction.
+      correction. *Blocked:* WSP 1887 plots its curves without printing coefficients; needs
+      Crippen (1982).
 
 ---
 
@@ -585,7 +587,7 @@ For each state, as part of its definition of done in §3.2:
 
 ## 7. Validation and QA program
 
-- [ ] **Per-state at-site validation:** re-run B17C on each state report's gage appendix and
+- [~] **Per-state at-site validation** (Washington done: `docs/STATEWIDE_WA.md`): re-run B17C on each state report's gage appendix and
       compare quantiles. The expected tolerance is small but non-zero, because record
       lengths differ from the report's data cutoff, so compare against the report's cutoff
       year.

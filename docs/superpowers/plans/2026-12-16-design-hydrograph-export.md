@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** approved 2026-12-22 (`docs/DECISIONS.md`).
+**Status:** approved 2026-12-22 (`docs/DECISIONS.md`) and built the same day.
 
 **Goal:** Write a stepped or ramped flow series, with provenance, from a set of design flows.
 

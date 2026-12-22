@@ -46,6 +46,6 @@ computed by hand in the test, since that tool is not a dependency.
 ## Open questions for the owner
 
 - Settled 2026-12-22: no report section here, since reports moved to flowfreq-report on 2026-12-19.
-- Whether the order should default to ascending or to the order given.
+- Settled 2026-12-22: ascending by default, `order="given"` otherwise.
 - The sibling request `docs/requests/OUT-001-flowfield2d-design-flows.md` asks flowfield2d what it reads; if it
   wants another column layout, this function gains a writer, not a second hydrograph.
