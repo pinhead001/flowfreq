@@ -26,7 +26,8 @@ order in `docs/MASTER_ROADMAP.md` §3.2 for this goal; the cross-border checks i
 Read this before relying on a batch 2-5 state.
 
 - **Who transcribed:** a separate agent per state did each transcription, and the lead reran a separate
-  check per state (range, monotonicity and NSS comparisons) before merging. No person has reviewed them.
+  check per state (range, monotonicity and NSS comparisons) before merging. No person has reviewed them;
+  `docs/spot_checks/` has the sheets for doing so.
 - **What "entered twice" meant:** text parsed from the PDF compared with the page images or with NSS,
   not two independent typings.
 - **Live checks:** `docs/NATIONWIDE_SMOKE.md` reaches 48 of the 51 at one point each, and the check below

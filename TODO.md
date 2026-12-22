@@ -165,7 +165,8 @@ Owner's:
 9. Open the app in a browser: the resizable period grips (app #24), and app #42-#45 (raster hydrograph, basin
    changes, the Bulletin 17C curve, the characteristics form) have never run in one here. The same holds for
    app #47-#52 (merged), which were checked with Streamlit's AppTest only.
-10. Have a person spot-check the highest-use states against their reports. Every set was checked only by agents.
+10. Have a person spot-check the highest-use states against their reports. Every set was checked only by agents. Sheets for
+    WA, OR, ID and MT are in `docs/spot_checks/`, unsigned.
 
 Library follow-ups the batches found, none changed:
 
