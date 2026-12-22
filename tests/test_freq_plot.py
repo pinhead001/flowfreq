@@ -459,3 +459,29 @@ def test_a_fortran_fit_is_drawn_with_the_same_peaks_and_its_own_band():
     )
     for label, pts in offsets["native"].items():
         np.testing.assert_allclose(pts, offsets["fortran"][label], rtol=1e-9)
+
+
+class TestPlotAnnualPeaks:
+    """The bar chart analyze_gage draws (HydroReport's, before reporting left flowfreq)."""
+
+    def test_bars_title_and_largest_peak(self, tmp_path):
+        from flowfreq.freq_plot import plot_annual_peaks
+
+        peaks = pd.DataFrame(
+            {"water_year": [2001, 2002, 2003], "peak_flow_cfs": [100.0, 900.0, 300.0]}
+        )
+        path = tmp_path / "peaks.png"
+        fig = plot_annual_peaks(peaks, "Big Sandy", "03606500", save_path=str(path))
+        ax = fig.axes[0]
+        assert [round(p.get_height()) for p in ax.patches] == [100, 900, 300]
+        assert ax.get_title() == "Annual Peak Streamflow\nUSGS 03606500 - Big Sandy"
+        assert "Max: 900 cfs (WY 2002)" in ax.texts[0].get_text()
+        assert path.is_file()
+        plt.close(fig)
+
+    def test_no_finite_peak_is_refused(self):
+        from flowfreq.freq_plot import plot_annual_peaks
+
+        peaks = pd.DataFrame({"water_year": [2001], "peak_flow_cfs": [float("nan")]})
+        with pytest.raises(ValueError, match="no finite annual peak flow"):
+            plot_annual_peaks(peaks)

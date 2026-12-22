@@ -91,9 +91,8 @@ on this library.
 - **Frequency Curve** — Log-probability axis, LP3 fitted curve, CI band, multi-skew overlay
 - **CLI** — `flowfreq validate` and `flowfreq benchmark` for numerical validation;
   `flowfreq compare` to run both engines on a peak CSV
-- **Reports** — `flowfreq.reporting` / `flowfreq report`: a Word or Markdown report built from
-  a JSON specification, every table and figure computed from the inputs it records (see
-  Reports below)
+- **Reports** — moved to [flowfreq-report](https://github.com/pinhead001/flowfreq-report) in
+  0.35.0 (see Reports below)
 
 ## Installation
 
@@ -121,8 +120,8 @@ pip install git+https://github.com/pinhead001/flowfreq@v0.34.0
 
 **Dependencies:** `numpy`, `pandas` (2.2 or later), `matplotlib`, `scipy` (1.10 or later), `requests`, `click`,
 `pyarrow`, `mpmath`.
-Word reports need the `report` extra: `pip install "flowfreq[report]"` (python-docx).
-The chat server needs the `mcp` extra: `pip install "flowfreq[mcp]"` (mcp 2.x and python-docx).
+Word and Markdown reports and the `flowfreq-mcp` chat server are in
+[flowfreq-report](https://github.com/pinhead001/flowfreq-report) since 0.35.0.
 
 ### USGS Water Data API key (optional)
 
@@ -294,119 +293,12 @@ Appendix 9 (single region only).
 
 ## Reports
 
-```python
-from flowfreq.reporting import ReportSpec, SectionSpec, build_report
-
-spec = ReportSpec(
-    title="Big Sandy River flood frequency",
-    author="A. Analyst",
-    sections=[
-        SectionSpec("text", title="Purpose", narrative="Design flows for the Route 70 bridge."),
-        SectionSpec("gaged_ffa", options={"site_no": "03606500", "regional_skew_from_site": True}),
-        SectionSpec("ungaged", options={
-            "state": "FL", "region": "1", "lat": 30.4, "lon": -84.3,
-            "characteristics": {"DRNAREA": 105.0, "LC92STOR": 43.3},
-        }),
-    ],
-)
-report = build_report(spec)           # downloads the peaks, looks up the skew, fits, draws
-report.save("big_sandy.docx")         # or .md, with its figures in big_sandy_files/
-report.spec.save("big_sandy.json")    # the spec as built: rebuilds the same report offline
-```
-
-```bash
-flowfreq report big_sandy.json -o big_sandy.docx --save-spec big_sandy.built.json
-```
-
-A report is a specification of inputs, never of results. `build_report` runs each section's
-analysis and lays out what it returns, so a quantile in a report is the one `run_ffa` or
-`estimate_from_characteristics` computed.
-
-- **Section kinds** are in `flowfreq.reporting.SECTION_KINDS`, each with its required and
-  optional inputs. `gaged_ffa` is Bulletin 17C at a gage: the record, the method as applied
-  (skew source with its citation, low-outlier screening, perception thresholds, peak codes),
-  fitted parameters, quantiles with 90-percent confidence limits, the frequency curve, the
-  stationarity screen and the peaks. `b17b_ffa` is Bulletin 17B (superseded) at a gage, for
-  comparison with Bulletin 17C and only on request: it takes the same peaks and regional skew,
-  or the `generalized_skew` of an earlier study. `ungaged` is the regional regression at a point: give
-  `characteristics` and `region`, or neither and StreamStats delineates the basin.
-  `weighted` takes a `gage` (the `gaged_ffa` inputs) and a `regression` (the `ungaged`
-  inputs, at the gage) and weights the two by inverse variance (Bulletin 17C Appendix 9):
-  the weighted table, then both analyses unless `detail` is false. It refuses a basin in
-  more than one region, whose area-weighted flow has no variance of prediction.
-  `transposed` takes a `donor` (the `gaged_ffa` inputs), a `target_area_sqmi` and
-  `exponents` (a `citation`, and either one `exponent` or `aeps` with `exponents`), and
-  carries the gage's quantiles to an ungaged site on the same stream by the drainage-area
-  ratio (`flowfreq.transpose.transpose_frequency`): per AEP the gage's flow, the exponent
-  and whether it was published, interpolated or extrapolated, the factor and the transposed
-  flow with the donor's limits scaled, then the caveats and, unless `detail` is false, the
-  analysis at the gage. `engine_check` takes a `gage` and compares its fit with a reference
-  computation of the same record: USGS peakfq 8.1.0 run by flowfreq's Fortran extension, or
-  the numbers of another program's run given as `reference`. It states whether the two
-  agree within the tolerances and tabulates the parameters, quantiles and confidence
-  limits side by side. `low_flow` and `flow_duration` take a gage's daily mean flows
-  (`site_no` to download them, or `daily` inline: a `start` date and one `flow_cfs` value
-  per day, `null` where there is none). `low_flow` fits the annual minimum `n_day`-day mean
-  flow (`flowfreq.lowflow.LowFlowFrequency`; 7Q10, 7Q2) and gives the quantiles with
-  90-percent confidence limits, the fitted curve and the annual minima; `flow_duration`
-  gives the flow equaled or exceeded on a given percent of days (q10, q50, q90) and the
-  curve. `monthly_statistics`, `summary_hydrograph` and `baseflow` take the same record:
-  the statistics of each month's mean flows with box plots (`annual_table` adds every
-  year), the percentiles of the flow on each date of the year, and the baseflow index by
-  one named separation `method` (`flowfreq.regime`), with a separated hydrograph and the
-  index of each year. `future_flow` takes a `gage` or a `regression` and a `factor_set` (name, AEPs,
-  factors, scenario, horizon and citation, all the analyst's) and multiplies the flood
-  quantiles by the change factors (`flowfreq.future_flow.apply_change_factors`), marking
-  each factor as published, interpolated or held. `comparison` takes `estimates` (each a
-  `label`, a `kind` of `gaged_ffa`, `transposed`, `ungaged` or `b17b_ffa`, and that kind's options)
-  and sets their flood quantiles at one site side by side, with each one's limits and its
-  own analysis below (and a plot of the curves when one is `b17b_ffa`). `site_summary`
-  takes `locations` (points, with optional basin characteristics and watershed outlines)
-  and the same `estimates` (except `b17b_ffa`), and gives a
-  characteristics table, a map, the flows by method from the 1.5-year to the 500-year flood
-  and a plot of the methods' curves. `text` is a titled section of prose. A `gaged_ffa` section
-  with an `extension` (`{"index": {"site_no": ...}}`) extends the gage's record from an
-  index gage by Bulletin 17C Appendix 8 (`flowfreq.extend_peaks`) before fitting it, and
-  tabulates the two gages' relation in each part of their concurrent period (`split_year`
-  sets where it is divided).
-- **The spec as built is the record.** Give a `site_no` and the peaks are downloaded; give
-  `regional_skew_state` or `regional_skew_from_site` and the skew is looked up. Both are
-  written into `report.spec` as values, with the retrieval date and the citation, and the
-  saved file builds the same tables and figures with no network. An `ungaged` section
-  without `characteristics` is stored the same way: every characteristic StreamStats
-  returned, the regions with their percent of the basin, and a `streamstats` record (date,
-  snapped point, delineated area, what it warned of or set aside). The section is computed
-  from those stored values, and is refused if they don't reproduce the StreamStats
-  estimate. Its table lists the characteristics the equations use; `all_characteristics`
-  lists every one.
-- **Narrative.** A section's `narrative` is prose placed after its computed content:
-  paragraphs and bullet lists only, so a table in a report always comes from flowfreq. It
-  prints under "Draft narrative (written by a language model; not reviewed)" until
-  `narrative_status` is `"reviewed"`.
-- **What is refused.** An unknown section kind, option or spec key is a `ReportError` naming
-  the section. The analyses' own refusals pass through: a regulated record without
-  `allow_regulated`, no regional skew choice, a characteristic outside an equation's range.
-- **Output.** `.docx` (the `report` extra) or `.md`. There is no PDF writer; export one from
-  Word.
-
-`flowfreq.report.HydroReport`, the older single-gage Markdown report, is unchanged.
-
-### Reports through a chat
-
-`flowfreq-mcp` serves the same report tools to a chat client over the Model Context
-Protocol, so a report can be built by asking for it:
-
-```bash
-pip install "flowfreq[mcp]"
-claude mcp add flowfreq -- /path/to/venv/bin/flowfreq-mcp --dir ~/reports
-```
-
-The model calls `find_gage`, `run_ffa`, `estimate_from_characteristics`,
-`weight_gage_with_regression`, `edit_narrative` and `render_report`; flowfreq computes
-every table and figure, and what the model writes is narrative that prints as a draft
-until you mark it reviewed. `flowfreq.reporting.ReportSession` is the same thing from
-Python. Client configuration, the twenty-eight tools and the rules the server holds the model
-to are in [docs/CHAT_REPORTS.md](docs/CHAT_REPORTS.md).
+Reports moved out of flowfreq in 0.35.0, with their history, into
+[flowfreq-report](https://github.com/pinhead001/flowfreq-report): `flowfreq.reporting` is
+`flowfreq_report`, `flowfreq report` is `flowfreq-report`, `flowfreq-mcp` (the chat server)
+keeps its name there, and `flowfreq.HydroReport` is `flowfreq_report.HydroReport`. Saved report
+specifications load unchanged. `analyze_gage` still draws its figures, but no longer writes
+`flood_frequency_report.md`.
 
 ## Module Overview
 
@@ -422,8 +314,6 @@ to are in [docs/CHAT_REPORTS.md](docs/CHAT_REPORTS.md).
 | `flowfreq.regression` | Offline regional regression equations and evaluator |
 | `flowfreq.ungaged` | `estimate_at_site` — basin delineation, NSS region matching, regression estimate with provenance |
 | `flowfreq.streamstats` | StreamStats delineation, basin characteristics, NSS estimates |
-| `flowfreq.reporting` | `ReportSpec` / `build_report` — DOCX or Markdown reports from a JSON specification; `ReportSession` builds one a section at a time |
-| `flowfreq.mcp_server` | `flowfreq-mcp` — the report tools as a Model Context Protocol server for a chat client |
 | `flowfreq.transpose` / `flowfreq.qppq` / `flowfreq.donor_similarity` | Transposition to ungaged sites, QPPQ, donor screening |
 | `flowfreq.transfer_variance` | Variance-based weighting of gage transfers: dissimilarity variance, GLS blend with the regression, area-ratio band, leave-one-out |
 | `flowfreq.monthly_transfer` / `flowfreq.duration_transfer` | The same transfer variance for monthly mean/median flows and median annual duration quantiles (q10, q50, q90) |
@@ -442,7 +332,6 @@ to are in [docs/CHAT_REPORTS.md](docs/CHAT_REPORTS.md).
 | `flowfreq.flowio` | `save_flow_frame` / `load_flow_frame` — parquet flow-series I/O |
 | `flowfreq.hydrograph` | `Hydrograph` — daily timeseries, summary hydrograph, FDC |
 | `flowfreq.freq_plot` | `plot_frequency_curve` — frequency curve as a matplotlib `Figure` |
-| `flowfreq.report` | `HydroReport` — automated Markdown report |
 | `flowfreq.validation` | Benchmark framework, comparison engine |
 | `flowfreq.workflow` | `run_ffa` — one call from annual peaks to a fitted frequency curve |
 
@@ -588,8 +477,6 @@ flowfreq compare --peaks peaks.csv --regional-skew -0.07 --regional-skew-se 0.42
 # Regional-regression estimate at an ungaged site (see Ungaged sites)
 flowfreq ungaged --lat 48.3465 --lon -120.1180 --state WA
 
-# A report from a JSON specification (see Reports); .docx needs the report extra
-flowfreq report spec.json -o report.docx
 ```
 
 ## Web Application

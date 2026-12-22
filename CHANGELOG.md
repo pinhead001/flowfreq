@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Read before upgrading:** reports left flowfreq. They are now
+[flowfreq-report](https://github.com/pinhead001/flowfreq-report), a separate package that depends on
+flowfreq and carries the moved code's git history. Install it from that repository; it is not on PyPI.
+
+| Before (flowfreq 0.34.0 and earlier) | Now (flowfreq-report) |
+|---|---|
+| `from flowfreq.reporting import ...` | `from flowfreq_report import ...` |
+| `from flowfreq import HydroReport` | `from flowfreq_report import HydroReport` |
+| `flowfreq report spec.json -o out.docx` | `flowfreq-report spec.json -o out.docx` |
+| `flowfreq-mcp` (the `mcp` extra) | `flowfreq-mcp`, same name, from flowfreq-report's `mcp` extra |
+| the `report` extra | flowfreq-report's `docx` extra |
+
+Saved report specifications load unchanged.
+
+### Removed
+
+- `flowfreq.reporting`, `flowfreq.mcp_server` (`flowfreq-mcp`), `flowfreq.report` (`HydroReport`), the
+  `flowfreq report` command, the `report` and `mcp` extras, and `docs/CHAT_REPORTS.md`: all moved to
+  flowfreq-report.
+- `analyze_gage` no longer writes `flood_frequency_report.md`, and its result has no `report_path`
+  (`flowfreq_report.HydroReport(gage, analysis)` writes that report). It still draws the same figures.
+
+### Added
+
+- `freq_plot.plot_annual_peaks`: the annual peak bar chart `analyze_gage` draws (it was HydroReport's).
+
 ## [0.34.0] - 2026-12-19
 
 Regional skew for Montana, North Dakota, South Dakota and Wyoming: Bulletin 17B Plate I, as USGS applies it.

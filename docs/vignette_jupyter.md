@@ -221,7 +221,9 @@ plt.show()
 ## Cell 8 — Save Report
 
 ```python
-from flowfreq import HydroReport
+# The report moved to flowfreq-report in flowfreq 0.35.0:
+# pip install "flowfreq-report @ git+https://github.com/pinhead001/flowfreq-report"
+from flowfreq_report import HydroReport
 import os
 
 output_dir = "./output"

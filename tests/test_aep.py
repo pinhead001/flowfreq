@@ -15,10 +15,13 @@ from flowfreq import estimate_from_characteristics
 from flowfreq.aep import AEP_MATCH, match_aep, same_aep
 from flowfreq.future_flow import apply_change_factors, factor_set_from_dict
 from flowfreq.gage_weighting import weight_with_regression
-from flowfreq.reporting import Paragraph, Table, build_section
 from flowfreq.transpose import RegressionExponents
 from flowfreq.workflow import run_ffa
-from tests.test_reporting_sites import FLOWS, GAGE, SKEW, YEARS
+from tests.fixtures import big_sandy as bs
+
+YEARS = sorted(bs.SYSTEMATIC_PEAKS)
+FLOWS = [bs.SYSTEMATIC_PEAKS[y] for y in YEARS]
+SKEW = {"regional_skew": bs.REGIONAL_SKEW, "regional_skew_se": bs.REGIONAL_SKEW_SD}
 
 IDAHO = {
     "state": "ID",
@@ -74,19 +77,6 @@ def test_the_1_5_year_flood_is_weighted_with_the_regression(fit):
     assert exact["note"] == "" and np.isfinite(exact["weighted_flow_cfs"])
 
 
-def test_the_weighted_report_section_keeps_and_explains_the_row():
-    built = build_section("weighted", {"gage": dict(GAGE), "regression": IDAHO, "detail": False})
-    (table,) = [
-        b
-        for b in built.blocks
-        if isinstance(b, Table) and b.caption.startswith("At-site and regression flood quantiles")
-    ]
-    rows = {row[0]: row for row in table.rows}
-    assert "67" in rows and rows["67"][-1] == "regression at AEP 0.667"
-    assert table.header[-1] == "Note"
-    assert any(isinstance(b, Paragraph) for b in built.blocks)
-
-
 def test_a_published_endpoint_written_differently_is_not_an_extrapolation():
     exponents = RegressionExponents(
         aeps=[0.667, 0.5, 0.1, 0.01], exponents=[0.95, 0.93, 0.88, 0.84], citation="made up"
@@ -127,46 +117,6 @@ def test_a_change_factor_at_0_667_serves_a_quantile_at_0_67():
 def test_an_aep_given_in_percent_is_refused(bad):
     with pytest.raises(ValueError, match="fraction in \\(0, 1\\)"):
         factor_set_from_dict(FACTORS).factor_at(bad)
-
-
-def test_the_future_flow_section_keeps_the_1_5_year_row_as_published():
-    built = build_section(
-        "future_flow", {"gage": dict(GAGE), "factor_set": dict(FACTORS), "detail": False}
-    )
-    (table,) = [
-        b
-        for b in built.blocks
-        if isinstance(b, Table) and b.caption == "Flood quantiles under the future condition."
-    ]
-    rows = {row[0]: row for row in table.rows}
-    assert rows["67"][2] == "1.050" and rows["67"][4] == "published"
-    asked = build_section(
-        "future_flow",
-        {"gage": dict(GAGE), "factor_set": dict(FACTORS), "aeps": [0.67], "detail": False},
-    )
-    assert not any(
-        isinstance(b, Paragraph) and "nearest published factor" in b.text for b in asked.blocks
-    )
-
-
-def test_a_comparison_of_two_fits_keeps_both_common_floods():
-    """99.5 and 99 percent are both in a Bulletin 17C fit; the second row was left out."""
-    built = build_section(
-        "comparison",
-        {
-            "detail": False,
-            "estimates": [
-                {"label": "A", "kind": "gaged_ffa", "options": dict(GAGE)},
-                {"label": "B", "kind": "gaged_ffa", "options": {**GAGE, "regional_skew": 0.1}},
-            ],
-        },
-    )
-    table = next(b for b in built.blocks if isinstance(b, Table))
-    shown = [row[0] for row in table.rows]
-    assert "99.5" in shown and "99" in shown and len(shown) == len(set(shown))
-    assert not any(
-        "slightly different probabilities" in getattr(b, "text", "") for b in built.blocks
-    )
 
 
 def test_a_common_flood_is_not_taken_for_its_neighbor():

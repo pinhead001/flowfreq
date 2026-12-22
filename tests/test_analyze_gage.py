@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -72,12 +74,14 @@ def test_runs_end_to_end_without_daily_flow(fake_gage, tmp_path):
         "analysis",
         "results",
         "figures",
-        "report_path",
         "site_classification",
     }
     assert out["gage"] is fake_gage.instances[0]
-    assert out["report_path"] == str(tmp_path / "flood_frequency_report.md")
-    assert (tmp_path / "flood_frequency_report.md").is_file()
+    # The Markdown report moved to flowfreq-report (flowfreq_report.HydroReport).
+    assert not (tmp_path / "flood_frequency_report.md").exists()
+    assert set(out["figures"]) == {"annual_peaks", "frequency_curve"}
+    for path in out["figures"].values():
+        assert Path(path).is_file() and Path(path).parent == tmp_path
     assert np.isfinite(out["results"].skew_station)
     assert "daily_timeseries" not in out["figures"]
 
