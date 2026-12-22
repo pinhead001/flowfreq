@@ -31,6 +31,9 @@ Saved report specifications load unchanged.
 
 ### Added
 
+- `validation.method_loo`: `compare_methods` and `summarize` score the regression, the area ratio, the
+  regression-weighted transfer and the variance blend on one gage network, each gage left out in turn.
+  Washington's result is in `docs/METHOD_LOO_WA.md`.
 - `freq_plot.plot_annual_peaks`: the annual peak bar chart `analyze_gage` draws (it was HydroReport's).
 
 ## [0.34.0] - 2026-12-19

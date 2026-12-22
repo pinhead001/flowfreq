@@ -463,12 +463,10 @@ Follow-ups found by the 0.16.0 rollout reviews (recorded in `TODO.md`):
       `classify_site(known_diversions=...)` marks a diversion the screen cannot see. The
       statuses are optional (a warning without them), and the transfer functions do not
       classify sites themselves.
-- [~] Leave-one-out validation harness for each method on a state's gage network. The
-      per-method functions exist (`wave_qa.dar_loocv`, `transfer_variance.leave_one_out`,
-      `qppq.loocv_qppq`); the side-by-side comparison is
-      `docs/superpowers/specs/2026-12-16-method-loo-harness-design.md`. This
-      reports bias and RMSE in log space by AEP, so method choice is evidence-based per
-      region.
+- [~] Leave-one-out validation harness for each method on a state's gage network, reporting
+      bias and RMSE in log space by AEP, so method choice is evidence-based per region.
+      *Done:* `validation.method_loo` and Washington (`docs/METHOD_LOO_WA.md`). Open: other
+      states, and flow-connected pairs from the stream network instead of station names.
 
 ---
 
