@@ -146,12 +146,12 @@ first is on you at every invocation:
 
 ## Branches and Releases
 
-`main` carries the next minor release as a `.dev0` version (currently `0.34.0.dev0`), so
+`main` carries the next minor release as a `.dev0` version (currently `0.35.0.dev0`), so
 `flowfreq.__version__` shows whether a session is running development code or a release.
-Patch releases for the current minor line come from `release/0.33.x` (cut at `v0.33.0`): branch
-a fix from it, PR it there, and tag `v0.33.N` on that merge commit. Port the fix to `main` as
+Patch releases for the current minor line come from `release/0.34.x` (cut at `v0.34.0`): branch
+a fix from it, PR it there, and tag `v0.34.N` on that merge commit. Port the fix to `main` as
 well. If `origin` doesn't have that branch yet (the owner pushes `release/*`; a hook blocks it for
-agents), cut it from the tag, `git switch -c release/0.33.x v0.33.0`, never from `main`, which
+agents), cut it from the tag, `git switch -c release/0.34.x v0.34.0`, never from `main`, which
 carries the next minor's unreleased work. Earlier `release/0.N.x` branches are kept for reference.
 Version bumps are hand edits of `pyproject.toml` in the release PR and the following dev-bump PR;
 there is no bump tool.

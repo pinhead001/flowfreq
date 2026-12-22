@@ -11,12 +11,17 @@ failure: those are how a service changing shape under this code gets noticed.
 
 Outages are not silent: each is a skip whose reason starts with :data:`OUTAGE_PREFIX`, listed
 by ``-rs`` and, under GitHub Actions, written to the job summary.
+
+A host that is down costs a full timeout per attempt. On 2026-12-21 NSS did not answer and each
+of its tests spent 186 s finding that out, which used up the job's 45 minutes a third of the way
+through. :class:`HostGuard` stops asking a host after :data:`MAX_TIMEOUTS` timeouts in a row.
 """
 
 from __future__ import annotations
 
 import os
-from typing import Any, Generator, Optional
+from typing import Any, Callable, Dict, Generator, Optional
+from urllib.parse import urlsplit
 
 import pytest
 import requests
@@ -26,6 +31,54 @@ from flowfreq.streamstats import StreamStatsTransportError
 OUTAGE_PREFIX = "service outage: "
 
 _REASON_CHARS = 300
+
+#: Timeouts in a row, over the whole run, after which a host is not contacted again.
+MAX_TIMEOUTS = 3
+
+
+class HostGuard:
+    """Fail at once, as a timeout, for a host that has timed out :data:`MAX_TIMEOUTS` times.
+
+    Any response, an error status included, sets the host's count back to zero.
+    """
+
+    def __init__(self) -> None:
+        self._timeouts: Dict[str, int] = {}
+
+    def wrap(self, send: Callable[..., Any]) -> Callable[..., Any]:
+        """Guard an ``HTTPAdapter.send``.
+
+        Parameters
+        ----------
+        send : callable
+            The unbound method, called as ``send(adapter, request, **kwargs)``.
+
+        Returns
+        -------
+        callable
+            The same signature; raises ``requests.ConnectTimeout`` for a host given up on.
+        """
+
+        def guarded(adapter: Any, request: requests.PreparedRequest, *args: Any, **kwargs: Any):
+            host = urlsplit(request.url or "").hostname or ""
+            count = self._timeouts.get(host, 0)
+            if count >= MAX_TIMEOUTS:
+                raise requests.ConnectTimeout(
+                    f"{host} not contacted: it timed out {count} times in a row earlier in this run"
+                )
+            try:
+                response = send(adapter, request, *args, **kwargs)
+            except requests.Timeout:
+                self._timeouts[host] = count + 1
+                raise
+            self._timeouts[host] = 0
+            return response
+
+        return guarded
+
+
+#: One count for the whole run.
+HOSTS = HostGuard()
 
 
 def outage_reason(exc: Optional[BaseException]) -> Optional[str]:

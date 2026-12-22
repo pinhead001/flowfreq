@@ -30,7 +30,7 @@ permissions:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -41,10 +41,16 @@ jobs:
         run: pip install -e ".[dev]"
 
       # A later -m overrides addopts' "not requires_network".
+      #
+      # `timeout` ends the run before the job's own limit does. A job that hits
+      # timeout-minutes is "cancelled", not failed: on 2026-12-21 that skipped the
+      # report below and lost the traceback of a test that had failed. SIGINT makes
+      # pytest stop and print the failures so far (outages are in the job summary);
+      # `timeout` then exits 124.
       - name: Live tests
         env:
           USGS_API_KEY: ${{ secrets.USGS_API_KEY }}
-        run: pytest tests/ -m requires_network -rs
+        run: timeout --signal=INT --kill-after=2m 60m pytest tests/ -m requires_network -rs
 
       # A failed scheduled run is easy to miss in the Actions tab, so it opens
       # an issue -- or comments on the one already open -- labelled live-tests.
@@ -57,7 +63,7 @@ jobs:
           gh label create live-tests --color B60205 \
             --description "Scheduled live-service tests" 2>/dev/null || true
           existing=$(gh issue list --label live-tests --state open --json number --jq '.[0].number')
-          body="The scheduled live-service tests failed: $RUN_URL"
+          body="The scheduled live-service tests failed or ran out of time: $RUN_URL"
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body "$body"
           else

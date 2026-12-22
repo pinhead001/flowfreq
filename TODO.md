@@ -5,6 +5,12 @@
 > in progress are tracked under "Roadmap Phase A, Wave 1 and Wave 2" in Open Items below.
 
 ## Status
+2026-12-22: `main` is **0.35.0.dev0**. 0.34.0 is released (2026-12-19), but its dev bump (#494) left
+`pyproject.toml` at 0.34.0, so `main` without reporting called itself 0.34.0 until now. `ci / lint` ignores
+CVE-2026-137940 for Pillow 13.0.0 only (`ci.yml`). The live run gives up on a host after three timeouts in a row
+and reports running out of time. Open: `test_live_point_lookups` failed in the live run of 2026-12-21, whose
+timeout lost the traceback; the next run prints it.
+
 Last updated: 2026-12-19. Release **0.32.0** (the owner's word of 2026-12-19) carries the 2026-12-16 review's
 items 14-39, the Elf audit fixes (#474-#480, #483-#485), the `period_of_record` fix (#481) and mcp 2.4 support (#482);
 tag `v0.32.0` goes on the release PR's merge commit and `release.yml` publishes it and makes the GitHub release.

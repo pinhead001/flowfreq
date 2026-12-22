@@ -11,7 +11,7 @@ import pytest
 import requests
 
 from flowfreq.streamstats import StreamStatsTransportError
-from tests.live_outage import OUTAGE_PREFIX, outage_reason
+from tests.live_outage import MAX_TIMEOUTS, OUTAGE_PREFIX, HostGuard, outage_reason
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -81,6 +81,58 @@ class TestOutageReason:
     def test_long_reason_is_cut(self) -> None:
         reason = outage_reason(requests.Timeout("x" * 5000))
         assert reason is not None and len(reason) <= 300
+
+
+class TestHostGuard:
+    """A host that keeps timing out is not contacted again (live run of 2026-12-21)."""
+
+    @staticmethod
+    def _guarded(outcomes):
+        """A guarded ``send`` that plays back ``outcomes``, and the URLs it really sent."""
+        sent, left = [], iter(outcomes)
+
+        def send(adapter, request, **kwargs):
+            sent.append(request.url)
+            outcome = next(left)
+            if isinstance(outcome, BaseException):
+                raise outcome
+            return outcome
+
+        guarded = HostGuard().wrap(send)
+
+        def get(url: str):
+            return guarded(None, requests.Request("GET", url).prepare())
+
+        return get, sent
+
+    @pytest.mark.parametrize("kind", [requests.ConnectTimeout, requests.ReadTimeout])
+    def test_stops_contacting_a_host_that_keeps_timing_out(self, kind) -> None:
+        get, sent = self._guarded([kind("slow")] * MAX_TIMEOUTS)
+        for _ in range(MAX_TIMEOUTS):
+            with pytest.raises(kind):
+                get("https://down.example/a")
+        with pytest.raises(requests.ConnectTimeout, match="down.example not contacted") as exc:
+            get("https://down.example/b")
+        assert len(sent) == MAX_TIMEOUTS
+        assert (outage_reason(exc.value) or "").startswith(OUTAGE_PREFIX)
+
+    def test_other_hosts_are_still_contacted(self) -> None:
+        get, sent = self._guarded([requests.Timeout("slow")] * MAX_TIMEOUTS + ["ok"])
+        for _ in range(MAX_TIMEOUTS):
+            with pytest.raises(requests.Timeout):
+                get("https://down.example/a")
+        assert get("https://up.example/a") == "ok"
+        assert sent[-1] == "https://up.example/a"
+
+    def test_an_answer_resets_the_count(self) -> None:
+        slow = [requests.Timeout("slow")] * (MAX_TIMEOUTS - 1)
+        get, sent = self._guarded([*slow, "ok", *slow, "ok"])
+        for _ in range(2):
+            for _ in slow:
+                with pytest.raises(requests.Timeout):
+                    get("https://flaky.example/a")
+            assert get("https://flaky.example/a") == "ok"
+        assert len(sent) == 2 * MAX_TIMEOUTS
 
 
 SAMPLE = """
