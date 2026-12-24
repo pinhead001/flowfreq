@@ -1,6 +1,6 @@
 # Compare an estimate with the largest recorded floods nearby
 
-**Status:** proposed 2026-12-24, not approved, not built. Replaces Part 2 of
+**Status:** approved and built 2026-12-24 (`docs/DECISIONS.md`, `docs/RECORD_FLOODS.md`). Replaces Part 2 of
 `2026-12-16-gaged-completeness-design.md` unless Crippen (1982) turns up.
 
 **Intent.** Warn when a flood estimate is larger than any extreme flood on record for similar-sized basins nearby. It

@@ -230,9 +230,10 @@ Standing rules carried over from this repo's history, which apply to every phase
       seasonal screen that warns (`stationarity.mixed_population_screen`). and the
       union of separately fitted curves (`mixed.combine`, checked against USGS OFR 78-352).
       Open: instantaneous peaks per population; `mixed.seasonal_maxima` has daily means only.
-- [ ] Crippen-Bue / envelope-curve sanity check on every quantile. It is a flag, not a
-      correction. *Blocked:* WSP 1887 plots its curves without printing coefficients; needs
-      Crippen (1982).
+- [~] Crippen-Bue / envelope-curve sanity check on every quantile. It is a flag, not a
+      correction. *Done:* against WSP 1887's 883 recorded floods (`record_floods.check`,
+      `docs/RECORD_FLOODS.md`). *Blocked:* the curves themselves, which WSP 1887 plots without
+      coefficients; needs Crippen (1982).
 
 ---
 

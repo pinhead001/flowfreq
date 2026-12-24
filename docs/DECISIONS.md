@@ -5,6 +5,10 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-24 — Check estimates against recorded floods, not envelope curves
+Owner. WSP 1887 prints no curve coefficients, so its Table 1 is used by distance and drainage area. Lives in:
+`flowfreq.record_floods.check`. Source: `docs/superpowers/specs/2026-12-24-record-flood-check-design.md`.
+
 ### 2026-12-22 — The designs of 2026-12-16 are approved and built in a set order
 Owner. Decisions log, publication watch, leave-one-out comparison and then statewide 17C, spot-check sheets,
 hydrograph export. The designs' open questions were not answered one by one: each build takes the design's own

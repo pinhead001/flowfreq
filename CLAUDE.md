@@ -240,6 +240,8 @@ CI should test the supported Python matrix.
 - **`ungaged.py`** — `estimate_at_site` / `estimate_from_characteristics` / `assemble`: the regional regression at a site, with region selection, overlap rules, cautions and provenance
 - **`statewide.py`** — Bulletin 17C at every catalog gage of a state (`run_state`, a refusal is a row with its
   reason) and `compare_with_published`; `flowfreq statewide`
+- **`record_floods.py`** — a flood estimate against the largest recorded floods nearby (WSP 1887 Table 1,
+  `data/record_floods.csv`); warns, never corrects, and "not compared" is not a pass
 - **`mixed.py`** — mixed populations: seasonal maxima from daily flows, and the probability union of
   per-population curves (OFR 78-352). No confidence limits
 - **`design_flows.py`** — design flows as a stepped inflow series for a hydraulic model (CSV and JSON);
