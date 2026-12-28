@@ -1,0 +1,16 @@
+{
+  "built": "2026-12-28",
+  "gages": 18359,
+  "catalog_gages": 20745,
+  "peaks_read": 798520,
+  "excluded_codes": [
+    "3",
+    "4",
+    "6",
+    "C",
+    "O"
+  ],
+  "table_1_floods_revised": 29,
+  "source": "USGS Water Data OGC API, collections/peaks (parameter_code 00060)",
+  "tool": "tools/build_record_maxima.py"
+}
