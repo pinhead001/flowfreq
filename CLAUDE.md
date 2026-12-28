@@ -211,7 +211,9 @@ CI should test the supported Python matrix.
   `GageAttributes`
 - **`waterdata.py`** — USGS Water Data OGC API client: `request` (API key, 429/503 backoff),
   instantaneous and daily values
-- **`peak_sources.py`** — peak-data backends (`waterdata-ogc` default, `nwis-legacy`)
+- **`peak_sources.py`** — peak-data backends (`waterdata-ogc` default, `nwis-legacy`, and `hydat-geomet` for
+  Water Survey of Canada stations: cfs from m3/s, calendar years marked in a `year_basis` column, HYDAT's symbol
+  in `source_symbol`)
 - **`peak_codes.py`** — NWIS peak qualification codes → B17C treatment (peakfq's `siteQT`)
 - **`psf.py`** / **`psf_convert.py`** / **`watstore.py`** — PeakFQ `.psf` reader, `.psf` →
   `Bulletin17C` arguments, legacy WATSTORE peak-file reader
@@ -273,7 +275,8 @@ requests/hour per IP. Legacy NWIS remains available with `backend="nwis-legacy"`
 backend an IV `ts_id` is the 32-hex `time_series_id`, not the NWIS DD number, and
 `peak_date` is a UTC date. NCEI daily summaries (`ghcn.py`) go through `waterdata.request` too,
 with `send_api_key=False`, so the USGS key is never sent to NCEI. `waterdata.request` also
-retries a dropped connection, a 502 and a 504: these are reads of stored data.
+retries a dropped connection, a 502 and a 504: these are reads of stored data. Canadian annual peaks
+(`peak_sources.HydatGeometBackend`, ECCC's GeoMet API at `api.weather.gc.ca`, no key) take the same route.
 
 **StreamStats is the opposite case, and USGS blocked this machine's address over it once
 (issue #365).** Its delineation, basin-characteristics, NSS `bylocation` and NSS

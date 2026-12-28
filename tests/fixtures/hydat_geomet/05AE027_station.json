@@ -1,0 +1,88 @@
+{
+ "features": [
+  {
+   "geometry": {
+    "coordinates": [
+     -113.299560546875,
+     49.01205825805664
+    ],
+    "type": "Point"
+   },
+   "id": "05AE027",
+   "links": [
+    {
+     "href": "https://api.weather.gc.ca/collections/hydrometric-stations/items?STATION_NUMBER=05AE027&f=html",
+     "rel": "related",
+     "title": "Station Information for ST. MARY RIVER AT INTERNATIONAL BOUNDARY (05AE027)",
+     "type": "text/html"
+    },
+    {
+     "href": "https://api.weather.gc.ca/collections/hydrometric-daily-mean/items?STATION_NUMBER=05AE027",
+     "rel": "related",
+     "title": "Daily Mean of Water Level or Discharge for ST. MARY RIVER AT INTERNATIONAL BOUNDARY (05AE027)",
+     "type": "application/json"
+    },
+    {
+     "href": "https://api.weather.gc.ca/collections/hydrometric-monthly-mean/items?STATION_NUMBER=05AE027",
+     "rel": "related",
+     "title": "Monthly Mean of Water Level or Discharge for ST. MARY RIVER AT INTERNATIONAL BOUNDARY (05AE027)",
+     "type": "application/json"
+    },
+    {
+     "href": "https://wateroffice.ec.gc.ca/report/historical_e.html?stn=05AE027",
+     "hreflang": "en-CA",
+     "rel": "alternate",
+     "title": "Station Information for ST. MARY RIVER AT INTERNATIONAL BOUNDARY (05AE027)",
+     "type": "text/html"
+    },
+    {
+     "href": "https://wateroffice.ec.gc.ca/report/historical_f.html?stn=05AE027",
+     "hreflang": "fr-CA",
+     "rel": "alternate",
+     "title": "Informations pour la station ST. MARY RIVER AT INTERNATIONAL BOUNDARY (05AE027)",
+     "type": "text/html"
+    },
+    {
+     "href": "https://api.weather.gc.ca/collections/hydrometric-annual-peaks/items?STATION_NUMBER=05AE027",
+     "rel": "related",
+     "title": "Annual Maximum and Minimum Instantaneous Water Level or Discharge for ST. MARY RIVER AT INTERNATIONAL BOUNDARY (05AE027)",
+     "type": "application/json"
+    },
+    {
+     "href": "https://api.weather.gc.ca/collections/hydrometric-annual-statistics/items?STATION_NUMBER=05AE027",
+     "rel": "related",
+     "title": "Annual Maximum and Minimum Daily Water Level or Discharge for ST. MARY RIVER AT INTERNATIONAL BOUNDARY (05AE027)",
+     "type": "application/json"
+    }
+   ],
+   "properties": {
+    "CONTRIBUTOR_EN": "WATER SURVEY OF CANADA (DOE) (CANADA)",
+    "CONTRIBUTOR_FR": "RELEVES HYDROLOGIQUES DU CANADA (MDE) (CANADA)",
+    "DRAINAGE_AREA_EFFECT": 1160.0,
+    "DRAINAGE_AREA_GROSS": 1209.0,
+    "IDENTIFIER": "05AE027",
+    "PROV_TERR_STATE_LOC": "AB",
+    "REAL_TIME": 1,
+    "RHBN": 0,
+    "STATION_NAME": "ST. MARY RIVER AT INTERNATIONAL BOUNDARY",
+    "STATION_NUMBER": "05AE027",
+    "STATUS_EN": "Active",
+    "STATUS_FR": "En service",
+    "VERTICAL_DATUM": "ASSUMED DATUM"
+   },
+   "type": "Feature"
+  }
+ ],
+ "links": [
+  {
+   "href": "https://api.weather.gc.ca/collections/hydrometric-stations/items?f=json&STATION_NUMBER=05AE027",
+   "rel": "self",
+   "title": "This document as GeoJSON",
+   "type": "application/geo+json"
+  }
+ ],
+ "numberMatched": 1,
+ "numberReturned": 1,
+ "timeStamp": "2026-12-27T23:55:56.185277Z",
+ "type": "FeatureCollection"
+}

@@ -1,0 +1,737 @@
+{
+ "source": "api.waterdata.usgs.gov peaks, USGS-05020500, 00060, fetched 2026-12-28",
+ "rows": [
+  {
+   "water_year": 1903,
+   "time": "1903-06-08",
+   "value": 6180.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1904,
+   "time": "1904-06-07",
+   "value": 3900.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1905,
+   "time": "1905-06-07",
+   "value": 3270.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1906,
+   "time": "1906-06-05",
+   "value": 2660.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1907,
+   "time": "1907-06-23",
+   "value": 5620.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1908,
+   "time": "1908-06-05",
+   "value": 40000.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1909,
+   "time": "1909-06-04",
+   "value": 6580.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1910,
+   "time": "1910-05-27",
+   "value": 2960.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1911,
+   "time": "1911-06-13",
+   "value": 3890.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1912,
+   "time": "1912-05-21",
+   "value": 3480.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1913,
+   "time": "1913-06-02",
+   "value": 5380.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1914,
+   "time": "1914-06-04",
+   "value": 3190.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1915,
+   "time": "1915-06-26",
+   "value": 2930.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1916,
+   "time": "1916-06-22",
+   "value": 8930.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1917,
+   "time": "1917-06-11",
+   "value": 5230.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1918,
+   "time": "1918-06-14",
+   "value": 4970.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1919,
+   "time": "1919-05-30",
+   "value": 4380.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1920,
+   "time": "1920-06-18",
+   "value": 4600.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1921,
+   "time": "1921-05-26",
+   "value": 5310.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1922,
+   "time": "1922-06-07",
+   "value": 5260.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1923,
+   "time": "1923-06-11",
+   "value": 3510.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1924,
+   "time": "1924-06-17",
+   "value": 3030.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1925,
+   "time": "1925-05-23",
+   "value": 4990.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1926,
+   "time": "1925-10-12",
+   "value": 1300.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1927,
+   "time": "1927-06-11",
+   "value": 7770.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1928,
+   "time": "1928-05-27",
+   "value": 5330.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1929,
+   "time": "1929-05-25",
+   "value": 3750.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1930,
+   "time": "1930-06-12",
+   "value": 3160.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1931,
+   "time": "1931-05-18",
+   "value": 2440.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1932,
+   "time": "1932-06-18",
+   "value": 3040.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1933,
+   "time": "1933-06-09",
+   "value": 4180.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1934,
+   "time": "1934-06-08",
+   "value": 4930.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1935,
+   "time": "1935-05-24",
+   "value": 3060.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1936,
+   "time": "1936-06-03",
+   "value": 2950.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1937,
+   "time": "1937-06-13",
+   "value": 5710.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1938,
+   "time": "1938-05-28",
+   "value": 4770.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1939,
+   "time": "1939-05-24",
+   "value": 1800.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1940,
+   "time": "1940-05-21",
+   "value": 1680.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1941,
+   "time": "1941-06-29",
+   "value": 1080.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1942,
+   "time": "1942-06-08",
+   "value": 4610.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1943,
+   "time": "1943-06-20",
+   "value": 5210.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1944,
+   "time": "1944-06-27",
+   "value": 1320.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1945,
+   "time": "1945-06-06",
+   "value": 3740.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1946,
+   "time": "1946-05-29",
+   "value": 2270.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1947,
+   "time": "1947-05-11",
+   "value": 3110.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1948,
+   "time": "1948-06-17",
+   "value": 9920.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1949,
+   "time": "1949-05-14",
+   "value": 2570.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1950,
+   "time": "1950-06-25",
+   "value": 5260.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1951,
+   "time": "1951-06-24",
+   "value": 9230.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1952,
+   "time": "1951-10-05",
+   "value": 3130.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1953,
+   "time": "1953-06-03",
+   "value": 11600.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1954,
+   "time": "1954-05-22",
+   "value": 5860.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1955,
+   "time": "1955-06-25",
+   "value": 4670.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1956,
+   "time": "1956-05-24",
+   "value": 5430.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1957,
+   "time": "1957-05-08",
+   "value": 3560.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1958,
+   "time": "1958-06-12",
+   "value": 3200.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1959,
+   "time": "1959-06-08",
+   "value": 4330.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1960,
+   "time": "1960-06-05",
+   "value": 2950.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1961,
+   "time": "1961-05-30",
+   "value": 3630.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1962,
+   "time": "1962-06-05",
+   "value": 1960.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1963,
+   "time": "1963-06-12",
+   "value": 3200.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1964,
+   "time": "1964-06-08",
+   "value": 21000.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1965,
+   "time": "1965-06-20",
+   "value": 5220.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1966,
+   "time": "1966-06-04",
+   "value": 5240.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1967,
+   "time": "1967-05-30",
+   "value": 5880.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1968,
+   "time": "1968-06-07",
+   "value": 2520.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1969,
+   "time": "1969-06-27",
+   "value": 4140.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1970,
+   "time": "1970-06-13",
+   "value": 6420.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1971,
+   "time": "1971-05-31",
+   "value": 5710.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1973,
+   "time": "1973-06-10",
+   "value": 2560.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1975,
+   "time": "1975-06-21",
+   "value": 23300.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1976,
+   "time": "1976-05-13",
+   "value": 3210.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1977,
+   "time": "1977-06-09",
+   "value": 1380.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1978,
+   "time": "1978-06-10",
+   "value": 4090.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1979,
+   "time": "1979-05-28",
+   "value": 5080.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1980,
+   "time": "1980-05-26",
+   "value": 4950.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1981,
+   "time": "1981-05-22",
+   "value": 3770.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1982,
+   "time": "1982-05-28",
+   "value": 3610.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1983,
+   "time": "1983-05-31",
+   "value": 2150.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1984,
+   "time": "1984-06-29",
+   "value": 1840.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1985,
+   "time": "1985-06-10",
+   "value": 2870.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1986,
+   "time": "1986-06-01",
+   "value": 4920.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1987,
+   "time": "1987-07-23",
+   "value": 2600.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1988,
+   "time": "1988-05-14",
+   "value": 1850.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1989,
+   "time": "1989-06-11",
+   "value": 5470.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1990,
+   "time": "1990-06-27",
+   "value": 3050.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1991,
+   "time": "1991-06-21",
+   "value": 5950.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1992,
+   "time": "1992-06-15",
+   "value": 1810.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1993,
+   "time": "1993-05-20",
+   "value": 2080.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1994,
+   "time": "1994-05-20",
+   "value": 2200.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1995,
+   "time": "1995-06-07",
+   "value": 15200.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1996,
+   "time": "1996-06-10",
+   "value": 4540.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1997,
+   "time": "1997-06-02",
+   "value": 5650.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1998,
+   "time": "1998-06-17",
+   "value": 3060.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 1999,
+   "time": "1999-06-04",
+   "value": 2620.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2000,
+   "time": "1999-11-16",
+   "value": 3160.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2001,
+   "time": "2001-06-04",
+   "value": 2120.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2002,
+   "time": "2002-07-01",
+   "value": 7240.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2003,
+   "time": "2003-05-31",
+   "value": 2890.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2004,
+   "time": "2004-06-07",
+   "value": 1820.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2005,
+   "time": "2005-06-03",
+   "value": 3980.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2006,
+   "time": "2006-06-18",
+   "value": 5270.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2007,
+   "time": "2006-11-09",
+   "value": 5780.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2008,
+   "time": "2008-05-26",
+   "value": 5350.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2009,
+   "time": "2009-06-01",
+   "value": 2740.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2010,
+   "time": "2010-06-17",
+   "value": 5660.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2011,
+   "time": "2011-06-09",
+   "value": 5800.0,
+   "qualifier": [
+    "ESTIMATED"
+   ]
+  },
+  {
+   "water_year": 2012,
+   "time": "2012-06-27",
+   "value": 4170.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2013,
+   "time": "2013-05-15",
+   "value": 3620.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2014,
+   "time": "2014-06-19",
+   "value": 9500.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2015,
+   "time": "2015-06-03",
+   "value": 3550.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2016,
+   "time": "2016-06-10",
+   "value": 2690.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2017,
+   "time": "2017-06-06",
+   "value": 3700.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2018,
+   "time": "2018-05-19",
+   "value": 4340.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2019,
+   "time": "2019-06-05",
+   "value": 3370.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2020,
+   "time": "2020-07-01",
+   "value": 6390.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2021,
+   "time": "2021-06-06",
+   "value": 2750.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2022,
+   "time": "2022-06-14",
+   "value": 4380.0,
+   "qualifier": [
+    "ESTIMATED"
+   ]
+  },
+  {
+   "water_year": 2023,
+   "time": "2023-06-11",
+   "value": 2660.0,
+   "qualifier": null
+  },
+  {
+   "water_year": 2024,
+   "time": "2024-06-17",
+   "value": 2610.0,
+   "qualifier": [
+    "DAMFAILURE"
+   ]
+  },
+  {
+   "water_year": 2025,
+   "time": "2025-06-02",
+   "value": 2790.0,
+   "qualifier": null
+  }
+ ]
+}
