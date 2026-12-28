@@ -219,6 +219,8 @@ CI should test the supported Python matrix.
 - **`wsc.py`** — Water Survey of Canada gages: `WSCGage`, `open_gage` (USGS or WSC by the number's shape), HYDAT's
   station list and regulation flag (`data/hydat_stations.csv.gz`, rebuilt by `tools/build_hydat_stations.py` from the
   quarterly SQLite file), `require_unregulated`, `water_year_daily_maxima`
+- **`crosswalk.py`** — USGS-WSC boundary pairs (`data/usgs_wsc_crosswalk.csv`, ten pairs, each with its shared-peak
+  counts; `tools/build_crosswalk.py` rechecks them) and `paired_peaks`, the two records side by side, never merged
 - **`peak_codes.py`** — NWIS peak qualification codes → B17C treatment (peakfq's `siteQT`)
 - **`psf.py`** / **`psf_convert.py`** / **`watstore.py`** — PeakFQ `.psf` reader, `.psf` →
   `Bulletin17C` arguments, legacy WATSTORE peak-file reader

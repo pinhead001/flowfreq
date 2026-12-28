@@ -1,6 +1,14 @@
 # USGS-WSC crosswalk for boundary gages
 
-Status: approved by the owner 2026-12-28 with these answers to the open questions; nothing is built yet.
+Status: approved by the owner 2026-12-28 with the answers below, and built
+(`flowfreq/crosswalk.py`, `tools/build_crosswalk.py`). Ten pairs are listed. Results of the check:
+the Milk River western crossing is USGS 06133000, not 06133500 as the table below says (that is
+the North Fork Milk River; none of its 8 shared-date peaks agree). Kootenai River at Porthill
+(12322000 / 08NH021) is one gage by name but has 10 shared dates with 8 agreeing, under the 90
+percent rule, so it is not listed. The other nine USGS numbers were right. The CSV has
+`usgs_name` and `wsc_name` in place of the single `name` column the design gave. `agreement`
+gained a precise meaning for `differ`: one event (dates 3 days apart or fewer) whose date or
+flow differs.
 1. A pair is listed only when both agencies' station records name the same site; the numeric rule
    below (shared dates agreeing) is then the check on that, not a substitute for it.
 2. The two records are shown side by side. No merged record.

@@ -5,6 +5,13 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — The crosswalk is built with ten pairs; Kootenai is left out
+Owner: "build the crosswalk, then Ontario". Ten boundary pairs are listed, each with both agencies' names and its
+counts. Kootenai River at Porthill is not listed: the approved rule (90 percent of shared-date peaks within 0.5
+percent) gives 8 of 10. Listing it needs the owner to relax the rule or accept daily maxima as the check; the lead
+did neither. Lives in: `flowfreq/crosswalk.py`, `flowfreq/data/usgs_wsc_crosswalk.csv`,
+`tests/fixtures/crosswalk/rejected_candidates.csv`.
+
 ### 2026-12-28 — Regulated Canadian stations are refused; the crosswalk is approved; Newfoundland first
 Owner, three answers. (1) A station HYDAT flags regulated is refused by default (`allow_regulated=True` to fit
 it); this confirms the lead's choice in the entry below. (2) The USGS-WSC crosswalk design is approved: a pair is

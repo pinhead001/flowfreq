@@ -40,6 +40,9 @@ Saved report specifications load unchanged.
   probability union (Crippen, 1978, USGS OFR 78-352, whose Merced River example it reproduces).
 - `design_flows` and `flowfreq design-hydrograph`: design flows as a stepped inflow series, CSV and JSON.
 - `freq_plot.plot_annual_peaks`: the annual peak bar chart `analyze_gage` draws (it was HydroReport's).
+- `crosswalk`: boundary gages published by both the USGS and the Water Survey of Canada. `wsc_for` / `usgs_for`
+  give a gage's partner from a checked list of ten pairs; `paired_peaks` puts the two peak records side by side,
+  event by event, with both the water year and the calendar year and no merging.
 - `regression.newfoundland`: Newfoundland and Labrador's 2014 regional regression equations (five regions, 2- to
   200-year floods, m3/s with cfs beside), with the guide's calibrated ranges, limits and station adjustment.
   Reproduces the Users' Guide's two worked examples.
