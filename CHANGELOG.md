@@ -40,6 +40,9 @@ Saved report specifications load unchanged.
   probability union (Crippen, 1978, USGS OFR 78-352, whose Merced River example it reproduces).
 - `design_flows` and `flowfreq design-hydrograph`: design flows as a stepped inflow series, CSV and JSON.
 - `freq_plot.plot_annual_peaks`: the annual peak bar chart `analyze_gage` draws (it was HydroReport's).
+- `daily_sources.HydatGeometDailyBackend` (`get_daily_backend("hydat-geomet")`): daily mean flows for Water Survey
+  of Canada stations, in the frame the daily tools take, in cfs, with HYDAT's symbol in `source_symbol`. At St. Mary
+  River, 11,217 of 11,320 days shared with the USGS record agree within 0.5 percent.
 - `alt_distributions.fit_ln3` and `compare_distributions`: a three-parameter lognormal fit beside a Bulletin 17C
   result, for Canadian review. Maximum likelihood as Environment Canada's CFA does it; reproduces Ontario's published
   parameters at 11 stations. Nothing computes it unless asked.

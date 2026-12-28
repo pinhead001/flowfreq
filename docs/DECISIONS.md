@@ -5,6 +5,13 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — Canadian daily flows come from the same service as the peaks
+Owner. The design is approved with its proposed answers: a module of its own (`daily_sources`), HYDAT's symbol kept
+in `source_symbol` by default, partial-day values kept as published, and low flow and flow duration against BC's
+Kootenay tables as the first published check of a daily tool. Routing a WSC number through `USGSgage` and the CLI,
+and adapting the tools (year type, ice), are later changes. Lives in: `flowfreq.daily_sources.HydatGeometDailyBackend`,
+`docs/superpowers/specs/2026-12-28-hydat-daily-backend-design.md`.
+
 ### 2026-12-28 — A three-parameter lognormal fit sits beside Bulletin 17C; GEV waits
 Owner. The design is approved with these answers: names as proposed; a record with low outliers or a historical
 period is fitted on its measured peaks with a warning, not refused; GEV waits for a published Canadian table to

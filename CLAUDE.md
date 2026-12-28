@@ -214,6 +214,8 @@ CI should test the supported Python matrix.
 - **`peak_sources.py`** — peak-data backends (`waterdata-ogc` default, `nwis-legacy`, and `hydat-geomet` for
   Water Survey of Canada stations: cfs from m3/s, calendar years marked in a `year_basis` column, HYDAT's symbol
   in `source_symbol`)
+- **`daily_sources.py`** — daily mean flows from other agencies in `download_daily_flow`'s frame: `hydat-geomet`
+  for Water Survey of Canada stations (cfs from m3/s, HYDAT's symbol in `source_symbol`, nothing dropped for it)
 - **`peak_codes.py`** — NWIS peak qualification codes → B17C treatment (peakfq's `siteQT`)
 - **`psf.py`** / **`psf_convert.py`** / **`watstore.py`** — PeakFQ `.psf` reader, `.psf` →
   `Bulletin17C` arguments, legacy WATSTORE peak-file reader
@@ -276,7 +278,9 @@ backend an IV `ts_id` is the 32-hex `time_series_id`, not the NWIS DD number, an
 `peak_date` is a UTC date. NCEI daily summaries (`ghcn.py`) go through `waterdata.request` too,
 with `send_api_key=False`, so the USGS key is never sent to NCEI. `waterdata.request` also
 retries a dropped connection, a 502 and a 504: these are reads of stored data. Canadian annual peaks
-(`peak_sources.HydatGeometBackend`, ECCC's GeoMet API at `api.weather.gc.ca`, no key) take the same route.
+(`peak_sources.HydatGeometBackend`, ECCC's GeoMet API at `api.weather.gc.ca`, no key) take the same route. So do Canadian
+daily flows (`daily_sources`). GeoMet's pages overlap unless the request sends `sortby`: any request there that can
+exceed one page (10,000 rows) must sort, and should refuse a repeated key.
 
 **StreamStats is the opposite case, and USGS blocked this machine's address over it once
 (issue #365).** Its delineation, basin-characteristics, NSS `bylocation` and NSS

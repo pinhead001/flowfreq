@@ -1,6 +1,10 @@
 # Daily flows for Water Survey of Canada stations
 
-Status: proposed 2026-12-28. Not approved; nothing is built.
+Status: approved by the owner 2026-12-28 with the proposed answers to the open questions, and
+built (`flowfreq/daily_sources.py`). Two lines below did not survive the build: the collection has
+no unit property, so there is no stated unit to refuse; and HYDAT's annual statistics give no
+maximum for 1995 at 05AE027 although every day of that year has a value, so that year is left out
+of the annual-maximum check by name.
 
 ## Intent
 
