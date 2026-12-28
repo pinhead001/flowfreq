@@ -382,6 +382,11 @@ one-line `grep "xfail(strict=True"` finds only docstrings):
   conditional probability adjustment and expected-probability column (cause not found), and two
   high-outlier thresholds off by about one single-precision step.
 
+- `tests/test_bulletin17b_bc_kootenay.py`: Bulletin 17B against BC's Kootenay streamflow
+  inventory (2020, Table 4; HEC-SSP). 52 stations match within 0.2 percent. Six are strict
+  xfails (`OUTSIDE_TOLERANCE`): the table and today's HYDAT are not the same record there
+  (08NJ168's published 2-year flow is above every peak HYDAT holds).
+
 The B17B switch (#64) closed the last golden-file xfail. Cains Coulee's `skew_weighted`, 0.058
 skew units off for a long time, now matches to 6e-6 (quantiles to 0.0012%). The cause was `emafit.f:707-711`: when MGBT
 computes the low-outlier threshold and finds low outliers, `emafitpr` switches the at-site skew

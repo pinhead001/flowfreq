@@ -3,8 +3,8 @@
   "daily_rows": 33015,
   "daily_stations": 1717,
   "fetched": "2026-12-28",
-  "instantaneous_rows": 20418,
-  "instantaneous_stations": 774
+  "instantaneous_rows": 20415,
+  "instantaneous_stations": 831
  },
  "NL": {
   "daily_rows": 4960,
@@ -14,11 +14,11 @@
   "instantaneous_stations": 163
  },
  "ON": {
-  "daily_rows": 28214,
-  "daily_stations": 780,
+  "daily_rows": 28207,
+  "daily_stations": 871,
   "fetched": "2026-12-28",
-  "instantaneous_rows": 18603,
-  "instantaneous_stations": 552
+  "instantaneous_rows": 18566,
+  "instantaneous_stations": 694
  },
  "attribution": "Contains information licensed under the Open Government Licence - Canada. Source: Environment and Climate Change Canada, Water Survey of Canada, HYDAT."
 }

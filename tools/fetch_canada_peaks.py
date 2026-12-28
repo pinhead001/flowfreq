@@ -47,11 +47,25 @@ def _rows(url: str, province: str, what: str) -> List[Dict[str, Any]]:
         "limit": _GEOMET_PAGE_LIMIT,
         "PROV_TERR_STATE_LOC": province,
         "DATA_TYPE_EN": "Discharge",
+        # Without a sort the service's pages overlap past the first: a 2026-12-28 fetch of
+        # Ontario returned 3626 rows twice and so left as many out.
+        "sortby": "IDENTIFIER",
     }
     features = _get_all_features(
         url, params, TIMEOUT_S, what, send_api_key=False, service=_GEOMET_SERVICE
     )
     return [f["properties"] for f in features]
+
+
+def _unique(frame: pd.DataFrame) -> pd.DataFrame:
+    """``frame`` sorted, or ``ValueError`` if a station has a year twice."""
+    repeated = frame[frame.duplicated(["station", "year"], keep=False)]
+    if not repeated.empty:
+        raise ValueError(
+            f"{len(repeated)} rows repeat a station and year, first "
+            f"{repeated.iloc[0]['station']} {repeated.iloc[0]['year']}: the pages overlapped"
+        )
+    return frame.sort_values(["station", "year"]).reset_index(drop=True)
 
 
 def _year(identifier: str, position: int) -> int:
@@ -75,7 +89,7 @@ def instantaneous_peaks(province: str) -> pd.DataFrame:
             "symbol": [r["SYMBOL_EN"] or "" for r in rows],
         }
     )
-    return frame.sort_values(["station", "year"]).reset_index(drop=True)
+    return _unique(frame)
 
 
 def daily_maxima(province: str) -> pd.DataFrame:
@@ -94,7 +108,7 @@ def daily_maxima(province: str) -> pd.DataFrame:
             "symbol": [r["MAX_SYMBOL_EN"] or "" for r in rows],
         }
     )
-    return frame.sort_values(["station", "year"]).reset_index(drop=True)
+    return _unique(frame)
 
 
 def main() -> int:
