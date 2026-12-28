@@ -22,7 +22,17 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any, Dict, Iterable, List, Optional, Protocol, Type, runtime_checkable
+from typing import (
+    Any,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    Protocol,
+    Tuple,
+    Type,
+    runtime_checkable,
+)
 
 import pandas as pd
 
@@ -32,6 +42,16 @@ logger = logging.getLogger(__name__)
 
 #: Columns every backend returns, in this order.
 PEAK_COLUMNS = ("water_year", "peak_date", "peak_flow_cfs", "qualification_code")
+
+#: Columns a backend may add, kept after :data:`PEAK_COLUMNS` in this order. They are columns
+#: and not ``frame.attrs`` because a frame is cached as CSV, which drops ``attrs``.
+#:
+#: ``year_basis``: ``"calendar"`` when ``water_year`` holds a calendar year (HYDAT). A frame
+#: without the column holds October-September water years.
+#:
+#: ``source_symbol``: the publisher's own flag on the peak where it is not an NWIS code
+#: (HYDAT's ``Estimated``, ``Ice Conditions``, ``Partial Day``), ``""`` where there is none.
+PEAK_OPTIONAL_COLUMNS = ("year_basis", "source_symbol")
 
 
 @runtime_checkable
@@ -56,7 +76,8 @@ def validate_peak_frame(df: pd.DataFrame) -> pd.DataFrame:
     Returns
     -------
     pandas.DataFrame
-        ``df`` restricted to :data:`PEAK_COLUMNS`, in order.
+        ``df`` restricted to :data:`PEAK_COLUMNS`, in order, followed by whichever of
+        :data:`PEAK_OPTIONAL_COLUMNS` it has.
 
     Raises
     ------
@@ -71,7 +92,8 @@ def validate_peak_frame(df: pd.DataFrame) -> pd.DataFrame:
         raise ValueError(f"Duplicate water years in peak frame: {dups}")
     if (df["peak_flow_cfs"] < 0).any():
         raise ValueError("Negative peak discharge in peak frame")
-    return df.loc[:, list(PEAK_COLUMNS)]
+    optional = [c for c in PEAK_OPTIONAL_COLUMNS if c in df.columns]
+    return df.loc[:, [*PEAK_COLUMNS, *optional]]
 
 
 class LegacyNwisBackend:
@@ -455,14 +477,17 @@ def _cms_to_cfs(value: Any) -> float:
     return float(f"{float(value):.7g}") * CFS_PER_CMS
 
 
-def _hydat_symbol_code(symbol: Any, station: str, year: int, uncoded: List[str]) -> str:
-    """The NWIS code for a HYDAT symbol; an uncoded symbol's year is collected in ``uncoded``."""
+def _hydat_symbol(symbol: Any, station: str, year: int, uncoded: List[str]) -> Tuple[str, str]:
+    """A HYDAT symbol as ``(NWIS code, symbol text)``; either is ``""`` when there is none.
+
+    The year of a symbol with no NWIS code is collected in ``uncoded``.
+    """
     text = "" if symbol is None else str(symbol).strip()
     if not text:
-        return ""
+        return "", ""
     code = HYDAT_SYMBOL_CODES.get(text)
     if code is not None:
-        return code
+        return code, text
     if text in HYDAT_UNCODED_SYMBOLS:
         uncoded.append(f"{year} ({text})")
     else:
@@ -473,7 +498,7 @@ def _hydat_symbol_code(symbol: Any, station: str, year: int, uncoded: List[str])
             year,
             text,
         )
-    return ""
+    return "", text
 
 
 class HydatGeometBackend:
@@ -486,12 +511,12 @@ class HydatGeometBackend:
     Three things differ from the USGS backends, and the frame says so where it can:
 
     - **The year is a calendar year.** HYDAT keeps one maximum per calendar year, so the
-      ``water_year`` column holds a calendar year and ``frame.attrs["year_basis"]`` is
+      ``water_year`` column holds a calendar year and the ``year_basis`` column says
       ``"calendar"``. A November flood is in the year it happened, not the next water year.
     - **Flows are converted** from m3/s to cfs (:data:`CFS_PER_CMS`).
     - **Symbols are not NWIS codes.** ``Estimated`` becomes code ``2``. ``Ice Conditions``
-      and ``Partial Day`` have no NWIS discharge code: the peak is kept uncoded and the
-      years are named in a warning.
+      and ``Partial Day`` have no NWIS discharge code: the peak is kept uncoded, the years
+      are named in a warning, and the ``source_symbol`` column carries HYDAT's symbol.
 
     Parameters
     ----------
@@ -535,11 +560,13 @@ class HydatGeometBackend:
         Returns
         -------
         pandas.DataFrame
-            Columns :data:`PEAK_COLUMNS`, sorted by year, with ``attrs["year_basis"]`` set
-            to ``"calendar"`` and ``attrs["attribution"]`` to :data:`HYDAT_ATTRIBUTION`.
-            ``water_year`` is HYDAT's calendar year, ``peak_date`` the local date (NaT when
-            HYDAT has none), ``peak_flow_cfs`` the converted peak and
-            ``qualification_code`` an NWIS code string.
+            Columns :data:`PEAK_COLUMNS` then :data:`PEAK_OPTIONAL_COLUMNS`, sorted by year.
+            ``water_year`` is HYDAT's calendar year and ``year_basis`` is ``"calendar"`` on
+            every row; ``peak_date`` is the local date (NaT when HYDAT has none),
+            ``peak_flow_cfs`` the converted peak, ``qualification_code`` an NWIS code string
+            and ``source_symbol`` HYDAT's own symbol, so that ice-affected peaks can be told
+            from open-water ones. ``attrs["year_basis"]`` and ``attrs["attribution"]``
+            (:data:`HYDAT_ATTRIBUTION`) are set too, for as long as ``attrs`` last.
 
         Raises
         ------
@@ -577,6 +604,7 @@ class HydatGeometBackend:
                     f"{props.get('IDENTIFIER')!r}"
                 )
             year = int(parts[1])
+            code, symbol = _hydat_symbol(props.get("SYMBOL_EN"), station, year, uncoded)
             date = str(props.get("DATE") or "")[:10]
             if date and int(date[:4]) != year:
                 raise ValueError(
@@ -588,9 +616,8 @@ class HydatGeometBackend:
                     "water_year": year,
                     "peak_date": date or None,
                     "peak_flow_cfs": _cms_to_cfs(props["PEAK"]),
-                    "qualification_code": _hydat_symbol_code(
-                        props.get("SYMBOL_EN"), station, year, uncoded
-                    ),
+                    "qualification_code": code,
+                    "source_symbol": symbol,
                 }
             )
         if not rows:
@@ -608,8 +635,9 @@ class HydatGeometBackend:
                 len(uncoded),
                 ", ".join(sorted(uncoded)),
             )
-        df = pd.DataFrame(rows, columns=list(PEAK_COLUMNS))
+        df = pd.DataFrame(rows, columns=[*PEAK_COLUMNS, "source_symbol"])
         df["peak_date"] = pd.to_datetime(df["peak_date"], format="%Y-%m-%d", errors="coerce")
+        df["year_basis"] = "calendar"
         df = df.sort_values("water_year").reset_index(drop=True)
         df = validate_peak_frame(df)
         df.attrs["year_basis"] = "calendar"
@@ -636,13 +664,14 @@ class HydatGeometBackend:
             year = int(parts[1])
             if year in have or props.get("MAX_VALUE") is None:
                 continue
-            extra = _hydat_symbol_code(props.get("MAX_SYMBOL_EN"), station, year, uncoded)
+            extra, symbol = _hydat_symbol(props.get("MAX_SYMBOL_EN"), station, year, uncoded)
             rows.append(
                 {
                     "water_year": year,
                     "peak_date": str(props.get("MAX_DATE") or "")[:10] or None,
                     "peak_flow_cfs": _cms_to_cfs(props["MAX_VALUE"]),
                     "qualification_code": ",".join(c for c in ("1", extra) if c),
+                    "source_symbol": symbol,
                 }
             )
         if rows:

@@ -27,10 +27,12 @@ from flowfreq.peak_sources import (
     GEOMET_ANNUAL_PEAKS_URL,
     GEOMET_ANNUAL_STATISTICS_URL,
     PEAK_COLUMNS,
+    PEAK_OPTIONAL_COLUMNS,
     HydatGeometBackend,
     PeakDataBackend,
     WaterDataApiBackend,
     get_backend,
+    validate_peak_frame,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures" / "hydat_geomet"
@@ -105,7 +107,8 @@ def test_conversion_constant_is_the_cubic_foot():
 
 def test_st_mary_record(monkeypatch, peaks_page):
     df, _ = _fetch(monkeypatch, peaks_page)
-    assert list(df.columns) == list(PEAK_COLUMNS)
+    assert list(df.columns) == [*PEAK_COLUMNS, *PEAK_OPTIONAL_COLUMNS]
+    assert PEAK_OPTIONAL_COLUMNS == ("year_basis", "source_symbol")
     assert len(df) == 101
     assert df["water_year"].is_monotonic_increasing
     assert (df["water_year"].iloc[0], df["water_year"].iloc[-1]) == (1908, 2018)
@@ -115,7 +118,9 @@ def test_st_mary_record(monkeypatch, peaks_page):
     assert first["peak_flow_cfs"] == pytest.approx(39905.6, abs=0.1)
     assert first["peak_date"] == pd.Timestamp("1908-06-05")
     assert first["qualification_code"] == "2"  # HYDAT: Estimated
+    assert first["source_symbol"] == "Estimated"
     assert (df["qualification_code"].iloc[1:] == "").all()
+    assert (df["source_symbol"].iloc[1:] == "").all()
 
 
 def test_single_precision_tail_is_removed(monkeypatch, peaks_page):
@@ -139,6 +144,25 @@ def test_year_is_hydats_calendar_year_not_a_water_year(monkeypatch, peaks_page):
     assert by_year.loc[2000, "peak_date"] == pd.Timestamp("2000-06-17")
     assert by_year.loc[2000, "peak_flow_cfs"] == pytest.approx(62.3 * CFS_PER_CMS)
     assert df.attrs["year_basis"] == "calendar"
+    assert (df["year_basis"] == "calendar").all()
+
+
+def test_year_basis_and_symbol_survive_a_csv_round_trip(monkeypatch, peaks_page, tmp_path):
+    # statewide caches peaks as CSV, which drops frame.attrs: the columns are what lasts.
+    df, _ = _fetch(monkeypatch, peaks_page)
+    path = tmp_path / "peaks.csv"
+    df.to_csv(path, index=False)
+    back = validate_peak_frame(pd.read_csv(path, dtype={"qualification_code": str}))
+    assert list(back.columns) == [*PEAK_COLUMNS, *PEAK_OPTIONAL_COLUMNS]
+    assert (back["year_basis"] == "calendar").all()
+    assert back.loc[back["water_year"] == 1908, "source_symbol"].item() == "Estimated"
+
+
+def test_validate_keeps_only_the_optional_columns_it_knows(monkeypatch, peaks_page):
+    df, _ = _fetch(monkeypatch, peaks_page)
+    df["stray"] = 1
+    kept = validate_peak_frame(df[["stray", "source_symbol", *PEAK_COLUMNS]])
+    assert list(kept.columns) == [*PEAK_COLUMNS, "source_symbol"]
 
 
 def test_agrees_with_the_usgs_record_of_the_same_gage(monkeypatch, peaks_page):
@@ -193,6 +217,7 @@ def test_symbol_with_no_nwis_code_keeps_the_peak_and_warns(monkeypatch, peaks_pa
         df, _ = _fetch(monkeypatch, page)
     assert len(df) == 1
     assert df["qualification_code"].item() == ""
+    assert df["source_symbol"].item() == symbol
     year = str(df["water_year"].item())
     assert any(symbol in rec.getMessage() and year in rec.getMessage() for rec in caplog.records)
 
@@ -202,6 +227,7 @@ def test_unknown_symbol_is_logged_and_left_out(monkeypatch, peaks_page, caplog):
     with caplog.at_level(logging.WARNING, logger="flowfreq.peak_sources"):
         df, _ = _fetch(monkeypatch, page)
     assert df["qualification_code"].item() == ""
+    assert df["source_symbol"].item() == "Something New"
     assert any("Something New" in rec.getMessage() for rec in caplog.records)
 
 
@@ -233,6 +259,10 @@ def test_daily_max_fill_adds_the_missing_years_as_code_1(monkeypatch, peaks_page
     # A year that has an instantaneous peak keeps it: 1908's daily maximum is 793 m3/s.
     assert by_year.loc[1908, "peak_flow_cfs"] == pytest.approx(1130.0 * CFS_PER_CMS)
     assert by_year.loc[1908, "qualification_code"] == "2"
+    # 1932's daily maximum is a partial day: coded 1, and HYDAT's symbol goes with it.
+    assert by_year.loc[1932, "qualification_code"] == "1"
+    assert by_year.loc[1932, "source_symbol"] == "Partial Day"
+    assert (df["year_basis"] == "calendar").all()
     assert df["water_year"].is_monotonic_increasing
 
 
@@ -296,7 +326,10 @@ def test_usgs_backend_frames_say_water_year(monkeypatch):
     fake.return_value.status_code = 200
     fake.return_value.json.side_effect = payloads
     monkeypatch.setattr("flowfreq.waterdata.requests.get", fake)
-    assert WaterDataApiBackend().fetch_peaks("03606500").attrs["year_basis"] == "water"
+    frame = WaterDataApiBackend().fetch_peaks("03606500")
+    assert frame.attrs["year_basis"] == "water"
+    # A USGS frame is unchanged: no optional column means a water year and NWIS's own codes.
+    assert list(frame.columns) == list(PEAK_COLUMNS)
 
 
 # --- live --------------------------------------------------------------------

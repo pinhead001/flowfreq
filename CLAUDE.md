@@ -212,7 +212,8 @@ CI should test the supported Python matrix.
 - **`waterdata.py`** — USGS Water Data OGC API client: `request` (API key, 429/503 backoff),
   instantaneous and daily values
 - **`peak_sources.py`** — peak-data backends (`waterdata-ogc` default, `nwis-legacy`, and `hydat-geomet` for
-  Water Survey of Canada stations: cfs from m3/s, calendar years, `frame.attrs["year_basis"]`)
+  Water Survey of Canada stations: cfs from m3/s, calendar years marked in a `year_basis` column, HYDAT's symbol
+  in `source_symbol`)
 - **`peak_codes.py`** — NWIS peak qualification codes → B17C treatment (peakfq's `siteQT`)
 - **`psf.py`** / **`psf_convert.py`** / **`watstore.py`** — PeakFQ `.psf` reader, `.psf` →
   `Bulletin17C` arguments, legacy WATSTORE peak-file reader

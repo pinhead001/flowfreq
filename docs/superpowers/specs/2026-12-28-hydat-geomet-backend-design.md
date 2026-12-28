@@ -1,7 +1,8 @@
 # `hydat-geomet`: annual peaks for Canadian gages from Environment Canada
 
-Approved by the owner 2026-12-28, with questions 1, 4 and 5 answered and 2 and 3 still open (`docs/DECISIONS.md`).
-Built the same day on the proposals for 2 and 3, which may change: `flowfreq.peak_sources.HydatGeometBackend`, `tests/test_hydat_geomet_backend.py`.
+Approved by the owner 2026-12-28 (`docs/DECISIONS.md`). Questions 2 and 3 were answered differently from the proposals
+below: the frame carries a `year_basis` column (`"calendar"`) and a `source_symbol` column (HYDAT's own symbol), since
+`attrs` and log lines do not survive a CSV cache; the peak values and NWIS codes are as designed. Built the same day: `flowfreq.peak_sources.HydatGeometBackend`, `tests/test_hydat_geomet_backend.py`.
 
 ## Intent
 

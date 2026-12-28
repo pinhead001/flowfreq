@@ -8,10 +8,10 @@ that reverses an earlier one names it.
 ### 2026-12-28 — Canadian peaks come straight from Environment Canada; the `hydat-geomet` design is approved
 Owner. Not through RivRetrieve, whose Canadian provider holds daily means only and needs Python 3.13. Decided:
 daily maxima fill missing years only on request (code 1); St. Mary and Milk, then Red and Souris, then the upper
-Columbia, come first in the crosswalk design; no bulk HYDAT file yet. **Not decided:** how the year is labelled and
-how ice-affected peaks are treated. The backend was built on the design's proposals for both (calendar year in
-`water_year` with `attrs["year_basis"]`; ice-affected peaks kept uncoded with a warning) before the owner had
-answered them, and either may change. Lives in:
+Columbia, come first in the crosswalk design; no bulk HYDAT file yet. The year stays HYDAT's calendar year in `water_year`, and a
+`year_basis` column says so (`attrs` do not survive the CSV cache); rebuilding October-September peaks is left to the
+crosswalk design as an option. Ice-affected peaks keep their published value and no NWIS code, and a `source_symbol`
+column carries HYDAT's symbol so they can be told from open-water peaks. Lives in:
 `flowfreq.peak_sources.HydatGeometBackend`, `docs/superpowers/specs/2026-12-28-hydat-geomet-backend-design.md`.
 
 ### 2026-12-22 — The designs of 2026-12-16 are approved and built in a set order
