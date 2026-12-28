@@ -21,6 +21,7 @@ Roadmap: ``docs/MASTER_ROADMAP.md`` §1.1, issue #29.
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any, Dict, Iterable, List, Optional, Protocol, Type, runtime_checkable
 
 import pandas as pd
@@ -100,7 +101,9 @@ class LegacyNwisBackend:
         from flowfreq.usgs import _download_peak_flow_rdb
 
         frame, _, _ = _download_peak_flow_rdb(normalize_site_no(site_no))
-        return validate_peak_frame(frame)
+        frame = validate_peak_frame(frame)
+        frame.attrs["year_basis"] = "water"
+        return frame
 
 
 #: Water Data OGC API ``peaks`` collection items endpoint.
@@ -339,7 +342,9 @@ class WaterDataApiBackend:
             df = df.loc[~incomplete].copy()
         df["water_year"] = df["water_year"].astype(int)
         df = _one_peak_per_water_year(df, site)
-        return validate_peak_frame(df)
+        df = validate_peak_frame(df)
+        df.attrs["year_basis"] = "water"
+        return df
 
 
 def _one_peak_per_water_year(df: pd.DataFrame, site: str) -> pd.DataFrame:
@@ -391,9 +396,330 @@ def _one_peak_per_water_year(df: pd.DataFrame, site: str) -> pd.DataFrame:
     return df.sort_values("water_year", kind="stable").reset_index(drop=True)
 
 
+# --- Water Survey of Canada, through ECCC's MSC GeoMet OGC API -----------------
+
+_GEOMET_COLLECTIONS = "https://api.weather.gc.ca/collections"
+
+#: HYDAT ``ANNUAL_INSTANT_PEAKS``: annual maximum and minimum instantaneous flow and level.
+GEOMET_ANNUAL_PEAKS_URL = f"{_GEOMET_COLLECTIONS}/hydrometric-annual-peaks/items"
+
+#: HYDAT ``ANNUAL_STATISTICS``: annual maximum and minimum daily mean.
+GEOMET_ANNUAL_STATISTICS_URL = f"{_GEOMET_COLLECTIONS}/hydrometric-annual-statistics/items"
+
+#: Station name, province and drainage areas.
+GEOMET_STATIONS_URL = f"{_GEOMET_COLLECTIONS}/hydrometric-stations/items"
+
+#: Cubic feet per second in one cubic metre per second: 1 / 0.3048^3.
+CFS_PER_CMS = 1.0 / 0.3048**3
+
+_SQMI_PER_KM2 = 1.0 / 1.609344**2
+
+#: A Water Survey of Canada station number: two digits, two letters, three digits (``05AE027``).
+_WSC_STATION = re.compile(r"\d{2}[A-Z]{2}\d{3}")
+
+#: HYDAT data symbols that have an NWIS peak-discharge code.
+HYDAT_SYMBOL_CODES: Dict[str, str] = {"Estimated": "2"}
+
+#: HYDAT data symbols with no NWIS discharge code. The peak is kept as it stands and the year
+#: is named in a warning: an ice-affected or partial-day peak is still the published peak.
+HYDAT_UNCODED_SYMBOLS = frozenset({"Ice Conditions", "Partial Day"})
+
+#: What a result made from this backend must carry (Open Government Licence - Canada).
+HYDAT_ATTRIBUTION = (
+    "Contains information licensed under the Open Government Licence - Canada. "
+    "Source: Environment and Climate Change Canada, Water Survey of Canada, HYDAT."
+)
+
+_GEOMET_SERVICE = "ECCC GeoMet API"
+_GEOMET_PAGE_LIMIT = 10_000
+
+
+def _wsc_station(station: object) -> str:
+    """``station`` as a WSC station number, or ``ValueError`` before anything is requested."""
+    text = str(station).strip().upper()
+    if not _WSC_STATION.fullmatch(text):
+        raise ValueError(
+            f"{station!r} is not a Water Survey of Canada station number (two digits, two "
+            "letters, three digits, as in 05AE027). USGS site numbers go to the "
+            "'waterdata-ogc' backend."
+        )
+    return text
+
+
+def _cms_to_cfs(value: Any) -> float:
+    """A HYDAT discharge in m3/s as cfs.
+
+    HYDAT stores single precision and the API widens it (76.2 arrives as 76.19999694824219), so
+    the value is first put back to the seven significant digits single precision carries.
+    """
+    return float(f"{float(value):.7g}") * CFS_PER_CMS
+
+
+def _hydat_symbol_code(symbol: Any, station: str, year: int, uncoded: List[str]) -> str:
+    """The NWIS code for a HYDAT symbol; an uncoded symbol's year is collected in ``uncoded``."""
+    text = "" if symbol is None else str(symbol).strip()
+    if not text:
+        return ""
+    code = HYDAT_SYMBOL_CODES.get(text)
+    if code is not None:
+        return code
+    if text in HYDAT_UNCODED_SYMBOLS:
+        uncoded.append(f"{year} ({text})")
+    else:
+        logger.warning(
+            "Station %s, %d: unrecognised HYDAT symbol %r has no NWIS code and is not "
+            "carried into qualification_code",
+            station,
+            year,
+            text,
+        )
+    return ""
+
+
+class HydatGeometBackend:
+    """Water Survey of Canada annual peaks, from ECCC's MSC GeoMet OGC API.
+
+    The service publishes HYDAT, the national archive, and needs no key. Live-verified
+    2026-12-28 on St. Mary River at International Boundary (05AE027), whose record USGS also
+    publishes as 05020500: of 93 peaks the two date alike, 91 agree within 0.5 percent.
+
+    Three things differ from the USGS backends, and the frame says so where it can:
+
+    - **The year is a calendar year.** HYDAT keeps one maximum per calendar year, so the
+      ``water_year`` column holds a calendar year and ``frame.attrs["year_basis"]`` is
+      ``"calendar"``. A November flood is in the year it happened, not the next water year.
+    - **Flows are converted** from m3/s to cfs (:data:`CFS_PER_CMS`).
+    - **Symbols are not NWIS codes.** ``Estimated`` becomes code ``2``. ``Ice Conditions``
+      and ``Partial Day`` have no NWIS discharge code: the peak is kept uncoded and the
+      years are named in a warning.
+
+    Parameters
+    ----------
+    timeout : float, default 60
+        Per-request timeout, seconds.
+    daily_max_fill : bool, default False
+        Where a year has an annual maximum daily mean but no instantaneous peak, use the daily
+        maximum, with NWIS code ``1`` (discharge is a maximum daily average). A daily mean
+        understates the peak, and by more on a small basin.
+
+    Notes
+    -----
+    Contains information licensed under the Open Government Licence - Canada
+    (:data:`HYDAT_ATTRIBUTION`).
+    """
+
+    name = "hydat-geomet"
+
+    def __init__(self, timeout: float = _REQUEST_TIMEOUT_S, daily_max_fill: bool = False) -> None:
+        self.timeout = timeout
+        self.daily_max_fill = daily_max_fill
+
+    def _features(self, url: str, params: Dict[str, Any], what: str) -> List[Dict[str, Any]]:
+        # Deferred: waterdata imports usgs, which imports this module. The USGS API key is
+        # not sent: this is another agency's host.
+        from flowfreq.waterdata import _get_all_features
+
+        query = {"f": "json", "skipGeometry": "true", "limit": _GEOMET_PAGE_LIMIT, **params}
+        return _get_all_features(
+            url, query, self.timeout, what, send_api_key=False, service=_GEOMET_SERVICE
+        )
+
+    def fetch_peaks(self, site_no: str) -> pd.DataFrame:
+        """Download a station's annual maximum instantaneous discharges.
+
+        Parameters
+        ----------
+        site_no : str
+            Water Survey of Canada station number, such as ``"05AE027"``.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Columns :data:`PEAK_COLUMNS`, sorted by year, with ``attrs["year_basis"]`` set
+            to ``"calendar"`` and ``attrs["attribution"]`` to :data:`HYDAT_ATTRIBUTION`.
+            ``water_year`` is HYDAT's calendar year, ``peak_date`` the local date (NaT when
+            HYDAT has none), ``peak_flow_cfs`` the converted peak and
+            ``qualification_code`` an NWIS code string.
+
+        Raises
+        ------
+        ValueError
+            If ``site_no`` is not a WSC station number (nothing is requested), the station
+            has no discharge peaks, a row's year disagrees with its date, or a row states
+            a unit.
+        requests.RequestException
+            On an HTTP or network failure, or a page that is not whole.
+        """
+        station = _wsc_station(site_no)
+        features = self._features(
+            GEOMET_ANNUAL_PEAKS_URL,
+            {"STATION_NUMBER": station, "DATA_TYPE_EN": "Discharge", "PEAK_CODE_EN": "Maximum"},
+            f"annual peaks for station {station}, {GEOMET_ANNUAL_PEAKS_URL}",
+        )
+        uncoded: List[str] = []
+        rows: List[Dict[str, Any]] = []
+        for feat in features:
+            props = feat.get("properties") or {}
+            if props.get("PEAK") is None:
+                continue
+            unit = props.get("UNITS_EN")
+            if unit:
+                # Discharge rows carry no unit (m3/s is HYDAT's only one); level rows do.
+                raise ValueError(
+                    f"Station {station}: annual peak states the unit {unit!r}; expected a "
+                    f"discharge in m3/s with no unit, from {GEOMET_ANNUAL_PEAKS_URL}"
+                )
+            # "<station name>.<year>.discharge-debit.maximum-maximale"; the name can hold dots.
+            parts = str(props.get("IDENTIFIER") or "").rsplit(".", 3)
+            if len(parts) != 4 or not parts[1].isdigit():
+                raise ValueError(
+                    f"Station {station}: cannot read the year from annual-peak identifier "
+                    f"{props.get('IDENTIFIER')!r}"
+                )
+            year = int(parts[1])
+            date = str(props.get("DATE") or "")[:10]
+            if date and int(date[:4]) != year:
+                raise ValueError(
+                    f"Station {station}: annual peak for {year} is dated {date}; HYDAT's "
+                    "year is the calendar year of occurrence"
+                )
+            rows.append(
+                {
+                    "water_year": year,
+                    "peak_date": date or None,
+                    "peak_flow_cfs": _cms_to_cfs(props["PEAK"]),
+                    "qualification_code": _hydat_symbol_code(
+                        props.get("SYMBOL_EN"), station, year, uncoded
+                    ),
+                }
+            )
+        if not rows:
+            raise ValueError(
+                f"No discharge peaks found for station {station} at {GEOMET_ANNUAL_PEAKS_URL} "
+                "(DATA_TYPE_EN=Discharge, PEAK_CODE_EN=Maximum)"
+            )
+        if self.daily_max_fill:
+            rows.extend(self._daily_maxima(station, {row["water_year"] for row in rows}, uncoded))
+        if uncoded:
+            logger.warning(
+                "Station %s: %d peak(s) carry a HYDAT symbol with no NWIS discharge code and "
+                "are kept as published, uncoded: %s",
+                station,
+                len(uncoded),
+                ", ".join(sorted(uncoded)),
+            )
+        df = pd.DataFrame(rows, columns=list(PEAK_COLUMNS))
+        df["peak_date"] = pd.to_datetime(df["peak_date"], format="%Y-%m-%d", errors="coerce")
+        df = df.sort_values("water_year").reset_index(drop=True)
+        df = validate_peak_frame(df)
+        df.attrs["year_basis"] = "calendar"
+        df.attrs["attribution"] = HYDAT_ATTRIBUTION
+        return df
+
+    def _daily_maxima(self, station: str, have: set, uncoded: List[str]) -> List[Dict[str, Any]]:
+        """Annual maximum daily means for the years not in ``have``, as code-``1`` peaks."""
+        features = self._features(
+            GEOMET_ANNUAL_STATISTICS_URL,
+            {"STATION_NUMBER": station, "DATA_TYPE_EN": "Discharge"},
+            f"annual statistics for station {station}, {GEOMET_ANNUAL_STATISTICS_URL}",
+        )
+        rows: List[Dict[str, Any]] = []
+        for feat in features:
+            props = feat.get("properties") or {}
+            # "<station>.<year>.discharge-debit"
+            parts = str(props.get("IDENTIFIER") or "").split(".")
+            if len(parts) != 3 or not parts[1].isdigit():
+                raise ValueError(
+                    f"Station {station}: cannot read the year from annual-statistics "
+                    f"identifier {props.get('IDENTIFIER')!r}"
+                )
+            year = int(parts[1])
+            if year in have or props.get("MAX_VALUE") is None:
+                continue
+            extra = _hydat_symbol_code(props.get("MAX_SYMBOL_EN"), station, year, uncoded)
+            rows.append(
+                {
+                    "water_year": year,
+                    "peak_date": str(props.get("MAX_DATE") or "")[:10] or None,
+                    "peak_flow_cfs": _cms_to_cfs(props["MAX_VALUE"]),
+                    "qualification_code": ",".join(c for c in ("1", extra) if c),
+                }
+            )
+        if rows:
+            logger.warning(
+                "Station %s: %d year(s) have no instantaneous peak and take the annual maximum "
+                "daily mean, coded 1; a daily mean understates the peak",
+                station,
+                len(rows),
+            )
+        return rows
+
+    def fetch_station(self, site_no: str) -> Dict[str, Any]:
+        """The station's name, province, location and drainage areas.
+
+        Parameters
+        ----------
+        site_no : str
+            Water Survey of Canada station number.
+
+        Returns
+        -------
+        dict
+            ``station_number``, ``station_name``, ``province``, ``status``, ``latitude``,
+            ``longitude``, ``drainage_area_gross_km2`` / ``_mi2``,
+            ``drainage_area_effective_km2`` / ``_mi2`` (None where HYDAT has none; the
+            effective area leaves out what does not contribute in a median year) and
+            ``attribution``.
+
+        Raises
+        ------
+        ValueError
+            If ``site_no`` is not a WSC station number, or HYDAT has no such station.
+        requests.RequestException
+            On an HTTP or network failure.
+        """
+        station = _wsc_station(site_no)
+        from flowfreq.waterdata import _get_all_features
+
+        features = _get_all_features(
+            GEOMET_STATIONS_URL,
+            {"f": "json", "STATION_NUMBER": station, "limit": 10},
+            self.timeout,
+            f"station {station}, {GEOMET_STATIONS_URL}",
+            send_api_key=False,
+            service=_GEOMET_SERVICE,
+        )
+        if not features:
+            raise ValueError(f"No station {station} at {GEOMET_STATIONS_URL}")
+        props = features[0].get("properties") or {}
+        coords = (features[0].get("geometry") or {}).get("coordinates") or [None, None]
+
+        def _area(key: str) -> Optional[float]:
+            value = props.get(key)
+            return None if value is None else float(value)
+
+        gross, effective = _area("DRAINAGE_AREA_GROSS"), _area("DRAINAGE_AREA_EFFECT")
+        return {
+            "station_number": station,
+            "station_name": props.get("STATION_NAME"),
+            "province": props.get("PROV_TERR_STATE_LOC"),
+            "status": props.get("STATUS_EN"),
+            "latitude": coords[1],
+            "longitude": coords[0],
+            "drainage_area_gross_km2": gross,
+            "drainage_area_gross_mi2": None if gross is None else gross * _SQMI_PER_KM2,
+            "drainage_area_effective_km2": effective,
+            "drainage_area_effective_mi2": (
+                None if effective is None else effective * _SQMI_PER_KM2
+            ),
+            "attribution": HYDAT_ATTRIBUTION,
+        }
+
+
 _BACKENDS: Dict[str, Type[PeakDataBackend]] = {
     LegacyNwisBackend.name: LegacyNwisBackend,
     WaterDataApiBackend.name: WaterDataApiBackend,
+    HydatGeometBackend.name: HydatGeometBackend,
 }
 
 #: Backend used when none is named. Switched from ``nwis-legacy`` once #29's
@@ -407,7 +733,8 @@ def get_backend(name: str = DEFAULT_BACKEND) -> PeakDataBackend:
     Parameters
     ----------
     name : str
-        One of ``"nwis-legacy"`` or ``"waterdata-ogc"``.
+        One of ``"nwis-legacy"``, ``"waterdata-ogc"`` or ``"hydat-geomet"`` (Water Survey of
+        Canada stations; :class:`HydatGeometBackend`).
 
     Returns
     -------

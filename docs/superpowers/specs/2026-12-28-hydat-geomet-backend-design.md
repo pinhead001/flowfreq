@@ -1,6 +1,7 @@
 # `hydat-geomet`: annual peaks for Canadian gages from Environment Canada
 
-Draft, 2026-12-28. Not yet approved by the owner; the questions at the end are open.
+Approved by the owner 2026-12-28, each open question with its proposed answer (`docs/DECISIONS.md`). Built the same
+day: `flowfreq.peak_sources.HydatGeometBackend`, `tests/test_hydat_geomet_backend.py`.
 
 ## Intent
 
@@ -34,8 +35,8 @@ making it the default backend; `USGSgage`, which stays USGS.
 ## Design
 
 `HydatGeometBackend(timeout=60, daily_max_fill=False)` in `flowfreq/peak_sources.py`, registered in `_BACKENDS` as
-`"hydat-geomet"`. `fetch_peaks(station)` takes a WSC number (`05AE027`: two digits, two letters, three digits; anything
-else raises `ValueError` before a request is made, so a USGS number sent here by mistake fails at once).
+`"hydat-geomet"`. `fetch_peaks(station)` takes a WSC number (`05AE027`: two digits, two letters, three digits; anything else
+raises `ValueError` before a request is made, so a USGS number sent here by mistake fails at once).
 
 - Requests go through `waterdata.request(..., send_api_key=False)`, as `ghcn.py` does, and through the shared pager
   (`_get_all_features`), so a short page or an HTTP 200 error body is refused. These are reads of stored data.
@@ -62,7 +63,7 @@ both on 2026-12-28 (fixtures from those responses; one live test, marked like th
 
 - the backend returns 101 peaks for 05AE027, 1908-2018, one coded `"2"` (1908, 1130 m3/s on 1908-06-05, 39,906 cfs
   against USGS's 40,000);
-- of the 92 years where both give the same date, 90 agree within 0.5 percent after conversion (1964: 595 m3/s is
+- of the 93 years where both give the same date, 91 agree within 0.5 percent after conversion (1964: 595 m3/s is
   21,012 cfs, USGS 21,000; 1975: 660 m3/s is 23,308, USGS 23,300). The two that do not are named in the test, not
   hidden by a wider tolerance: 1918 (147 m3/s is 5,191 cfs, USGS 4,970) and 1988 (51.0 m3/s is 1,801, USGS 1,850);
 - the calendar-year case: HYDAT 1999 is 89.5 m3/s on 1999-11-16 and HYDAT 2000 is 62.3 m3/s on 2000-06-17, and both

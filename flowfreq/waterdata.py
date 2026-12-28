@@ -322,18 +322,26 @@ def request(
 
 
 def _get_json(
-    url: str, params: Optional[Mapping[str, Any]], timeout: float, what: str
+    url: str,
+    params: Optional[Mapping[str, Any]],
+    timeout: float,
+    what: str,
+    *,
+    send_api_key: bool = True,
+    service: str = "Water Data API",
 ) -> Dict[str, Any]:
-    """GET a JSON document, naming the request in any failure."""
+    """GET a JSON document, naming the request in any failure.
+
+    ``send_api_key=False`` and ``service`` are for another host's OGC API (ECCC GeoMet): the
+    USGS key stays home and the failure names the service that failed.
+    """
     try:
-        response = request(url, params, timeout)
+        response = request(url, params, timeout, send_api_key=send_api_key)
         payload = response.json()
     except (requests.RequestException, ValueError) as exc:
-        raise requests.RequestException(f"Water Data API request failed ({what}): {exc}") from exc
+        raise requests.RequestException(f"{service} request failed ({what}): {exc}") from exc
     if not isinstance(payload, dict):
-        raise requests.RequestException(
-            f"Water Data API returned a non-object JSON document ({what})"
-        )
+        raise requests.RequestException(f"{service} returned a non-object JSON document ({what})")
     return payload
 
 
@@ -345,7 +353,13 @@ def _next_link(payload: Mapping[str, Any]) -> Optional[str]:
 
 
 def _get_all_features(
-    url: str, params: Mapping[str, Any], timeout: float, what: str
+    url: str,
+    params: Mapping[str, Any],
+    timeout: float,
+    what: str,
+    *,
+    send_api_key: bool = True,
+    service: str = "Water Data API",
 ) -> List[Dict[str, Any]]:
     """Fetch every page of an items request by following ``links[rel=next]``.
 
@@ -355,7 +369,7 @@ def _get_all_features(
     own ``numberReturned``.
     """
     features: List[Dict[str, Any]] = []
-    payload = _get_json(url, params, timeout, what)
+    payload = _get_json(url, params, timeout, what, send_api_key=send_api_key, service=service)
     seen = set()
     page = 1
     while True:
@@ -364,7 +378,7 @@ def _get_all_features(
             # An error body served with HTTP 200 has no feature list. Taking it for the last
             # page would return a truncated record as if it were whole.
             raise requests.RequestException(
-                f"Water Data API ({what}): page {page} is not a feature collection "
+                f"{service} ({what}): page {page} is not a feature collection "
                 f"(keys: {sorted(payload) if isinstance(payload, Mapping) else type(payload).__name__})"
             )
         returned = payload.get("numberReturned")
@@ -374,7 +388,7 @@ def _get_all_features(
             and len(page_features) != returned
         ):
             raise requests.RequestException(
-                f"Water Data API ({what}): page {page} carried {len(page_features)} of the "
+                f"{service} ({what}): page {page} carried {len(page_features)} of the "
                 f"{returned} features it says it returned"
             )
         features.extend(page_features)
@@ -387,17 +401,19 @@ def _get_all_features(
                 and len(features) < matched
             ):
                 raise requests.RequestException(
-                    f"Water Data API ({what}): {len(features)} of {matched} rows arrived and "
+                    f"{service} ({what}): {len(features)} of {matched} rows arrived and "
                     "there is no next page"
                 )
             return features
         if nxt in seen:
             raise requests.RequestException(
-                f"Water Data API paging loop ({what}): next link repeated after page {page}"
+                f"{service} paging loop ({what}): next link repeated after page {page}"
             )
         seen.add(nxt)
         page += 1
-        payload = _get_json(nxt, None, timeout, f"{what}, page {page}")
+        payload = _get_json(
+            nxt, None, timeout, f"{what}, page {page}", send_api_key=send_api_key, service=service
+        )
 
 
 # ----------------------------------------------------------------------------

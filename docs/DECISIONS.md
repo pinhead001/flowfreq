@@ -5,6 +5,13 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — Canadian peaks come straight from Environment Canada; the `hydat-geomet` design is approved
+Owner. Not through RivRetrieve, whose Canadian provider holds daily means only and needs Python 3.13. The design's
+five proposed answers stand: daily maxima fill missing years only on request (code 1); the `water_year` column
+holds HYDAT's calendar year and the frame says so; ice-affected peaks are kept uncoded with a warning; St. Mary and
+Milk, then Red and Souris, come first in the crosswalk design; no bulk HYDAT file yet. Lives in:
+`flowfreq.peak_sources.HydatGeometBackend`, `docs/superpowers/specs/2026-12-28-hydat-geomet-backend-design.md`.
+
 ### 2026-12-22 — The designs of 2026-12-16 are approved and built in a set order
 Owner. Decisions log, publication watch, leave-one-out comparison and then statewide 17C, spot-check sheets,
 hydrograph export. The designs' open questions were not answered one by one: each build takes the design's own
