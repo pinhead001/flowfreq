@@ -44,7 +44,7 @@ Saved report specifications load unchanged.
   Shield and Mixed Wood Plains from drainage area, lake and wetland area and mean annual precipitation, with the
   method's one-standard-error range. Reproduces all eight verification stations of the source.
 - `crosswalk`: boundary gages published by both the USGS and the Water Survey of Canada. `wsc_for` / `usgs_for`
-  give a gage's partner from a checked list of ten pairs; `paired_peaks` puts the two peak records side by side,
+  give a gage's partner from a checked list of eleven pairs (ten on their peaks, one on its daily flows); `paired_peaks` puts the two peak records side by side,
   event by event, with both the water year and the calendar year and no merging.
 - `regression.newfoundland`: Newfoundland and Labrador's 2014 regional regression equations (five regions, 2- to
   200-year floods, m3/s with cfs beside), with the guide's calibrated ranges, limits and station adjustment.

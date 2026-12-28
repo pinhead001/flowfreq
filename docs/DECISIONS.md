@@ -5,6 +5,13 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — Kootenai is listed, on its daily flows
+Owner: "yes" to listing Kootenai River at Porthill, asked as either relaxing the 90 percent peak rule or checking it
+on daily flows. The lead took the second, because it leaves the peak rule as approved: a pair both agencies name
+whose peaks fall short is listed where at least 365 shared days of daily flow agree at the same rate (3,010 of 3,014
+here), and its `basis` column says `daily`. The 365-day figure is the lead's. Reverses "Kootenai is left out" in the
+crosswalk entry below.
+
 ### 2026-12-28 — Ontario's regression method is the Unified Ontario Flood Method
 Owner: "then Ontario". The lead chose the method, open to reversal: MTO's Unified Ontario Flood Method (2016), because
 Ontario's 2026 draft guide names it as superseding MTO's earlier methods, and because it is equations, where the

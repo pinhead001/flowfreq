@@ -1,3 +1,2 @@
-usgs_site,wsc_station,usgs_name,wsc_name,basin,checked,n_usgs,n_wsc,n_same_date,n_agree,note
-12322000,08NH021,KOOTENAI RIVER AT PORTHILL ID,KOOTENAI RIVER AT PORTHILL,Columbia,2026-12-28,98,11,10,8,fails the listing rule
-06133500,11AA025,N F Milk River ab St. Mary canal nr Browning MT,MILK RIVER AT WESTERN CROSSING OF INTERNATIONAL BOUNDARY,Milk,2026-12-28,86,76,8,0,not the same site
+usgs_site,wsc_station,usgs_name,wsc_name,basin,checked,n_usgs,n_wsc,n_same_date,n_agree,basis,n_daily_shared,n_daily_agree,note
+06133500,11AA025,N F Milk River ab St. Mary canal nr Browning MT,MILK RIVER AT WESTERN CROSSING OF INTERNATIONAL BOUNDARY,Milk,2026-12-28,86,76,8,0,peaks,,,not the same site

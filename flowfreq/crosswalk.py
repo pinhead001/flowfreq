@@ -8,8 +8,10 @@ side, event by event.
 
 A pair is in the list only when both agencies' station records name the same site, and at least
 10 of their annual peaks share a date with at least 90 percent of those within 0.5 percent
-(:func:`compare_peaks`, :func:`passes_listing_rule`). The counts are in the file, and
-``tools/build_crosswalk.py`` writes them.
+(:func:`compare_peaks`, :func:`passes_listing_rule`). A pair that both agencies name but whose
+peaks fall short is listed on its daily mean flows instead, where at least a year of shared
+days agree at the same rate (:func:`compare_daily`, :func:`passes_daily_rule`); its ``basis``
+says so. The counts are in the file, and ``tools/build_crosswalk.py`` writes them.
 
 Nothing here merges the two records. USGS peaks are water-year maxima and WSC peaks are
 calendar-year maxima, so the two lists are not the same events even where the gage is one
@@ -35,9 +37,12 @@ __all__ = [
     "MIN_AGREEING_FRACTION",
     "MIN_SAME_DATE",
     "NEAR_DAYS",
+    "MIN_SHARED_DAYS",
+    "compare_daily",
     "compare_peaks",
     "load_crosswalk",
     "paired_peaks",
+    "passes_daily_rule",
     "passes_listing_rule",
     "usgs_for",
     "wsc_for",
@@ -49,6 +54,9 @@ AGREEMENT_RTOL = 0.005
 #: The listing rule: this many peaks on a shared date, this fraction of them agreeing.
 MIN_SAME_DATE = 10
 MIN_AGREEING_FRACTION = 0.9
+#: The daily rule, for a pair whose peaks are too few to settle it: this many shared days of
+#: daily mean flow, with MIN_AGREEING_FRACTION of them agreeing.
+MIN_SHARED_DAYS = 365
 #: Peaks dated this many days apart or fewer are taken as one event reported differently.
 NEAR_DAYS = 3
 
@@ -76,7 +84,10 @@ def load_crosswalk() -> pd.DataFrame:
     """The checked pairs.
 
     Columns: ``usgs_site, wsc_station, usgs_name, wsc_name, basin, checked`` (the date the
-    counts were made), ``n_usgs, n_wsc, n_same_date, n_agree`` and ``note``.
+    counts were made), ``n_usgs, n_wsc, n_same_date, n_agree`` (peaks), ``basis`` (``peaks``,
+    or ``daily`` for a pair listed on its daily flows because its shared peaks are too few
+    or too rounded to meet the peak rule), ``n_daily_shared, n_daily_agree`` (filled for a
+    ``daily`` pair) and ``note``.
     """
     return _crosswalk().copy()
 
@@ -145,6 +156,45 @@ def passes_listing_rule(n_same_date: int, n_agree: int) -> bool:
     pair on its own.
     """
     return n_same_date >= MIN_SAME_DATE and n_agree >= MIN_AGREEING_FRACTION * n_same_date
+
+
+def compare_daily(usgs_daily: pd.DataFrame, wsc_daily: pd.DataFrame) -> Dict[str, int]:
+    """Count the days two daily records share and how many agree within 0.5 percent.
+
+    Parameters
+    ----------
+    usgs_daily, wsc_daily : pandas.DataFrame
+        Daily mean flows indexed by date, each with a ``flow_cfs`` column.
+
+    Returns
+    -------
+    dict
+        ``n_daily_shared`` and ``n_daily_agree``.
+
+    Raises
+    ------
+    KeyError
+        A frame lacks ``flow_cfs``.
+    """
+    series = []
+    for frame, what in ((usgs_daily, "USGS"), (wsc_daily, "WSC")):
+        if "flow_cfs" not in frame.columns:
+            raise KeyError(f"{what} daily flows have no 'flow_cfs' column")
+        index = pd.DatetimeIndex(frame.index)
+        if index.tz is not None:
+            index = index.tz_localize(None)
+        series.append(pd.Series(frame["flow_cfs"].to_numpy(dtype=float), index=index.normalize()))
+    both = pd.concat(series, axis=1, join="inner", keys=["usgs", "wsc"]).dropna()
+    agree = (both["usgs"] - both["wsc"]).abs() <= AGREEMENT_RTOL * both["wsc"].abs()
+    return {"n_daily_shared": int(len(both)), "n_daily_agree": int(agree.sum())}
+
+
+def passes_daily_rule(n_daily_shared: int, n_daily_agree: int) -> bool:
+    """Whether a pair's daily counts meet the daily rule (a year of shared days, 90 percent)."""
+    return (
+        n_daily_shared >= MIN_SHARED_DAYS
+        and n_daily_agree >= MIN_AGREEING_FRACTION * n_daily_shared
+    )
 
 
 class _Peak(NamedTuple):

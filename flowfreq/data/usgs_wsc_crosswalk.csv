@@ -1,11 +1,12 @@
-usgs_site,wsc_station,usgs_name,wsc_name,basin,checked,n_usgs,n_wsc,n_same_date,n_agree,note
-05020500,05AE027,St. Mary River at International Boundary,ST. MARY RIVER AT INTERNATIONAL BOUNDARY,St. Mary,2026-12-28,121,101,93,91,both agencies name the site; WSC flags it regulated
-06133000,11AA025,Milk River at western crossing of int'l boundary,MILK RIVER AT WESTERN CROSSING OF INTERNATIONAL BOUNDARY,Milk,2026-12-28,96,76,69,69,both agencies name the site; WSC flags it regulated
-06135000,11AA031,Milk River at Eastern Crossing of Int Bndry,MILK RIVER AT EASTERN CROSSING OF INTERNATIONAL BOUNDARY,Milk,2026-12-28,113,93,90,88,both agencies name the site; WSC flags it regulated
-05102500,05OC001,"RED RIVER OF THE NORTH AT EMERSON, MANITOBA",RED RIVER AT EMERSON,Red,2026-12-28,112,57,51,49,both agencies name the site; WSC flags it regulated
-05114000,05ND007,"SOURIS RIVER NEAR SHERWOOD, ND",SOURIS RIVER NEAR SHERWOOD,Souris,2026-12-28,97,46,42,41,both agencies name the site; WSC flags it regulated
-05124000,05NF012,"SOURIS RIVER NEAR WESTHOPE, ND",SOURIS RIVER NEAR WESTHOPE,Souris,2026-12-28,97,43,42,42,both agencies name the site; WSC flags it regulated
-12399500,08NE058,COLUMBIA RIVER AT INTERNATIONAL BOUNDARY,COLUMBIA RIVER AT INTERNATIONAL BOUNDARY,Columbia,2026-12-28,89,73,71,71,both agencies name the site; WSC flags it regulated
-12398600,08NE010,PEND OREILLE RIVER AT INTERNATIONAL BOUNDARY,PEND OREILLE RIVER AT INTERNATIONAL BOUNDARY,Columbia,2026-12-28,63,50,20,20,both agencies name the site; WSC flags it regulated
-12442500,08NL022,"SIMILKAMEEN RIVER NEAR NIGHTHAWK, WA",SIMILKAMEEN RIVER NEAR NIGHTHAWK,Columbia,2026-12-28,97,81,76,75,both agencies name the site; WSC flags it regulated
-12439500,08NM127,"OKANOGAN RIVER AT OROVILLE, WA",OKANOGAN RIVER AT OROVILLE,Columbia,2026-12-28,81,67,62,62,both agencies name the site; WSC flags it regulated
+usgs_site,wsc_station,usgs_name,wsc_name,basin,checked,n_usgs,n_wsc,n_same_date,n_agree,basis,n_daily_shared,n_daily_agree,note
+05020500,05AE027,St. Mary River at International Boundary,ST. MARY RIVER AT INTERNATIONAL BOUNDARY,St. Mary,2026-12-28,121,101,93,91,peaks,,,both agencies name the site; WSC flags it regulated
+06133000,11AA025,Milk River at western crossing of int'l boundary,MILK RIVER AT WESTERN CROSSING OF INTERNATIONAL BOUNDARY,Milk,2026-12-28,96,76,69,69,peaks,,,both agencies name the site; WSC flags it regulated
+06135000,11AA031,Milk River at Eastern Crossing of Int Bndry,MILK RIVER AT EASTERN CROSSING OF INTERNATIONAL BOUNDARY,Milk,2026-12-28,113,93,90,88,peaks,,,both agencies name the site; WSC flags it regulated
+05102500,05OC001,"RED RIVER OF THE NORTH AT EMERSON, MANITOBA",RED RIVER AT EMERSON,Red,2026-12-28,112,57,51,49,peaks,,,both agencies name the site; WSC flags it regulated
+05114000,05ND007,"SOURIS RIVER NEAR SHERWOOD, ND",SOURIS RIVER NEAR SHERWOOD,Souris,2026-12-28,97,46,42,41,peaks,,,both agencies name the site; WSC flags it regulated
+05124000,05NF012,"SOURIS RIVER NEAR WESTHOPE, ND",SOURIS RIVER NEAR WESTHOPE,Souris,2026-12-28,97,43,42,42,peaks,,,both agencies name the site; WSC flags it regulated
+12399500,08NE058,COLUMBIA RIVER AT INTERNATIONAL BOUNDARY,COLUMBIA RIVER AT INTERNATIONAL BOUNDARY,Columbia,2026-12-28,89,73,71,71,peaks,,,both agencies name the site; WSC flags it regulated
+12322000,08NH021,KOOTENAI RIVER AT PORTHILL ID,KOOTENAI RIVER AT PORTHILL,Columbia,2026-12-28,98,11,10,8,daily,3014,3010,both agencies name the site; listed on daily flows; WSC flags it regulated
+12398600,08NE010,PEND OREILLE RIVER AT INTERNATIONAL BOUNDARY,PEND OREILLE RIVER AT INTERNATIONAL BOUNDARY,Columbia,2026-12-28,63,50,20,20,peaks,,,both agencies name the site; WSC flags it regulated
+12442500,08NL022,"SIMILKAMEEN RIVER NEAR NIGHTHAWK, WA",SIMILKAMEEN RIVER NEAR NIGHTHAWK,Columbia,2026-12-28,97,81,76,75,peaks,,,both agencies name the site; WSC flags it regulated
+12439500,08NM127,"OKANOGAN RIVER AT OROVILLE, WA",OKANOGAN RIVER AT OROVILLE,Columbia,2026-12-28,81,67,62,62,peaks,,,both agencies name the site; WSC flags it regulated

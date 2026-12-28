@@ -21,6 +21,9 @@ _PEAKS = pd.read_csv(
 REJECTED = pd.read_csv(
     FIXTURES / "rejected_candidates.csv", dtype={"usgs_site": str}, keep_default_na=False
 )
+_DAILY = pd.read_csv(
+    FIXTURES / "candidate_daily.csv.gz", dtype={"usgs_site": str}, parse_dates=["date"]
+)
 LISTED = crosswalk.load_crosswalk()
 
 
@@ -43,18 +46,31 @@ def pairs(table: pd.DataFrame) -> list:
 # --- the list -----------------------------------------------------------------
 
 
-def test_ten_pairs_are_listed() -> None:
-    assert len(LISTED) == 10
+def test_eleven_pairs_are_listed() -> None:
+    assert len(LISTED) == 11
     assert LISTED["usgs_site"].is_unique and LISTED["wsc_station"].is_unique
     assert ("05020500", "05AE027") in pairs(LISTED)
+    assert LISTED["basis"].value_counts().to_dict() == {"peaks": 10, "daily": 1}
 
 
 @pytest.mark.parametrize("usgs_site, wsc_station", pairs(LISTED))
-def test_listed_counts_are_recomputed_and_meet_the_rule(usgs_site: str, wsc_station: str) -> None:
+def test_listed_counts_are_recomputed_and_meet_a_rule(usgs_site: str, wsc_station: str) -> None:
     row = LISTED.set_index("usgs_site").loc[usgs_site]
     counts = crosswalk.compare_peaks(peaks("usgs", usgs_site), peaks("wsc", wsc_station))
     assert counts == {k: int(row[k]) for k in ("n_usgs", "n_wsc", "n_same_date", "n_agree")}
-    assert crosswalk.passes_listing_rule(counts["n_same_date"], counts["n_agree"])
+    on_peaks = crosswalk.passes_listing_rule(counts["n_same_date"], counts["n_agree"])
+    assert on_peaks == (row["basis"] == "peaks")
+    if row["basis"] == "daily":
+        days = _DAILY[_DAILY["usgs_site"] == usgs_site].set_index("date")
+        recount = crosswalk.compare_daily(
+            days[["usgs_cfs"]].rename(columns={"usgs_cfs": "flow_cfs"}),
+            days[["wsc_cfs"]].rename(columns={"wsc_cfs": "flow_cfs"}),
+        )
+        assert recount == {
+            "n_daily_shared": int(row["n_daily_shared"]),
+            "n_daily_agree": int(row["n_daily_agree"]),
+        }
+        assert crosswalk.passes_daily_rule(**recount)
 
 
 @pytest.mark.parametrize("usgs_site, wsc_station", pairs(LISTED))
@@ -65,18 +81,32 @@ def test_listed_names_are_the_agencies_own(usgs_site: str, wsc_station: str) -> 
     assert row["usgs_name"].split()[0].upper() == row["wsc_name"].split()[0]
 
 
+def test_kootenai_is_listed_on_its_daily_flows() -> None:
+    # One gage by both agencies' names, but WSC holds only 11 instantaneous peaks: 10 share
+    # a date and 8 agree, short of the peak rule. 3,010 of 3,014 shared days agree.
+    row = LISTED.set_index("usgs_site").loc["12322000"]
+    assert (row["n_same_date"], row["n_agree"]) == (10, 8)
+    assert not crosswalk.passes_listing_rule(10, 8)
+    assert row["basis"] == "daily"
+    assert (int(row["n_daily_shared"]), int(row["n_daily_agree"])) == (3014, 3010)
+    assert crosswalk.wsc_for("12322000") == "08NH021"
+
+
 def test_rejected_candidates_are_not_listed_and_say_why() -> None:
     assert not set(pairs(REJECTED)) & set(pairs(LISTED))
     by_site = REJECTED.set_index("usgs_site")
-    # Kootenai River at Porthill: one gage by name, but only 10 shared dates, 8 agreeing.
-    kootenai = crosswalk.compare_peaks(peaks("usgs", "12322000"), peaks("wsc", "08NH021"))
-    assert (kootenai["n_same_date"], kootenai["n_agree"]) == (10, 8)
-    assert not crosswalk.passes_listing_rule(10, 8)
-    assert by_site.loc["12322000", "note"] == "fails the listing rule"
     # 06133500 is the North Fork Milk River, a different gage: no shared peak agrees.
     wrong = crosswalk.compare_peaks(peaks("usgs", "06133500"), peaks("wsc", "11AA025"))
     assert wrong["n_agree"] == 0
     assert by_site.loc["06133500", "note"] == "not the same site"
+
+
+def test_the_daily_rule() -> None:
+    assert crosswalk.passes_daily_rule(365, 329)
+    assert not crosswalk.passes_daily_rule(364, 364)
+    assert not crosswalk.passes_daily_rule(1000, 899)
+    with pytest.raises(KeyError, match="flow_cfs"):
+        crosswalk.compare_daily(pd.DataFrame({"q": [1.0]}), pd.DataFrame({"flow_cfs": [1.0]}))
 
 
 def test_the_listing_rule() -> None:
@@ -92,7 +122,7 @@ def test_partner_lookups() -> None:
     assert crosswalk.wsc_for("05020500") == "05AE027"
     assert crosswalk.wsc_for(5020500) == "05AE027"
     assert crosswalk.usgs_for(" 05ae027 ") == "05020500"
-    assert crosswalk.wsc_for("12322000") is None
+    assert crosswalk.wsc_for("06133500") is None
     assert crosswalk.usgs_for("08NB019") is None
 
 
@@ -165,6 +195,6 @@ def test_near_dates_are_one_event_that_differs() -> None:
 
 def test_unlisted_and_malformed() -> None:
     with pytest.raises(ValueError, match="not in the USGS-WSC crosswalk"):
-        crosswalk.paired_peaks("12322000")
+        crosswalk.paired_peaks("06133500")
     with pytest.raises(KeyError, match="peak_date"):
         crosswalk.compare_peaks(pd.DataFrame({"peak_flow_cfs": [1.0]}), peaks("wsc", "05AE027"))
