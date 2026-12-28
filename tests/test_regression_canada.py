@@ -33,3 +33,29 @@ def test_partial_rows_point_at_a_library_that_holds_the_study() -> None:
         assert report in table.loc[code, "source"]
         cited = " ".join(r["citation"] for r in library.load_state(state).source_reports)
         assert report in cited
+
+
+def test_estimate_dispatches_to_the_province() -> None:
+    from flowfreq.regression import canada, new_brunswick, ontario
+
+    by_code = canada.estimate("nb", drainage_area_km2=500.0)
+    direct = new_brunswick.estimate(500.0)
+    assert by_code["flow_cms"].tolist() == direct["flow_cms"].tolist()
+    assert by_code.attrs["jurisdiction"] == "NB"
+    ontario_table = canada.estimate(
+        "ON", region="BS", drainage_area_km2=500.0, water_area_km2=25.0, precipitation_mm=800.0
+    )
+    assert ontario_table["flow_cms"].tolist() == (
+        ontario.estimate("BS", 500.0, 25.0, 800.0)["flow_cms"].tolist()
+    )
+
+
+def test_estimate_refuses_a_jurisdiction_without_equations() -> None:
+    import pytest
+
+    from flowfreq.regression import canada
+
+    with pytest.raises(LookupError, match="Alberta.*runoff_supply_bound"):
+        canada.estimate("AB", drainage_area_km2=100.0)
+    with pytest.raises(ValueError, match="not a Canadian province"):
+        canada.estimate("WA")

@@ -132,6 +132,32 @@ def _peaks(
     return frame
 
 
+def _trimmed(
+    frame: pd.DataFrame, through_year: Optional[int], override: Mapping[str, Any]
+) -> pd.DataFrame:
+    """The peaks with a flow, through the cutoff year, less the override's dropped years."""
+    last = override.get("through_year", through_year)
+    frame = frame[frame["peak_flow_cfs"].notna()]
+    if last is not None:
+        frame = frame[frame["water_year"] <= int(last)]
+    frame = frame[~frame["water_year"].isin(list(override.get("drop_years", ())))]
+    return frame.sort_values("water_year")
+
+
+def _checked_overrides(
+    overrides: Optional[Mapping[str, Mapping[str, Any]]], known: Sequence[str], normalize: Any
+) -> Dict[str, Mapping[str, Any]]:
+    """Overrides keyed by normalized station number; each must name a gage and say why."""
+    chosen = {normalize(k): v for k, v in (overrides or {}).items()}
+    unknown = set(chosen) - set(known)
+    if unknown:
+        raise ValueError(f"overrides name gages not in the run: {sorted(unknown)}")
+    unexplained = sorted(k for k, v in chosen.items() if not str(v.get("why", "")).strip())
+    if unexplained:
+        raise ValueError(f"overrides need a 'why': {unexplained}")
+    return chosen
+
+
 def _fit(
     gage: Mapping[str, Any],
     frame: pd.DataFrame,
@@ -141,12 +167,7 @@ def _fit(
 ) -> GageRun:
     site_no, name = str(gage["site_no"]), str(gage["site_name"])
     why = str(override.get("why", ""))
-    last = override.get("through_year", through_year)
-    frame = frame[frame["peak_flow_cfs"].notna()]
-    if last is not None:
-        frame = frame[frame["water_year"] <= int(last)]
-    frame = frame[~frame["water_year"].isin(list(override.get("drop_years", ())))]
-    frame = frame.sort_values("water_year")
+    frame = _trimmed(frame, through_year, override)
     n = len(frame)
     if n < min_years:
         return GageRun(
@@ -236,13 +257,7 @@ def run_state(
         what was fetched is in ``cache_dir``, and the same call resumes from there.
     """
     gages = select(load_catalog() if catalog is None else catalog, state=state)
-    chosen = {normalize_site_no(k): v for k, v in (overrides or {}).items()}
-    unknown = set(chosen) - set(gages["site_no"])
-    if unknown:
-        raise ValueError(f"overrides name gages not in the run: {sorted(unknown)}")
-    unexplained = sorted(k for k, v in chosen.items() if not str(v.get("why", "")).strip())
-    if unexplained:
-        raise ValueError(f"overrides need a 'why': {unexplained}")
+    chosen = _checked_overrides(overrides, list(gages["site_no"]), normalize_site_no)
     cache = Path(cache_dir) if cache_dir is not None else None
     if cache is not None:
         cache.mkdir(parents=True, exist_ok=True)
@@ -264,6 +279,145 @@ def run_state(
         rows.append(_fit(gage, frame, min_years, through_year, chosen.get(site_no, {})))
         logger.info("%s %s: %s", state, site_no, rows[-1].status)
     return StateRun(state.upper(), rows)
+
+
+#: ``overrides`` keys :func:`run_province` takes itself.
+_PROVINCE_KEYS = _OWN_KEYS + ("allow_regulated",)
+
+
+def _fit_station(
+    station: str,
+    name: str,
+    frame: pd.DataFrame,
+    min_years: int,
+    through_year: Optional[int],
+    override: Mapping[str, Any],
+) -> GageRun:
+    why = str(override.get("why", ""))
+    frame = _trimmed(frame, through_year, override)
+    n = len(frame)
+    if n < min_years:
+        return GageRun(
+            station, name, REFUSED, f"{n} peaks, fewer than {min_years}", n, override=why
+        )
+    years = frame["water_year"].to_numpy(dtype=int)
+    span = (n, int(years[0]), int(years[-1]), why)
+    kwargs: Dict[str, Any] = {k: v for k, v in override.items() if k not in _PROVINCE_KEYS}
+    if not {"regional_skew", "station_skew_only", "use_default_skew"} & set(kwargs):
+        kwargs["station_skew_only"] = True  # no Canadian regional skew is published
+    kwargs.setdefault("stationarity", False)
+    # No site_no: run_ffa's regulation screen is for USGS numbers; HYDAT's flag was applied.
+    result = run_ffa(frame["peak_flow_cfs"].to_numpy(dtype=float), years, **kwargs)
+    if result["error"]:
+        return GageRun(station, name, REFUSED, str(result["error"]), *span)
+    return GageRun(station, name, FITTED, "", *span, result=result)
+
+
+def run_province(
+    province: str,
+    *,
+    stations: Optional[pd.DataFrame] = None,
+    peaks: Optional[Mapping[str, pd.DataFrame]] = None,
+    min_years: int = 10,
+    through_year: Optional[int] = None,
+    overrides: Optional[Mapping[str, Mapping[str, Any]]] = None,
+    cache_dir: Union[str, Path, None] = None,
+    fetch: bool = False,
+    backend: Optional[PeakDataBackend] = None,
+    allow_regulated: bool = False,
+    reference_network_only: bool = False,
+) -> StateRun:
+    """Fit Bulletin 17C at every HYDAT station of a province or territory.
+
+    The Canadian counterpart of :func:`run_state`, with three differences. The stations
+    come from HYDAT's list (:func:`flowfreq.wsc.load_stations`). A station HYDAT flags
+    regulated is a refused row, unless allowed. And each fit uses the station skew alone,
+    because no Canadian agency publishes a regional skew; pass one through ``overrides``.
+
+    HYDAT's annual peaks are by calendar year: the ``water_year`` of each peak is its
+    calendar year, and ``through_year`` cuts on it.
+
+    Parameters
+    ----------
+    province : str
+        Two-letter code as HYDAT writes it (``BC``, ``AB``, ..., ``YT``, ``NT``, ``NU``).
+    stations : pandas.DataFrame, optional
+        The stations to run, as :func:`flowfreq.wsc.load_stations` returns them; default
+        the shipped list. Pass a subset to run part of a province.
+    peaks : mapping of str to pandas.DataFrame, optional
+        Peaks by station number, with ``water_year`` and ``peak_flow_cfs`` columns.
+    min_years : int, default 10
+        Fewest peaks to fit.
+    through_year : int, optional
+        Last year used, for comparison with a report's cutoff.
+    overrides : mapping of str to mapping, optional
+        Per station number: ``why`` (required, one line), and any of ``through_year``,
+        ``drop_years``, ``allow_regulated`` and :func:`~flowfreq.workflow.run_ffa`'s
+        keywords (a regional skew, perception thresholds).
+    cache_dir : path, optional
+        Directory of saved peaks, one ``<station>.csv`` each; read before any request, and
+        written to when fetching.
+    fetch : bool, default False
+        Ask the peak service for a station found in neither ``peaks`` nor ``cache_dir``.
+        Without it such a station is refused.
+    backend : PeakDataBackend, optional
+        The service; default ``hydat-geomet``.
+    allow_regulated : bool, default False
+        Fit stations HYDAT flags regulated, for every station of the run.
+    reference_network_only : bool, default False
+        Run only Reference Hydrometric Basin Network stations.
+
+    Returns
+    -------
+    StateRun
+        One row per selected station, in station-number order; ``state`` is the province.
+
+    Raises
+    ------
+    ValueError
+        No station of that province, an override with no ``why``, or one naming a station
+        not in the run.
+    requests.RequestException
+        The peak service refused or could not be reached. The run stops: what was fetched
+        is in ``cache_dir``, and the same call resumes from there.
+    """
+    from .wsc import load_stations  # wsc imports peak_sources; keep statewide's import light
+
+    code = str(province).strip().upper()
+    listed = load_stations() if stations is None else stations
+    chosen_stations = listed[listed["province"] == code].sort_index()
+    if reference_network_only:
+        chosen_stations = chosen_stations[chosen_stations["rhbn"] == 1]
+    if chosen_stations.empty:
+        raise ValueError(f"no HYDAT station in province {code!r}")
+    chosen = _checked_overrides(overrides, list(chosen_stations.index), lambda k: str(k).upper())
+    cache = Path(cache_dir) if cache_dir is not None else None
+    if cache is not None:
+        cache.mkdir(parents=True, exist_ok=True)
+    source = (backend or get_backend("hydat-geomet")) if fetch else None
+    given = None if peaks is None else {str(k).upper(): v for k, v in peaks.items()}
+
+    rows = []
+    for station, record in chosen_stations.iterrows():
+        station, name = str(station), str(record["name"])
+        override = chosen.get(station, {})
+        regulated = record["regulated"]
+        if regulated == 1 and not (allow_regulated or override.get("allow_regulated")):
+            since = record["regulated_from"]
+            when = f" since {int(since)}" if pd.notna(since) else ""
+            rows.append(GageRun(station, name, REFUSED, f"HYDAT flags the record regulated{when}"))
+            continue
+        try:
+            frame = _peaks(station, given, cache, source)
+        except ValueError as exc:  # the service answered, without a usable record
+            rows.append(GageRun(station, name, REFUSED, f"no usable peaks: {exc}"))
+            continue
+        if frame is None:
+            rows.append(GageRun(station, name, REFUSED, "no peaks supplied"))
+            continue
+        rows.append(_fit_station(station, name, frame, min_years, through_year, override))
+        logger.info("%s %s: %s", code, station, rows[-1].status)
+    return StateRun(code, rows)
 
 
 def _aep_columns(frame: pd.DataFrame) -> Dict[float, Any]:
@@ -339,5 +493,6 @@ __all__ = [
     "GageRun",
     "StateRun",
     "compare_with_published",
+    "run_province",
     "run_state",
 ]

@@ -1,0 +1,44 @@
+# Province-wide runs, basin polygons and one door to the provincial equations
+
+Status: built with this design; owner's instruction "finish up all Canada work" (2026-12-28). Open to reversal.
+
+## Intent
+
+Three pieces the Canada plan left: Bulletin 17C over every HYDAT station of a province, a station's drainage
+polygon, and one way to reach the four provincial equation modules.
+
+- `statewide.run_province(province, ...)`: `run_state`'s counterpart. Stations from `wsc.load_stations()`, peaks
+  from the caller, a cache directory or `hydat-geomet`. A station HYDAT flags regulated is a refused row unless
+  allowed for the run or for that station. Station skew only, since no Canadian regional skew is published; a
+  caller's regional skew goes through `overrides`.
+- `wsc_basins.basin(station, directory, fetch=False)`: the polygon from ECCC's National Hydrometric Network Basin
+  Polygons, its area on the ellipsoid, its centroid, and HYDAT's gross area beside it. A difference over 5 percent
+  is refused unless allowed. The archives (4 to 340 MB) are not shipped.
+- `regression.canada.estimate(code, **inputs)`: dispatches to the province's own `estimate` and returns its table
+  unchanged. A jurisdiction with no equations raises with what `coverage()` records.
+
+## Non-goals
+
+- Basin characteristics from grids (elevation, precipitation, land cover). They need national rasters and a raster
+  dependency. The provincial modules still take those values from the caller.
+- Delineating an ungaged site. Canada has no StreamStats.
+- A Canadian regional skew. `run_province` gives the station skews a study would start from; the study is the
+  owner's call (plan, piece 3).
+- A common result schema for the provinces. Their sources differ in what the flow is and what limits it carries;
+  the dispatcher does not hide that.
+- A `flowfreq statewide --province` command. The function first.
+
+## Acceptance
+
+- Basin areas: ECCC prints `Area_km2` for each polygon. All 166 polygons of major drainage area 11 reproduce it
+  within 0.05 percent; five are the test fixture. Against HYDAT's gross area all 166 are within 1.3 percent.
+- `run_province`: rows and reasons on the crosswalk fixture's two Alberta stations (both regulated in HYDAT);
+  the fits are `run_ffa`'s, already checked elsewhere.
+- Dispatcher: equal to the provincial module's own result.
+
+## Review focus
+
+- `run_province` does not pass `site_no` to `run_ffa`: that screen is for USGS numbers. HYDAT's flag is applied
+  before the fit, so nothing is unscreened.
+- `read_basins` parses one line per station and relies on ECCC's one-feature-per-line layout.
+- `_download` holds an archive in memory before writing it (340 MB at most).

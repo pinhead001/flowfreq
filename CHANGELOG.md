@@ -31,6 +31,12 @@ Saved report specifications load unchanged.
 
 ### Added
 
+- `statewide.run_province`: Bulletin 17C at every HYDAT station of a province or territory. A station HYDAT flags
+  regulated is a refused row unless allowed. Fits use the station skew: no Canadian regional skew is published.
+- `flowfreq.wsc_basins`: a Water Survey of Canada station's drainage polygon from Environment Canada's basin
+  polygons, with its area and centroid. The archives are downloaded by the caller or with `fetch=True`. A polygon
+  whose area is more than 5 percent from HYDAT's gross area is refused unless allowed.
+- `regression.canada.estimate(code, ...)`: the provincial equations by province code.
 - `validation.method_loo`: `compare_methods` and `summarize` score the regression, the area ratio, the
   regression-weighted transfer and the variance blend on one gage network, each gage left out in turn.
   Washington's result is in `docs/METHOD_LOO_WA.md`.

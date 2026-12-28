@@ -1,7 +1,9 @@
 # Plan: the three larger Canadian pieces
 
-Not started. Each is its own design and pull request. Order is by what unblocks what and by how
-soon a published number can check the work.
+Status 2026-12-28, closing: piece 1 is done for every jurisdiction with published equations that could be read.
+Piece 2 is done as far as the polygon, its area and its centroid (`flowfreq.wsc_basins`); grid characteristics are
+not built. Piece 3 is not started and waits on the owner; its input, a province-wide run, is built
+(`statewide.run_province`). What is left is listed under "Left open" at the end.
 
 ## 1. Provincial regression equations — Newfoundland first
 
@@ -106,9 +108,14 @@ the federal procedures (NRCan 2023) point to Bulletin 17C's method without suppl
 Until then a Canadian fit uses station skew, which is what BC's Kootenay report does.
 Size: one session for the province run, two or more for the study.
 
-## Smaller items left
+## Left open
 
-- `statewide` by province (needed by 3; small once the catalog adapter exists).
-- The crosswalk of boundary gages (designed, not approved).
-- Identify HEC-SSP's LN3 method, to reproduce Newfoundland's Table 3-5.
-- The seven Ontario stations and five BC low-flow stations that do not reproduce.
+- Yukon's 2023 equations: yukon.ca refuses automated clients. Needs the report downloaded by hand.
+- Basin characteristics from national grids (elevation, precipitation, land cover): needs a raster dependency and
+  hosts for the grids. Until then the provincial equations take those values from the caller.
+- Canadian regional skew: the owner's decision whether to ship one or only the tool (recommendation: tool only).
+- Region polygons for Newfoundland, Ontario and British Columbia: the caller names the region.
+- Not reproduced, cause not found (each a strict xfail): seven Ontario lognormal stations, four BC low-flow
+  stations, and Newfoundland's Table 3-5 lognormal method.
+- Two EGBC guidelines that could not be downloaded.
+- A `flowfreq statewide --province` command.
