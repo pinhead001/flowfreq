@@ -230,7 +230,8 @@ CI should test the supported Python matrix.
   regulated-record refusal
 - **`catalog.py`** — national gage catalog (`data/gage_catalog.csv.gz`), `search` by station number or name
 - **`regional_skew.py`** — verified regional skew by state, HUC or location;
-  **`skew_study.py`** — B-WLS/B-GLS regional skew development
+  **`skew_study.py`** — B-WLS/B-GLS regional skew development (`station_table`, `peak_correlations`,
+  `fit_from_table`: a study from peak records; a derived skew is never shipped, DECISIONS 2026-12-28)
 - **`regression/`** — offline regional regression equations: `equations` (schema,
   evaluator, prediction intervals), `library` (per-state JSON, status definitions),
   `jurisdictions` (the 56 jurisdictions and their waves), `nss` (NSS equation parser),
@@ -253,7 +254,7 @@ CI should test the supported Python matrix.
 - **`aep.py`** — `same_aep` / `match_aep`: pairing AEPs that two sources write differently (0.67 in a Bulletin 17C fit, 0.667 in a regression report). Anything that pairs AEPs from two sources goes through it, never `==` or a `1e-9` tolerance
 - **`ungaged.py`** — `estimate_at_site` / `estimate_from_characteristics` / `assemble`: the regional regression at a site, with region selection, overlap rules, cautions and provenance
 - **`statewide.py`** — Bulletin 17C at every catalog gage of a state (`run_state`, a refusal is a row with its
-  reason), `run_province` for a province's HYDAT stations (station skew, regulated stations refused) and `compare_with_published`; `flowfreq statewide`
+  reason), `run_province` for a province's HYDAT stations (station skew, regulated stations refused), `flowfreq statewide CODE --province` and `compare_with_published`; `flowfreq statewide`
 - **`record_floods.py`** — a flood estimate against the largest recorded floods nearby: WSP 1887 Table 1
   (`data/record_floods.csv`) and every catalog gage's largest peak (`data/gage_peak_maxima.csv.gz`, rebuilt
   yearly by `tools/build_record_maxima.py`); warns, never corrects, and "not compared" is not a pass

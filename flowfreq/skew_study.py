@@ -41,7 +41,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -662,3 +662,160 @@ def station_skew(site_no: str, peaks: "pd.DataFrame") -> StationSkew:
         ph=ph,
         at_site_option=str(analyzer._at_site_option),
     )
+
+
+# ----------------------------------------------------------------------------
+# A study from peaks: the tool for a region with no published skew
+# ----------------------------------------------------------------------------
+
+
+def station_table(
+    peaks: "Mapping[str, pd.DataFrame]",
+    coordinates: "Mapping[str, Tuple[float, float]]",
+    *,
+    min_prl: float = 0.0,
+) -> "pd.DataFrame":
+    """Station skews for a study, one row per station, from each station's peaks.
+
+    Parameters
+    ----------
+    peaks : mapping of str to pandas.DataFrame
+        Peaks by station number: ``water_year``, ``peak_flow_cfs`` and, optionally,
+        ``qualification_code``. The caller chooses the stations: unregulated, long
+        records, one region.
+    coordinates : mapping of str to (latitude, longitude)
+        Each station's position, degrees.
+    min_prl : float, default 0
+        Drop stations whose pseudo record length is shorter.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Indexed by station: :class:`StationSkew`'s fields, ``latitude``, ``longitude``.
+        ``attrs["refused"]`` maps each station left out to the reason.
+
+    Raises
+    ------
+    KeyError
+        A station has peaks and no coordinates.
+    """
+    import pandas as pd
+
+    rows: List[Dict[str, Any]] = []
+    refused: Dict[str, str] = {}
+    for site_no, frame in peaks.items():
+        latitude, longitude = coordinates[site_no]
+        if "qualification_code" not in frame:
+            frame = frame.assign(qualification_code="")
+        try:
+            station = station_skew(str(site_no), frame)
+        except ValueError as exc:
+            refused[str(site_no)] = str(exc)
+            continue
+        if station.prl < min_prl:
+            refused[str(site_no)] = f"pseudo record length {station.prl:.1f} under {min_prl:g}"
+            continue
+        rows.append({**station.__dict__, "latitude": latitude, "longitude": longitude})
+    table = pd.DataFrame(rows, columns=[*StationSkew.__dataclass_fields__, "latitude", "longitude"])
+    table = table.set_index("site_no")
+    table.attrs["refused"] = refused
+    return table
+
+
+def peak_correlations(
+    peaks: "Mapping[str, pd.DataFrame]",
+    coordinates: "Mapping[str, Tuple[float, float]]",
+    *,
+    min_concurrent: int = 40,
+) -> "pd.DataFrame":
+    """Correlation of concurrent log peaks against distance, one row per station pair.
+
+    The input to :meth:`CorrelationDistanceModel.fit`. Peaks of zero or less are left out.
+
+    Parameters
+    ----------
+    peaks, coordinates
+        As :func:`station_table`.
+    min_concurrent : int, default 40
+        Fewest years two stations must share.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Columns ``site_a, site_b, distance_miles, correlation, n_concurrent``.
+    """
+    import pandas as pd
+
+    sites = sorted(peaks)
+    series = {}
+    for site in sites:
+        frame = peaks[site].dropna(subset=["peak_flow_cfs"])
+        frame = frame[frame["peak_flow_cfs"] > 0].drop_duplicates("water_year")
+        series[site] = pd.Series(
+            np.log10(frame["peak_flow_cfs"].to_numpy(dtype=float)),
+            index=frame["water_year"].to_numpy(dtype=int),
+        )
+    distance = distance_miles(
+        [coordinates[s][0] for s in sites], [coordinates[s][1] for s in sites]
+    )
+    rows = []
+    for i, a in enumerate(sites):
+        for j in range(i + 1, len(sites)):
+            both = pd.concat([series[a], series[sites[j]]], axis=1, join="inner")
+            if len(both) < min_concurrent:
+                continue
+            x, y = both.iloc[:, 0].to_numpy(), both.iloc[:, 1].to_numpy()
+            if np.ptp(x) > 0 and np.ptp(y) > 0:
+                rows.append(
+                    (a, sites[j], float(distance[i, j]), float(np.corrcoef(x, y)[0, 1]), len(both))
+                )
+    return pd.DataFrame(
+        rows, columns=["site_a", "site_b", "distance_miles", "correlation", "n_concurrent"]
+    )
+
+
+def fit_from_table(
+    table: "pd.DataFrame",
+    correlation_model: Optional[CorrelationDistanceModel] = None,
+    *,
+    kappa: float = DEFAULT_KAPPA,
+) -> RegionalSkewModel:
+    """Fit a constant regional skew to :func:`station_table`'s stations.
+
+    The result is a study's estimate for the stations given. It is not a published
+    regional skew, and flowfreq ships none it has derived: whoever uses the number
+    answers for the stations chosen, the region drawn and the correlation model.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        From :func:`station_table`.
+    correlation_model : CorrelationDistanceModel, optional
+        Cross-correlation of concurrent peaks with distance, fitted to
+        :func:`peak_correlations` or taken from a study. ``None`` treats the station
+        skews as independent (B-WLS precision).
+    kappa : float
+        Exponent of eq. B8.
+
+    Returns
+    -------
+    RegionalSkewModel
+
+    Raises
+    ------
+    ValueError
+        Too few stations, or a correlation matrix that is not positive definite.
+    """
+    correlation = None
+    if correlation_model is not None:
+        correlation = skew_correlation_matrix(
+            table["latitude"],
+            table["longitude"],
+            table["prl"],
+            table["yb"],
+            table["ye"],
+            table["ph"],
+            correlation_model,
+            kappa,
+        )
+    return fit_regional_skew(table["skew"], table["prl"], correlation=correlation, kappa=kappa)

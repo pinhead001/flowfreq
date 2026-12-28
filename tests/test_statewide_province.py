@@ -87,3 +87,22 @@ def test_bad_input() -> None:
         statewide.run_province("AB", stations=STATIONS, overrides={"05AE027": {}})
     with pytest.raises(ValueError, match="not in the run"):
         statewide.run_province("AB", stations=STATIONS, overrides={"08NE058": {"why": "x"}})
+
+
+def test_cli_province_offline(tmp_path: Path) -> None:
+    from click.testing import CliRunner
+
+    from flowfreq.cli import cli
+
+    out = tmp_path / "nu.csv"
+    base = ["statewide", "NU", "--cache-dir", str(tmp_path), "--out", str(out), "--offline"]
+    result = CliRunner().invoke(cli, [*base, "--province", "--reference-network"])
+    assert result.exit_code == 0, result.output
+    listed = wsc.load_stations()
+    table = pd.read_csv(out)
+    assert len(table) == ((listed["province"] == "NU") & (listed["rhbn"] == 1)).sum()
+    assert (table["status"] == "refused").all()
+    # The province options mean nothing for a state, and an unknown province is an error.
+    assert CliRunner().invoke(cli, [*base, "--reference-network"]).exit_code == 2
+    unknown = CliRunner().invoke(cli, ["statewide", "ZZ", *base[2:], "--province"])
+    assert unknown.exit_code == 1 and "no HYDAT station" in unknown.output
