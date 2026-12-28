@@ -40,6 +40,11 @@ Saved report specifications load unchanged.
   probability union (Crippen, 1978, USGS OFR 78-352, whose Merced River example it reproduces).
 - `design_flows` and `flowfreq design-hydrograph`: design flows as a stepped inflow series, CSV and JSON.
 - `freq_plot.plot_annual_peaks`: the annual peak bar chart `analyze_gage` draws (it was HydroReport's).
+- `regression.new_brunswick`: New Brunswick's 2011 regional equations (Aucoin and others): 2- to 100-year daily
+  mean floods and the mean annual flood from drainage area, with or without mean annual precipitation. Not
+  instantaneous peaks; no limits. The area-only equations refit from the report's own station tables.
+- `regression.canada.coverage()`: one row per province and territory saying whether its regional equations are
+  built, partly covered by a binational USGS study in the library, or not found.
 - `regression.british_columbia`: British Columbia's 2020 regional equations (Extreme Flood Project, Bulletin
   2020-1-RFFA): 10-, 100- and 200-year 1-, 3-, 5- and 10-day peak flows for eight ecozones and ecoprovinces from
   basin area, mean annual precipitation and median elevation. N-day mean flows, not instantaneous peaks; no limits,

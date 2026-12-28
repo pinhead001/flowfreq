@@ -5,6 +5,14 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — New Brunswick is built; the other provinces and territories are recorded as found
+Owner: "Then Sask, Quebec and border provinces, and finish up with remaining provinces and territories". New
+Brunswick's 2011 equations are built. For the rest the lead built nothing where no published equations were found
+(Saskatchewan, Quebec, Nova Scotia, Prince Edward Island, Northwest Territories, Nunavut) and did not substitute old
+or academic sets; Manitoba's and Yukon's border basins are already covered by two binational USGS studies in the
+library. `regression.canada.coverage()` records each jurisdiction, with "none" meaning none found on the date. Lives
+in: `flowfreq/regression/new_brunswick.py`, `flowfreq/regression/canada.py`, the plan.
+
 ### 2026-12-28 — British Columbia's equations are built; Alberta has none to build
 Owner: "Alberta and BC next". BC: the Extreme Flood Project's 2020 equations, as printed, with two things the lead
 chose and the output states: the flows are N-day means, not instantaneous peaks, and no limits are reported because

@@ -27,7 +27,19 @@ capacity, historic high water, and a runoff-supply bound, `q = d / (3.6 Tp)` tim
 could be built is that bound, with `d` and `Tp` given by the caller; it is an upper bound, not a T-year flood, and
 the owner has not been asked for it. A 1999 University of Calgary thesis covers the southwest only.
 
-Next: Quebec; and a common shape for the three provincial modules, which now differ in variables, in return
+New Brunswick, status 2026-12-28: built (`flowfreq.regression.new_brunswick`), from Aucoin and others (2011). Daily
+mean floods, no limits. The area-only equations refit to the printed digits from the report's own station tables.
+
+The rest, status 2026-12-28 (`flowfreq.regression.canada.coverage()` holds this as a table):
+- Quebec: no fixed equations. The province's 2025 guide has each study do its own regional analysis.
+- Saskatchewan, Nova Scotia, Prince Edward Island, Northwest Territories, Nunavut: none found. Saskatchewan's 1974
+  and 1986 provincial reports are cited in the literature but were not found online.
+- Manitoba: none province-wide. Its corner of the Lake of the Woods-Rainy River basin is in USGS SIR 2019-5012,
+  already in the library under Minnesota (region B1).
+- Yukon: basins draining to Alaska are in USGS SIR 2016-5024, already in the library under Alaska. Yukon's own 2023
+  equations (Northwest Hydraulic Consultants) are on yukon.ca, which this environment could not reach.
+
+Next: a common shape for the three provincial modules, which now differ in variables, in return
 periods, in what the flow is (instantaneous or N-day) and in what range, if any, they report.
 
 Why first: the document is downloaded (Newfoundland and Labrador regional flood frequency

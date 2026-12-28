@@ -1,5 +1,6 @@
 [
  {"id": "federal_procedures_v2_2023", "jurisdiction": "Canada", "title": "Federal Hydrologic and Hydraulic Procedures for Flood Hazard Delineation, v2.0 (NRCan, 2023)", "url": "https://publications.gc.ca/collections/collection_2024/rncan-nrcan/m45/M45-113-2023-eng.pdf"},
+ {"id": "nb_aucoin_2011_flood_frequency", "jurisdiction": "NB", "title": "Aucoin, Caissie, El-Jabi and Turkkan (2011), Flood frequency analyses for New Brunswick rivers, Can. Tech. Rep. Fish. Aquat. Sci. 2920", "url": "https://publications.gc.ca/collections/collection_2011/mpo-dfo/Fs97-6-2920-eng.pdf"},
  {"id": "nb_caissie_2021_small_basins", "jurisdiction": "NB", "title": "Caissie, Goguen and El-Jabi (2021), Can. Tech. Rep. Fish. Aquat. Sci. 3443", "url": "https://publications.gc.ca/collections/collection_2021/mpo-dfo/Fs97-6-3443-eng.pdf"},
  {"id": "bc_egbc_legislated_flood_assessments_2018", "jurisdiction": "BC", "title": "EGBC, Legislated Flood Assessments in a Changing Climate in BC, v2.1 (2018)", "url": "https://www.egbc.ca/getmedia/f5c2d7e9-26ad-4cb3-b528-940b3aaa9069/Legislated-Flood-Assessments-in-BC.pdf.aspx"},
  {"id": "bc_apegbc_flood_mapping_2017", "jurisdiction": "BC", "title": "APEGBC, Flood Mapping in BC (2017)", "url": "https://www.egbc.ca/getmedia/8748e1cf-3a80-458d-8f73-94d6460f310f/APEGBC-Guidelines-for-Flood-Mapping-in-BC.pdf.aspx"},

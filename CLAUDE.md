@@ -232,9 +232,10 @@ CI should test the supported Python matrix.
 - **`regression/`** — offline regional regression equations: `equations` (schema,
   evaluator, prediction intervals), `library` (per-state JSON, status definitions),
   `jurisdictions` (the 56 jurisdictions and their waves), `nss` (NSS equation parser),
-  `oregon` / `montana` / `nevada` (state-specific procedures), `gls` (GLS regression fitting), `nss_library` (NSS snapshots as libraries), `newfoundland`, `ontario` and `british_columbia` (the provinces' own
-  equations, libraries of their own in `data/regression/canada/`, m3/s and km2, region given by the caller; BC's are
-  N-day mean flows, not instantaneous peaks), `border` (the systematic differences
+  `oregon` / `montana` / `nevada` (state-specific procedures), `gls` (GLS regression fitting), `nss_library` (NSS snapshots as libraries), `newfoundland`, `ontario`, `british_columbia` and `new_brunswick` (the provinces' own
+  equations, libraries of their own in `data/regression/canada/`, m3/s and km2, region given by the caller; BC's and
+  New Brunswick's are daily or N-day mean flows, not instantaneous peaks), `canada` (`coverage()`: which of the
+  thirteen provinces and territories has equations here, and where), `border` (the systematic differences
   between neighboring states' equations near their border, from `tools/border_qa.py`)
 - **`streamstats.py`** — StreamStats delineation, basin characteristics, NSS estimates
 - **`transpose.py`** / **`qppq.py`** / **`donor_similarity.py`** — transposition to ungaged

@@ -69,3 +69,7 @@ quantiles at all nine New Brunswick stations by maximum likelihood (not by L-mom
   stations' drainage area, lake and wetland area and precipitation, and the Unified Ontario Flood
   Method estimate with its lower and upper limit for five return periods, m3/s.
   `flowfreq.regression.ontario` reproduces all of it.
+
+- `nb_aucoin_2011_tables_1_and_6.csv`: Aucoin and others (2011), Table 1 (station, drainage area,
+  years) joined to Table 6 (GEV location, scale and shape), 56 stations in the report's order.
+  Refitting the GEV quantiles on area reproduces the report's Table 7.
