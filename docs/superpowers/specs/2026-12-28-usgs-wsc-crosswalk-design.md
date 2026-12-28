@@ -1,6 +1,11 @@
 # USGS-WSC crosswalk for boundary gages
 
-Status: proposed 2026-12-28. Not approved; nothing is built.
+Status: approved by the owner 2026-12-28 with these answers to the open questions; nothing is built yet.
+1. A pair is listed only when both agencies' station records name the same site; the numeric rule
+   below (shared dates agreeing) is then the check on that, not a substitute for it.
+2. The two records are shown side by side. No merged record.
+3. No other gages first. The ten USGS numbers in the table that were written from memory are
+   verified against USGS before any pair ships.
 
 ## Intent
 

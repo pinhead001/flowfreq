@@ -5,6 +5,17 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — Regulated Canadian stations are refused; the crosswalk is approved; Newfoundland first
+Owner, three answers. (1) A station HYDAT flags regulated is refused by default (`allow_regulated=True` to fit
+it); this confirms the lead's choice in the entry below. (2) The USGS-WSC crosswalk design is approved: a pair is
+listed only when both agencies name the same site, the records are shown side by side with no merging, and the ten
+USGS numbers written from memory are verified first. Lives in:
+`docs/superpowers/specs/2026-12-28-usgs-wsc-crosswalk-design.md`. (3) Provincial regression equations start with
+Newfoundland and Labrador's 2014 set. Built as `flowfreq.regression.newfoundland`, with the lead's choices open to
+reversal: a library of its own beside the US state libraries, in the published units; the region is the caller's to
+give; the limits are the guide's (1.96 standard errors of estimate); Labrador defaults to the one-parameter
+equations, as the guide recommends. Lives in: `docs/superpowers/specs/2026-12-28-newfoundland-regression-design.md`.
+
 ### 2026-12-28 — A WSC station number works where a USGS number does; GEV is built
 Owner: "go" on routing, ice, water-year peaks, regulation, GEV and real-time; the crosswalk is excluded for now.
 The lead chose, without asking first, and each is open to reversal: a class of its own (`wsc.WSCGage`, with

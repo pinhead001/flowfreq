@@ -40,6 +40,9 @@ Saved report specifications load unchanged.
   probability union (Crippen, 1978, USGS OFR 78-352, whose Merced River example it reproduces).
 - `design_flows` and `flowfreq design-hydrograph`: design flows as a stepped inflow series, CSV and JSON.
 - `freq_plot.plot_annual_peaks`: the annual peak bar chart `analyze_gage` draws (it was HydroReport's).
+- `regression.newfoundland`: Newfoundland and Labrador's 2014 regional regression equations (five regions, 2- to
+  200-year floods, m3/s with cfs beside), with the guide's calibrated ranges, limits and station adjustment.
+  Reproduces the Users' Guide's two worked examples.
 - `wsc`: Water Survey of Canada gages. `WSCGage` (attributes, annual peaks, daily flows), `open_gage` (a USGS or a
   WSC gage by the number's shape), `station_info` and `require_unregulated` (HYDAT's regulation flag, from a station
   list shipped with the package), and `water_year_daily_maxima` (October-September maxima of daily flows as a peak

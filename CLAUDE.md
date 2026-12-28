@@ -230,7 +230,8 @@ CI should test the supported Python matrix.
 - **`regression/`** — offline regional regression equations: `equations` (schema,
   evaluator, prediction intervals), `library` (per-state JSON, status definitions),
   `jurisdictions` (the 56 jurisdictions and their waves), `nss` (NSS equation parser),
-  `oregon` / `montana` / `nevada` (state-specific procedures), `gls` (GLS regression fitting), `nss_library` (NSS snapshots as libraries), `border` (the systematic differences
+  `oregon` / `montana` / `nevada` (state-specific procedures), `gls` (GLS regression fitting), `nss_library` (NSS snapshots as libraries), `newfoundland` (the province's 2014
+  equations, a library of its own in `data/regression/canada/`, m3/s and km2, region given by the caller), `border` (the systematic differences
   between neighboring states' equations near their border, from `tools/border_qa.py`)
 - **`streamstats.py`** — StreamStats delineation, basin characteristics, NSS estimates
 - **`transpose.py`** / **`qppq.py`** / **`donor_similarity.py`** — transposition to ungaged

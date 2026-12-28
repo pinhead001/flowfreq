@@ -1,0 +1,819 @@
+{
+ "schema": "flowfreq canada regression 1",
+ "jurisdiction": "NL",
+ "source": {
+  "citation": "AMEC Environment & Infrastructure, 2014, Regional Flood Frequency Analysis for Newfoundland and Labrador, 2014 Update, Users' Guide: Government of Newfoundland and Labrador, Water Resources Management Division, project TP114024, December 2014.",
+  "url": "https://www.gov.nl.ca/ecc/files/waterres-reports-rffa-2014-rffa-2014-users-guide-06-05-2015.pdf",
+  "tables": "Tables 3-2 and 3-3 (coefficients), 3-4 to 3-13 (equations), 4-1 (ranges)"
+ },
+ "form": "Q = c * DA**a * X**b, Q in m3/s, DA in km2; SEE and limits in log10 units",
+ "units": {
+  "flow": "m3/s",
+  "DA": "km2",
+  "LAF": "dimensionless",
+  "LSF": "dimensionless"
+ },
+ "laf_zero_default": 50,
+ "regions": {
+  "NW": {
+   "name": "North-West Region of Newfoundland",
+   "n_stations": 15,
+   "ranges": {
+    "DA": {
+     "minimum": 12,
+     "second_lowest": 17,
+     "second_highest": 660,
+     "maximum": 2101
+    },
+    "LAF": {
+     "minimum": 5,
+     "second_lowest": 18,
+     "second_highest": 700,
+     "maximum": 1053
+    }
+   },
+   "equations": [
+    {
+     "parameters": "one",
+     "return_period": 2,
+     "c": 0.611,
+     "da_exponent": 0.875,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.778,
+     "see_log10": 0.241
+    },
+    {
+     "parameters": "one",
+     "return_period": 5,
+     "c": 0.974,
+     "da_exponent": 0.834,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.751,
+     "see_log10": 0.248
+    },
+    {
+     "parameters": "one",
+     "return_period": 10,
+     "c": 1.242,
+     "da_exponent": 0.812,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.734,
+     "see_log10": 0.253
+    },
+    {
+     "parameters": "one",
+     "return_period": 20,
+     "c": 1.519,
+     "da_exponent": 0.795,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.718,
+     "see_log10": 0.257
+    },
+    {
+     "parameters": "one",
+     "return_period": 50,
+     "c": 1.905,
+     "da_exponent": 0.775,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.699,
+     "see_log10": 0.262
+    },
+    {
+     "parameters": "one",
+     "return_period": 100,
+     "c": 2.216,
+     "da_exponent": 0.761,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.686,
+     "see_log10": 0.266
+    },
+    {
+     "parameters": "one",
+     "return_period": 200,
+     "c": 2.544,
+     "da_exponent": 0.749,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.673,
+     "see_log10": 0.27
+    },
+    {
+     "parameters": "two",
+     "return_period": 2,
+     "c": 3.959,
+     "da_exponent": 0.883,
+     "second_variable": "LAF",
+     "second_exponent": -0.408,
+     "smr": 0.952,
+     "see_log10": 0.117
+    },
+    {
+     "parameters": "two",
+     "return_period": 5,
+     "c": 6.496,
+     "da_exponent": 0.842,
+     "second_variable": "LAF",
+     "second_exponent": -0.415,
+     "smr": 0.942,
+     "see_log10": 0.125
+    },
+    {
+     "parameters": "two",
+     "return_period": 10,
+     "c": 8.416,
+     "da_exponent": 0.82,
+     "second_variable": "LAF",
+     "second_exponent": -0.418,
+     "smr": 0.934,
+     "see_log10": 0.131
+    },
+    {
+     "parameters": "two",
+     "return_period": 20,
+     "c": 10.421,
+     "da_exponent": 0.803,
+     "second_variable": "LAF",
+     "second_exponent": -0.421,
+     "smr": 0.925,
+     "see_log10": 0.138
+    },
+    {
+     "parameters": "two",
+     "return_period": 50,
+     "c": 13.256,
+     "da_exponent": 0.783,
+     "second_variable": "LAF",
+     "second_exponent": -0.424,
+     "smr": 0.915,
+     "see_log10": 0.145
+    },
+    {
+     "parameters": "two",
+     "return_period": 100,
+     "c": 15.563,
+     "da_exponent": 0.77,
+     "second_variable": "LAF",
+     "second_exponent": -0.426,
+     "smr": 0.906,
+     "see_log10": 0.151
+    },
+    {
+     "parameters": "two",
+     "return_period": 200,
+     "c": 18.024,
+     "da_exponent": 0.757,
+     "second_variable": "LAF",
+     "second_exponent": -0.428,
+     "smr": 0.898,
+     "see_log10": 0.157
+    }
+   ]
+  },
+  "NE": {
+   "name": "North-East Region of Newfoundland",
+   "n_stations": 17,
+   "ranges": {
+    "DA": {
+     "minimum": 39,
+     "second_lowest": 62,
+     "second_highest": 2207,
+     "maximum": 4447
+    },
+    "LAF": {
+     "minimum": 5,
+     "second_lowest": 12,
+     "second_highest": 601,
+     "maximum": 881
+    }
+   },
+   "equations": [
+    {
+     "parameters": "one",
+     "return_period": 2,
+     "c": 0.836,
+     "da_exponent": 0.755,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.902,
+     "see_log10": 0.161
+    },
+    {
+     "parameters": "one",
+     "return_period": 5,
+     "c": 1.271,
+     "da_exponent": 0.733,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.882,
+     "see_log10": 0.173
+    },
+    {
+     "parameters": "one",
+     "return_period": 10,
+     "c": 1.582,
+     "da_exponent": 0.722,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.87,
+     "see_log10": 0.181
+    },
+    {
+     "parameters": "one",
+     "return_period": 20,
+     "c": 1.895,
+     "da_exponent": 0.712,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.858,
+     "see_log10": 0.187
+    },
+    {
+     "parameters": "one",
+     "return_period": 50,
+     "c": 2.322,
+     "da_exponent": 0.702,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.844,
+     "see_log10": 0.195
+    },
+    {
+     "parameters": "one",
+     "return_period": 100,
+     "c": 2.658,
+     "da_exponent": 0.695,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.834,
+     "see_log10": 0.2
+    },
+    {
+     "parameters": "one",
+     "return_period": 200,
+     "c": 3.009,
+     "da_exponent": 0.688,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.824,
+     "see_log10": 0.205
+    },
+    {
+     "parameters": "two",
+     "return_period": 2,
+     "c": 2.911,
+     "da_exponent": 0.767,
+     "second_variable": "LAF",
+     "second_exponent": -0.285,
+     "smr": 0.964,
+     "see_log10": 0.102
+    },
+    {
+     "parameters": "two",
+     "return_period": 5,
+     "c": 4.746,
+     "da_exponent": 0.745,
+     "second_variable": "LAF",
+     "second_exponent": -0.302,
+     "smr": 0.954,
+     "see_log10": 0.112
+    },
+    {
+     "parameters": "two",
+     "return_period": 10,
+     "c": 6.128,
+     "da_exponent": 0.734,
+     "second_variable": "LAF",
+     "second_exponent": -0.31,
+     "smr": 0.947,
+     "see_log10": 0.119
+    },
+    {
+     "parameters": "two",
+     "return_period": 20,
+     "c": 7.568,
+     "da_exponent": 0.725,
+     "second_variable": "LAF",
+     "second_exponent": -0.317,
+     "smr": 0.94,
+     "see_log10": 0.126
+    },
+    {
+     "parameters": "two",
+     "return_period": 50,
+     "c": 9.597,
+     "da_exponent": 0.715,
+     "second_variable": "LAF",
+     "second_exponent": -0.325,
+     "smr": 0.931,
+     "see_log10": 0.134
+    },
+    {
+     "parameters": "two",
+     "return_period": 100,
+     "c": 11.243,
+     "da_exponent": 0.708,
+     "second_variable": "LAF",
+     "second_exponent": -0.33,
+     "smr": 0.925,
+     "see_log10": 0.14
+    },
+    {
+     "parameters": "two",
+     "return_period": 200,
+     "c": 12.997,
+     "da_exponent": 0.702,
+     "second_variable": "LAF",
+     "second_exponent": -0.335,
+     "smr": 0.918,
+     "see_log10": 0.145
+    }
+   ]
+  },
+  "SW": {
+   "name": "South-West Region of Newfoundland",
+   "n_stations": 11,
+   "ranges": {
+    "DA": {
+     "minimum": 37,
+     "second_lowest": 70,
+     "second_highest": 4588,
+     "maximum": 5921
+    },
+    "LSF": {
+     "minimum": 1.24,
+     "second_lowest": 1.3,
+     "second_highest": 1.92,
+     "maximum": 1.95
+    }
+   },
+   "equations": [
+    {
+     "parameters": "one",
+     "return_period": 2,
+     "c": 7.864,
+     "da_exponent": 0.497,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.495,
+     "see_log10": 0.327
+    },
+    {
+     "parameters": "one",
+     "return_period": 5,
+     "c": 10.853,
+     "da_exponent": 0.492,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.462,
+     "see_log10": 0.346
+    },
+    {
+     "parameters": "one",
+     "return_period": 10,
+     "c": 12.845,
+     "da_exponent": 0.49,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.444,
+     "see_log10": 0.356
+    },
+    {
+     "parameters": "one",
+     "return_period": 20,
+     "c": 14.762,
+     "da_exponent": 0.488,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.43,
+     "see_log10": 0.365
+    },
+    {
+     "parameters": "one",
+     "return_period": 50,
+     "c": 17.264,
+     "da_exponent": 0.485,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.415,
+     "see_log10": 0.375
+    },
+    {
+     "parameters": "one",
+     "return_period": 100,
+     "c": 19.163,
+     "da_exponent": 0.484,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.405,
+     "see_log10": 0.382
+    },
+    {
+     "parameters": "one",
+     "return_period": 200,
+     "c": 21.084,
+     "da_exponent": 0.482,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.395,
+     "see_log10": 0.388
+    },
+    {
+     "parameters": "two",
+     "return_period": 2,
+     "c": 90.931,
+     "da_exponent": 0.523,
+     "second_variable": "LSF",
+     "second_exponent": -4.825,
+     "smr": 0.887,
+     "see_log10": 0.164
+    },
+    {
+     "parameters": "two",
+     "return_period": 5,
+     "c": 141.407,
+     "da_exponent": 0.519,
+     "second_variable": "LSF",
+     "second_exponent": -5.06,
+     "smr": 0.871,
+     "see_log10": 0.179
+    },
+    {
+     "parameters": "two",
+     "return_period": 10,
+     "c": 178.118,
+     "da_exponent": 0.517,
+     "second_variable": "LSF",
+     "second_exponent": -5.183,
+     "smr": 0.863,
+     "see_log10": 0.188
+    },
+    {
+     "parameters": "two",
+     "return_period": 20,
+     "c": 215.518,
+     "da_exponent": 0.516,
+     "second_variable": "LSF",
+     "second_exponent": -5.284,
+     "smr": 0.855,
+     "see_log10": 0.195
+    },
+    {
+     "parameters": "two",
+     "return_period": 50,
+     "c": 267.085,
+     "da_exponent": 0.514,
+     "second_variable": "LSF",
+     "second_exponent": -5.399,
+     "smr": 0.846,
+     "see_log10": 0.204
+    },
+    {
+     "parameters": "two",
+     "return_period": 100,
+     "c": 308.149,
+     "da_exponent": 0.513,
+     "second_variable": "LSF",
+     "second_exponent": -5.475,
+     "smr": 0.84,
+     "see_log10": 0.21
+    },
+    {
+     "parameters": "two",
+     "return_period": 200,
+     "c": 351.24,
+     "da_exponent": 0.512,
+     "second_variable": "LSF",
+     "second_exponent": -5.544,
+     "smr": 0.835,
+     "see_log10": 0.215
+    }
+   ]
+  },
+  "SE": {
+   "name": "South-East Region of Newfoundland",
+   "n_stations": 15,
+   "ranges": {
+    "DA": {
+     "minimum": 4,
+     "second_lowest": 5,
+     "second_highest": 211,
+     "maximum": 296
+    },
+    "LAF": {
+     "minimum": 9,
+     "second_lowest": 21,
+     "second_highest": 512,
+     "maximum": 588
+    }
+   },
+   "equations": [
+    {
+     "parameters": "one",
+     "return_period": 2,
+     "c": 1.464,
+     "da_exponent": 0.762,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.901,
+     "see_log10": 0.145
+    },
+    {
+     "parameters": "one",
+     "return_period": 5,
+     "c": 1.966,
+     "da_exponent": 0.768,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.905,
+     "see_log10": 0.143
+    },
+    {
+     "parameters": "one",
+     "return_period": 10,
+     "c": 2.293,
+     "da_exponent": 0.772,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.904,
+     "see_log10": 0.144
+    },
+    {
+     "parameters": "one",
+     "return_period": 20,
+     "c": 2.604,
+     "da_exponent": 0.775,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.903,
+     "see_log10": 0.146
+    },
+    {
+     "parameters": "one",
+     "return_period": 50,
+     "c": 3.005,
+     "da_exponent": 0.778,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.9,
+     "see_log10": 0.149
+    },
+    {
+     "parameters": "one",
+     "return_period": 100,
+     "c": 3.306,
+     "da_exponent": 0.78,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.897,
+     "see_log10": 0.152
+    },
+    {
+     "parameters": "one",
+     "return_period": 200,
+     "c": 3.608,
+     "da_exponent": 0.782,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.894,
+     "see_log10": 0.155
+    },
+    {
+     "parameters": "two",
+     "return_period": 2,
+     "c": 3.82,
+     "da_exponent": 0.715,
+     "second_variable": "LAF",
+     "second_exponent": -0.18,
+     "smr": 0.938,
+     "see_log10": 0.12
+    },
+    {
+     "parameters": "two",
+     "return_period": 5,
+     "c": 5.135,
+     "da_exponent": 0.721,
+     "second_variable": "LAF",
+     "second_exponent": -0.181,
+     "smr": 0.942,
+     "see_log10": 0.117
+    },
+    {
+     "parameters": "two",
+     "return_period": 10,
+     "c": 5.993,
+     "da_exponent": 0.725,
+     "second_variable": "LAF",
+     "second_exponent": -0.181,
+     "smr": 0.941,
+     "see_log10": 0.118
+    },
+    {
+     "parameters": "two",
+     "return_period": 20,
+     "c": 6.809,
+     "da_exponent": 0.728,
+     "second_variable": "LAF",
+     "second_exponent": -0.181,
+     "smr": 0.939,
+     "see_log10": 0.121
+    },
+    {
+     "parameters": "two",
+     "return_period": 50,
+     "c": 7.861,
+     "da_exponent": 0.731,
+     "second_variable": "LAF",
+     "second_exponent": -0.181,
+     "smr": 0.936,
+     "see_log10": 0.125
+    },
+    {
+     "parameters": "two",
+     "return_period": 100,
+     "c": 8.651,
+     "da_exponent": 0.733,
+     "second_variable": "LAF",
+     "second_exponent": -0.181,
+     "smr": 0.932,
+     "see_log10": 0.128
+    },
+    {
+     "parameters": "two",
+     "return_period": 200,
+     "c": 9.443,
+     "da_exponent": 0.735,
+     "second_variable": "LAF",
+     "second_exponent": -0.181,
+     "smr": 0.929,
+     "see_log10": 0.132
+    }
+   ]
+  },
+  "LAB": {
+   "name": "Labrador",
+   "n_stations": 12,
+   "ranges": {
+    "DA": {
+     "minimum": 71,
+     "second_lowest": 76,
+     "second_highest": 8912,
+     "maximum": 15776
+    },
+    "LAF": {
+     "minimum": 18,
+     "second_lowest": 27,
+     "second_highest": 131,
+     "maximum": 226
+    }
+   },
+   "equations": [
+    {
+     "parameters": "one",
+     "return_period": 2,
+     "c": 0.495,
+     "da_exponent": 0.837,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.968,
+     "see_log10": 0.12
+    },
+    {
+     "parameters": "one",
+     "return_period": 5,
+     "c": 0.617,
+     "da_exponent": 0.838,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.965,
+     "see_log10": 0.127
+    },
+    {
+     "parameters": "one",
+     "return_period": 10,
+     "c": 0.692,
+     "da_exponent": 0.839,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.962,
+     "see_log10": 0.131
+    },
+    {
+     "parameters": "one",
+     "return_period": 20,
+     "c": 0.761,
+     "da_exponent": 0.839,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.96,
+     "see_log10": 0.135
+    },
+    {
+     "parameters": "one",
+     "return_period": 50,
+     "c": 0.847,
+     "da_exponent": 0.84,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.958,
+     "see_log10": 0.139
+    },
+    {
+     "parameters": "one",
+     "return_period": 100,
+     "c": 0.909,
+     "da_exponent": 0.84,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.956,
+     "see_log10": 0.142
+    },
+    {
+     "parameters": "one",
+     "return_period": 200,
+     "c": 0.97,
+     "da_exponent": 0.84,
+     "second_variable": null,
+     "second_exponent": null,
+     "smr": 0.954,
+     "see_log10": 0.145
+    },
+    {
+     "parameters": "two",
+     "return_period": 2,
+     "c": 0.581,
+     "da_exponent": 0.845,
+     "second_variable": "LAF",
+     "second_exponent": -0.053,
+     "smr": 0.969,
+     "see_log10": 0.125
+    },
+    {
+     "parameters": "two",
+     "return_period": 5,
+     "c": 0.685,
+     "da_exponent": 0.843,
+     "second_variable": "LAF",
+     "second_exponent": -0.034,
+     "smr": 0.965,
+     "see_log10": 0.133
+    },
+    {
+     "parameters": "two",
+     "return_period": 10,
+     "c": 0.746,
+     "da_exponent": 0.842,
+     "second_variable": "LAF",
+     "second_exponent": -0.025,
+     "smr": 0.962,
+     "see_log10": 0.138
+    },
+    {
+     "parameters": "two",
+     "return_period": 20,
+     "c": 0.8,
+     "da_exponent": 0.842,
+     "second_variable": "LAF",
+     "second_exponent": -0.017,
+     "smr": 0.96,
+     "see_log10": 0.142
+    },
+    {
+     "parameters": "two",
+     "return_period": 50,
+     "c": 0.866,
+     "da_exponent": 0.841,
+     "second_variable": "LAF",
+     "second_exponent": -0.008,
+     "smr": 0.958,
+     "see_log10": 0.147
+    },
+    {
+     "parameters": "two",
+     "return_period": 100,
+     "c": 0.914,
+     "da_exponent": 0.84,
+     "second_variable": "LAF",
+     "second_exponent": -0.002,
+     "smr": 0.956,
+     "see_log10": 0.15
+    },
+    {
+     "parameters": "two",
+     "return_period": 200,
+     "c": 0.959,
+     "da_exponent": 0.84,
+     "second_variable": "LAF",
+     "second_exponent": 0.004,
+     "smr": 0.954,
+     "see_log10": 0.153
+    }
+   ]
+  }
+ }
+}

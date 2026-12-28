@@ -5,6 +5,10 @@ soon a published number can check the work.
 
 ## 1. Provincial regression equations — Newfoundland first
 
+Status 2026-12-28: Newfoundland and Labrador is built (`flowfreq.regression.newfoundland`), steps 1 to 4 below, with
+the region caller-supplied. Not done: region polygons, and the comparison with the report's table of regression
+estimates at gauged sites (the two worked examples are the acceptance). Next province: Ontario.
+
 Why first: the document is downloaded (Newfoundland and Labrador regional flood frequency
 analysis, 2014), the equations are few, and the report prints at-site quantiles to check
 against. flowfreq already has the schema (`regression/equations.py`, per-state JSON,
