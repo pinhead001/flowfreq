@@ -5,6 +5,14 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — British Columbia's equations are built; Alberta has none to build
+Owner: "Alberta and BC next". BC: the Extreme Flood Project's 2020 equations, as printed, with two things the lead
+chose and the output states: the flows are N-day means, not instantaneous peaks, and no limits are reported because
+the source gives none. Alberta: no province-wide regression equations were found, so nothing was built; the lead did
+not substitute Alberta Transportation's runoff-supply bound without asking, since it is not a T-year flood. Open for
+the owner: build that bound or leave Alberta. Lives in: `flowfreq/regression/british_columbia.py`,
+`docs/superpowers/specs/2026-12-28-british-columbia-regression-design.md`, the plan.
+
 ### 2026-12-28 — Kootenai is listed, on its daily flows
 Owner: "yes" to listing Kootenai River at Porthill, asked as either relaxing the 90 percent peak rule or checking it
 on daily flows. The lead took the second, because it leaves the peak rule as approved: a pair both agencies name

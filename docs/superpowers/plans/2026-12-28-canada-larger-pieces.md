@@ -14,8 +14,21 @@ Flood Method (2016; Sehgal, University of Toronto), which the 2026 draft Floodin
 Modified Index Flood Method. MTO's Design Charts print only its coefficients, as an image; the equation and its
 variables came from the thesis. All eight verification stations of the thesis reproduce. The older methods
 (Modified Index Flood, Northern Ontario Hydrology Method) are charts read by eye and are superseded; they are not
-planned. Next: Alberta or Quebec, where a current published set exists; and a common shape for the two provincial
-modules once a third shows what varies.
+planned. 
+British Columbia, status 2026-12-28: built (`flowfreq.regression.british_columbia`). The plan's note that BC
+publishes only zone curves was wrong: the Extreme Flood Project's Bulletin 2020-1-RFFA has equations by ecozone
+and ecoprovince for the 10-, 100- and 200-year floods. They are N-day mean flows, not instantaneous peaks, and
+carry no limits; the module says both. The bulletin's Kitimat example reproduces.
+
+Alberta, status 2026-12-28: not built, because no province-wide regression equations were found. Alberta
+Transportation's guidelines (2006) do not use return-period floods at all: they set design flow from channel
+capacity, historic high water, and a runoff-supply bound, `q = d / (3.6 Tp)` times drainage area, with `d` and
+`Tp` read from the department's runoff depth map. Alberta's flood hazard studies fit each river on its own. What
+could be built is that bound, with `d` and `Tp` given by the caller; it is an upper bound, not a T-year flood, and
+the owner has not been asked for it. A 1999 University of Calgary thesis covers the southwest only.
+
+Next: Quebec; and a common shape for the three provincial modules, which now differ in variables, in return
+periods, in what the flow is (instantaneous or N-day) and in what range, if any, they report.
 
 Why first: the document is downloaded (Newfoundland and Labrador regional flood frequency
 analysis, 2014), the equations are few, and the report prints at-site quantiles to check

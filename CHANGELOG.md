@@ -40,6 +40,10 @@ Saved report specifications load unchanged.
   probability union (Crippen, 1978, USGS OFR 78-352, whose Merced River example it reproduces).
 - `design_flows` and `flowfreq design-hydrograph`: design flows as a stepped inflow series, CSV and JSON.
 - `freq_plot.plot_annual_peaks`: the annual peak bar chart `analyze_gage` draws (it was HydroReport's).
+- `regression.british_columbia`: British Columbia's 2020 regional equations (Extreme Flood Project, Bulletin
+  2020-1-RFFA): 10-, 100- and 200-year 1-, 3-, 5- and 10-day peak flows for eight ecozones and ecoprovinces from
+  basin area, mean annual precipitation and median elevation. N-day mean flows, not instantaneous peaks; no limits,
+  as the source gives none. Reproduces the bulletin's worked example.
 - `regression.ontario`: Ontario's Unified Ontario Flood Method (MTO, 2016): 2- to 100-year floods in the Boreal
   Shield and Mixed Wood Plains from drainage area, lake and wetland area and mean annual precipitation, with the
   method's one-standard-error range. Reproduces all eight verification stations of the source.
