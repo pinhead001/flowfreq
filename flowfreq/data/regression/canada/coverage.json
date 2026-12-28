@@ -18,7 +18,7 @@
    "where": "",
    "estimates": "",
    "source": "Alberta Transportation, Hydrotechnical Design Guidelines for Stream Crossings (2006)",
-   "note": "No province-wide regression equations found. Alberta Transportation does not design to return-period floods: channel capacity, historic high water and a runoff-supply bound from its runoff depth map. Flood hazard studies fit each river. That bound is flowfreq.alberta.runoff_supply_bound: an upper limit, not a T-year flood. A 1999 University of Calgary thesis covers the southwest and has not been read."
+   "note": "No province-wide regression equations found. Alberta Transportation does not design to return-period floods: channel capacity, historic high water and a runoff-supply bound from its runoff depth map. Flood hazard studies fit each river. That bound is flowfreq.alberta.runoff_supply_bound: an upper limit, not a T-year flood. A 1999 University of Calgary thesis (Xu) fits five regions of the southwest; it was read and not built: its linear equations give negative floods, and the province has not adopted it."
   },
   {
    "code": "SK",
@@ -99,7 +99,7 @@
    "where": "flowfreq.regression library 'AK'",
    "estimates": "annual peak flows, 8 AEPs",
    "source": "USGS SIR 2016-5024 (Alaska and conterminous basins in Canada)",
-   "note": "Covers the basins that drain to Alaska, not the Yukon River at and below Carmacks. Yukon's own 2023 equations (Northwest Hydraulic Consultants, for the Government of Yukon) exist and are not built: the report could not be read from this environment."
+   "note": "Covers the basins that drain to Alaska, not the Yukon River at and below Carmacks. Yukon's own 2023 equations (Northwest Hydraulic Consultants, for the Government of Yukon) exist and are not built: yukon.ca answers automated requests with a browser check, so the report was not obtained."
   },
   {
    "code": "NT",

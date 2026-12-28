@@ -24,8 +24,12 @@ Alberta, status 2026-12-28: no province-wide regression equations were found, so
 Transportation's guidelines (2006) do not use return-period floods: they set design flow from channel capacity,
 historic high water, and a runoff-supply bound. That bound is built (`flowfreq.alberta.runoff_supply_bound`), with
 the runoff depth given by the caller from the department's map. It is an upper bound, not a T-year flood. Alberta's
-flood hazard studies fit each river on its own. A 1999 University of Calgary thesis covers the southwest only; it is
-on prism.ucalgary.ca, which this environment could not reach.
+flood hazard studies fit each river on its own. The 1999 University of Calgary thesis for the southwest (Xu) was read
+and is not built. It fits 65 stations in five regions of 9 to 16. Its final equations are mostly linear with large
+negative intercepts, so they can give a negative flood: its own test gives -12.6 m3/s for the Castle River from one
+region's equation. It prints the same R2 (0.88) for all five mean-flood equations, its scanned text leaves the
+prairie region's exponents unreadable, and it covers only the mean annual flood and the 100-year flood. The
+province has not adopted it.
 
 New Brunswick, status 2026-12-28: built (`flowfreq.regression.new_brunswick`), from Aucoin and others (2011). Daily
 mean floods, no limits. The area-only equations refit to the printed digits from the report's own station tables.
@@ -37,7 +41,8 @@ The rest, status 2026-12-28 (`flowfreq.regression.canada.coverage()` holds this 
 - Manitoba: none province-wide. Its corner of the Lake of the Woods-Rainy River basin is in USGS SIR 2019-5012,
   already in the library under Minnesota (region B1).
 - Yukon: basins draining to Alaska are in USGS SIR 2016-5024, already in the library under Alaska. Yukon's own 2023
-  equations (Northwest Hydraulic Consultants) are on yukon.ca, which this environment could not reach.
+  equations (Northwest Hydraulic Consultants) are on yukon.ca, which is now allowed but answers automated requests
+  with a browser check. The owner can download the report by hand into `downloads/canada_ffa/`.
 
 Next: a common shape for the three provincial modules, which now differ in variables, in return
 periods, in what the flow is (instantaneous or N-day) and in what range, if any, they report.

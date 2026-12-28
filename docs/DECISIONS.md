@@ -5,6 +5,13 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — The southwest Alberta thesis is not built
+Owner: "investigate thesis", and allowed its host. Lead's finding, open to reversal: Xu (1999) is not a basis for
+equations here. Its linear equations can give negative floods (its own example does), its regions hold 9 to 16
+stations, parts of the scan are unreadable, and the province has not adopted it. Yukon's 2023 report was not obtained:
+yukon.ca refuses automated clients, and the lead did not work around that. Lives in: the plan,
+`regression.canada.coverage()`.
+
 ### 2026-12-28 — Alberta's runoff-supply bound is built
 Owner: "Build Alberta runoff supply bound and investigate thesis". Built as `flowfreq.alberta`, outside `regression`,
 because it is not a regression and not a T-year flood; its output says so. The lead chose: the runoff depth is the
