@@ -6,6 +6,13 @@
   "instantaneous_rows": 20415,
   "instantaneous_stations": 831
  },
+ "NB": {
+  "daily_rows": 3537,
+  "daily_stations": 109,
+  "fetched": "2026-12-28",
+  "instantaneous_rows": 2809,
+  "instantaneous_stations": 97
+ },
  "NL": {
   "daily_rows": 4960,
   "daily_stations": 189,

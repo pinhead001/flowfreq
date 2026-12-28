@@ -5,6 +5,17 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — A WSC station number works where a USGS number does; GEV is built
+Owner: "go" on routing, ice, water-year peaks, regulation, GEV and real-time; the crosswalk is excluded for now.
+The lead chose, without asking first, and each is open to reversal: a class of its own (`wsc.WSCGage`, with
+`open_gage` routing) in place of a switching `USGSgage`; a station HYDAT flags regulated is refused unless
+`allow_regulated=True`; GEV by maximum likelihood by default, because that reproduces the New Brunswick table
+(Caissie and others, 2021) and L-moments does not; `compare_distributions` gives a blank column, not an error,
+where a distribution has no solution. Real-time data was investigated and not built: the public service holds 30
+days. This entry ends "GEV waits" in the entry below. Lives in: `flowfreq/wsc.py`,
+`docs/superpowers/specs/2026-12-28-wsc-gage-design.md`; the plan for regression equations, basin characteristics
+and regional skew is `docs/superpowers/plans/2026-12-28-canada-larger-pieces.md`.
+
 ### 2026-12-28 — Canadian daily flows come from the same service as the peaks
 Owner. The design is approved with its proposed answers: a module of its own (`daily_sources`), HYDAT's symbol kept
 in `source_symbol` by default, partial-day values kept as published, and low flow and flow duration against BC's

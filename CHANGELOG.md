@@ -40,6 +40,16 @@ Saved report specifications load unchanged.
   probability union (Crippen, 1978, USGS OFR 78-352, whose Merced River example it reproduces).
 - `design_flows` and `flowfreq design-hydrograph`: design flows as a stepped inflow series, CSV and JSON.
 - `freq_plot.plot_annual_peaks`: the annual peak bar chart `analyze_gage` draws (it was HydroReport's).
+- `wsc`: Water Survey of Canada gages. `WSCGage` (attributes, annual peaks, daily flows), `open_gage` (a USGS or a
+  WSC gage by the number's shape), `station_info` and `require_unregulated` (HYDAT's regulation flag, from a station
+  list shipped with the package), and `water_year_daily_maxima` (October-September maxima of daily flows as a peak
+  frame). `analyze_gage` and `flowfreq ice-events` take a WSC number. `USGSgage` given one says to use `WSCGage`.
+- `ice.ice_days_from_hydat_symbols`: HYDAT's "Ice Conditions" and "Estimated" as the flags the ice tools take.
+- `alt_distributions.fit_gev`: a GEV fit, by maximum likelihood (reproduces Caissie and others' 2021 New Brunswick
+  table at nine stations) or L-moments. `compare_distributions` gains `gev` and `gev_over_bulletin17c` columns, and
+  a distribution with no solution is a blank column and a note, not an error.
+- `tests/test_daily_tools_bc_kootenay.py`: flow duration reproduces BC's Kootenay Table 9 at five stations; the
+  7-day low-flow frequency reproduces Table 8 at one of five (four strict xfails).
 - `daily_sources.HydatGeometDailyBackend` (`get_daily_backend("hydat-geomet")`): daily mean flows for Water Survey
   of Canada stations, in the frame the daily tools take, in cfs, with HYDAT's symbol in `source_symbol`. At St. Mary
   River, 11,217 of 11,320 days shared with the USGS record agree within 0.5 percent.

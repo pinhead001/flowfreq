@@ -26,6 +26,7 @@ __all__ = [
     "events_in_months",
     "winter_event_counts",
     "decade_scaled",
+    "ice_days_from_hydat_symbols",
 ]
 
 
@@ -327,6 +328,45 @@ def ice_days_from_qualifiers(daily: pd.DataFrame) -> pd.DataFrame:
             "date": pd.Series(idx.normalize(), dtype="datetime64[ns]"),
             "ice": tokens.map(lambda t: "ICE" in t).to_numpy(dtype=bool),
             "estimated": tokens.map(lambda t: "e" in t or "ESTIMATED" in t).to_numpy(dtype=bool),
+        }
+    )
+
+
+def ice_days_from_hydat_symbols(daily: pd.DataFrame) -> pd.DataFrame:
+    """Flag gauge days that HYDAT marks ice-affected or estimated.
+
+    The Water Survey of Canada counterpart of :func:`ice_days_from_qualifiers`, for the
+    ``source_symbol`` column of :class:`flowfreq.daily_sources.HydatGeometDailyBackend`'s
+    frame. ``Ice Conditions`` marks an ice day and ``Estimated`` an estimated one. HYDAT gives
+    a day one symbol, so a day is never both: an ice day is ice, whether or not its value
+    was estimated, where USGS marks an estimated ice day as both.
+
+    Parameters
+    ----------
+    daily : pd.DataFrame
+        Indexed by day, with a ``source_symbol`` column.
+
+    Returns
+    -------
+    pd.DataFrame
+        Columns ``date``, ``ice`` and ``estimated``, as :func:`ice_days_from_qualifiers`.
+
+    Raises
+    ------
+    KeyError
+        ``daily`` has no ``source_symbol`` column.
+    """
+    if "source_symbol" not in daily.columns:
+        raise KeyError("daily has no 'source_symbol' column")
+    idx = pd.DatetimeIndex(daily.index)
+    if idx.tz is not None:
+        idx = idx.tz_localize(None)
+    symbols = daily["source_symbol"].astype("object")
+    return pd.DataFrame(
+        {
+            "date": pd.Series(idx.normalize(), dtype="datetime64[ns]"),
+            "ice": (symbols == "Ice Conditions").to_numpy(dtype=bool),
+            "estimated": (symbols == "Estimated").to_numpy(dtype=bool),
         }
     )
 

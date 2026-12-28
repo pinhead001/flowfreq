@@ -3,8 +3,8 @@
 Canadian guidance accepts a Bulletin 17C fit, but local practice compares several
 distributions, and a reviewer there will ask how the Bulletin 17C curve sits beside them.
 This module fits the three-parameter lognormal (LN3) the way Environment Canada's
-Consolidated Frequency Analysis (CFA) does, and puts its quantiles next to a Bulletin 17C
-result. Nothing in flowfreq computes it unless asked, and it replaces nothing.
+Consolidated Frequency Analysis (CFA) does, and the generalized extreme value distribution
+(GEV), and puts their quantiles next to a Bulletin 17C result. Nothing in flowfreq computes it unless asked, and it replaces nothing.
 
 These fits use the measured annual peaks only: no censored years, historical periods,
 low-outlier test or regional information. A record that needs those is a Bulletin 17C record.
@@ -22,7 +22,9 @@ from typing import List, Optional, Sequence
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize_scalar
+from scipy.special import gamma as gamma_function
 from scipy.special import log_ndtr, ndtri
+from scipy.stats import genextreme
 from scipy.stats import skew as sample_skew
 
 from flowfreq.aep import match_aep, same_aep
@@ -34,8 +36,10 @@ __all__ = [
     "DEFAULT_AEPS",
     "MIN_PEAKS",
     "AltDistributionError",
+    "GEVFit",
     "LN3Fit",
     "compare_distributions",
+    "fit_gev",
     "fit_ln3",
 ]
 
@@ -46,6 +50,7 @@ DEFAULT_AEPS: tuple[float, ...] = (0.5, 0.2, 0.1, 0.04, 0.02, 0.01, 0.005, 0.002
 MIN_PEAKS = 10
 
 _METHODS = ("mle", "moments")
+_GEV_METHODS = ("mle", "lmoments")
 #: The likelihood search looks at bounds this far from the nearest peak, as multiples of the
 #: range of the peaks, on a log scale. A record with next to no skew has its maximum ever
 #: farther out, where the fit is a normal distribution in all but name; past 100 ranges that is
@@ -282,6 +287,143 @@ def fit_ln3(
     return partial
 
 
+@dataclass(frozen=True)
+class GEVFit:
+    """A generalized extreme value fit.
+
+    ``F(x) = exp(-(1 + shape (x - location) / scale) ** (-1 / shape))``, the form Caissie and
+    others (2021) and Coles (2001) write. A positive ``shape`` is a heavy upper tail with no
+    upper bound; a negative one has an upper bound; zero is the Gumbel distribution. Hosking
+    and scipy write the shape with the opposite sign.
+
+    Attributes
+    ----------
+    location, scale, shape : float
+    method : str
+        ``"mle"`` or ``"lmoments"``.
+    n : int
+    anderson_darling : float
+        Ranks fits of one record; it is not a test here.
+    quantiles : pandas.DataFrame
+        Columns ``aep, return_period, flow``.
+    """
+
+    location: float
+    scale: float
+    shape: float
+    method: str
+    n: int
+    anderson_darling: float
+    quantiles: pd.DataFrame = field(compare=False, repr=False)
+
+    def quantile(self, aep: float) -> float:
+        """Flow with annual exceedance probability ``aep``."""
+        reduced = -math.log(1.0 - _checked_aep(aep))
+        if abs(self.shape) < 1e-12:
+            return self.location - self.scale * math.log(reduced)
+        return self.location + self.scale / self.shape * (reduced**-self.shape - 1.0)
+
+
+def _gev_lmoments(x: np.ndarray) -> tuple[float, float, float]:
+    """Location, scale and shape from the first three L-moments (Hosking and Wallis, 1997)."""
+    ordered = np.sort(x)
+    n = ordered.size
+    i = np.arange(1, n + 1)
+    b0 = float(ordered.mean())
+    b1 = float(np.sum((i - 1) / (n - 1) * ordered) / n)
+    b2 = float(np.sum((i - 1) * (i - 2) / ((n - 1) * (n - 2)) * ordered) / n)
+    l1, l2, l3 = b0, 2.0 * b1 - b0, 6.0 * b2 - 6.0 * b1 + b0
+    if l2 <= 0.0:
+        raise AltDistributionError("the second L-moment is not positive: nothing to fit")
+    c = 2.0 / (3.0 + l3 / l2) - math.log(2.0) / math.log(3.0)
+    # Hosking's shape k, which is the negative of the shape reported here.
+    k = 7.8590 * c + 2.9554 * c * c
+    if abs(k) < 1e-9:
+        scale = l2 / math.log(2.0)
+        return l1 - 0.5772156649015329 * scale, scale, 0.0
+    scale = l2 * k / ((1.0 - 2.0**-k) * float(gamma_function(1.0 + k)))
+    location = l1 - scale * (1.0 - float(gamma_function(1.0 + k))) / k
+    return location, scale, -k
+
+
+def fit_gev(
+    peak_flows: Sequence[float],
+    aeps: Optional[Sequence[float]] = None,
+    *,
+    method: str = "mle",
+) -> GEVFit:
+    """Fit a generalized extreme value distribution to annual maxima.
+
+    ``method="mle"`` reproduces the GEV quantiles Caissie, Goguen and El-Jabi (2021) publish
+    for nine New Brunswick stations. ``"lmoments"`` is the method Ontario's draft guide and
+    recent Yukon studies use; on the same nine records it differs from the published values by
+    up to 13 percent at the 100-year flood.
+
+    Parameters
+    ----------
+    peak_flows : sequence of float
+        Annual maxima, at least 10, all above zero. Units are the caller's.
+    aeps : sequence of float, optional
+        Annual exceedance probabilities to report; ``DEFAULT_AEPS`` by default.
+    method : str, default "mle"
+        ``"mle"`` or ``"lmoments"``.
+
+    Returns
+    -------
+    GEVFit
+
+    Raises
+    ------
+    AltDistributionError
+        On invalid input, or when maximum likelihood does not converge.
+    """
+    if method not in _GEV_METHODS:
+        raise AltDistributionError(f"method must be one of {_GEV_METHODS}; got {method!r}")
+    x = _checked_peaks(peak_flows)
+    aep_list = [_checked_aep(a) for a in (DEFAULT_AEPS if aeps is None else aeps)]
+    if not aep_list:
+        raise AltDistributionError("at least one AEP is needed")
+
+    location, scale, shape = _gev_lmoments(x)
+    if method == "mle":
+        # scipy's shape is the negative of ours. The L-moment fit is the starting point.
+        try:
+            c, location, scale = (
+                float(v) for v in genextreme.fit(x, -shape, loc=location, scale=scale)
+            )
+        except (RuntimeError, ValueError) as exc:
+            raise AltDistributionError(f"GEV maximum likelihood failed: {exc}") from None
+        shape = -c
+        if not (math.isfinite(location) and math.isfinite(shape) and scale > 0.0):
+            raise AltDistributionError("GEV maximum likelihood did not converge")
+    probabilities = np.clip(
+        genextreme.cdf(np.sort(x), -shape, loc=location, scale=scale), 1e-12, 1 - 1e-12
+    )
+    n = x.size
+    i = np.arange(1, n + 1)
+    statistic = float(
+        -n - np.sum((2 * i - 1) * (np.log(probabilities) + np.log1p(-probabilities[::-1]))) / n
+    )
+    partial = GEVFit(
+        location=location,
+        scale=scale,
+        shape=shape,
+        method=method,
+        n=int(n),
+        anderson_darling=statistic,
+        quantiles=pd.DataFrame(),
+    )
+    table = pd.DataFrame(
+        {
+            "aep": aep_list,
+            "return_period": [1.0 / a for a in aep_list],
+            "flow": [partial.quantile(a) for a in aep_list],
+        }
+    )
+    object.__setattr__(partial, "quantiles", table)
+    return partial
+
+
 def compare_distributions(
     bulletin17c: FrequencyResults,
     peak_flows: Sequence[float],
@@ -289,7 +431,7 @@ def compare_distributions(
     *,
     method: str = "mle",
 ) -> pd.DataFrame:
-    """Three-parameter lognormal quantiles beside a Bulletin 17C result.
+    """Three-parameter lognormal and GEV quantiles beside a Bulletin 17C result.
 
     The Bulletin 17C fit is the caller's, with whatever skew, thresholds and low-outlier
     treatment it used. The lognormal is fitted to the measured peaks above zero and knows none
@@ -306,18 +448,20 @@ def compare_distributions(
         AEPs to compare; those of the Bulletin 17C result by default. Each has to be one the
         result tabulates (0.667 pairs with its 0.67).
     method : str, default "mle"
-        Passed to :func:`fit_ln3`.
+        Passed to :func:`fit_ln3`. The GEV is fitted by maximum likelihood.
 
     Returns
     -------
     pandas.DataFrame
-        Columns ``aep, bulletin17c, ln3, ln3_over_bulletin17c``. ``attrs["ln3"]`` is the
-        :class:`LN3Fit` and ``attrs["notes"]`` the list of differences in the data used.
+        Columns ``aep, bulletin17c, ln3, ln3_over_bulletin17c, gev, gev_over_bulletin17c``.
+        ``attrs["ln3"]`` and ``attrs["gev"]`` are the fits, or ``None`` where a distribution
+        had no solution: its column is then blank and ``attrs["notes"]`` says why.
+        ``attrs["notes"]`` also lists the differences in the data used.
 
     Raises
     ------
     AltDistributionError
-        When an AEP is not in the Bulletin 17C result, or the lognormal cannot be fitted.
+        When an AEP is not in the Bulletin 17C result, or the peaks are not usable at all.
     """
     tabulated = bulletin17c.quantiles
     available = [float(a) for a in tabulated["aep"]]
@@ -350,12 +494,24 @@ def compare_distributions(
     ):
         if count:
             notes.append(f"the Bulletin 17C fit has {count} {what}")
+    table = pd.DataFrame({"aep": wanted, "bulletin17c": flows})
+    fits: dict[str, object] = {"ln3": None, "gev": None}
+    for name in ("ln3", "gev"):
+        try:
+            fit: LN3Fit | GEVFit = (
+                fit_ln3(x.tolist(), wanted, method=method)
+                if name == "ln3"
+                else fit_gev(x.tolist(), wanted)
+            )
+        except AltDistributionError as exc:
+            notes.append(f"{name} was not fitted: {exc}")
+            table[name] = np.nan
+        else:
+            fits[name] = fit
+            table[name] = fit.quantiles["flow"].to_numpy()
+        table[f"{name}_over_bulletin17c"] = table[name] / table["bulletin17c"]
     for note in notes:
         logger.warning("comparison of distributions: %s", note)
-
-    fit = fit_ln3(x.tolist(), wanted, method=method)
-    table = pd.DataFrame({"aep": wanted, "bulletin17c": flows, "ln3": fit.quantiles["flow"]})
-    table["ln3_over_bulletin17c"] = table["ln3"] / table["bulletin17c"]
-    table.attrs["ln3"] = fit
+    table.attrs.update(fits)
     table.attrs["notes"] = notes
     return table

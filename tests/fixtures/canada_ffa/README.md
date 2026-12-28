@@ -47,3 +47,20 @@ HYDAT is revised quarterly. A study that used an earlier release can differ from
 GeoMet's pages overlap when a request has no `sortby`: the first fetch of Ontario returned 3626
 rows twice and left as many out. `tools/fetch_canada_peaks.py` sorts by `IDENTIFIER` and refuses
 a repeated station and year. `HydatGeometBackend` asks for one station, which fits in one page.
+
+## Added 2026-12-28 (second batch)
+
+- `bc_kootenay_2020_table_7_jun_sep_7day_low.csv`, `..._table_8_annual_7day_low.csv`,
+  `..._table_9_flow_duration.csv`: BC's Kootenay inventory, pp. 44-49, in m3/s. Low-flow columns
+  are return periods (`t200` ... `t1_01`) and the number of years; duration columns are percent
+  of time exceeded. Table 7 (June-September) has no test yet.
+- `hydat_bc_kootenay_daily_to_2017.csv.gz`: daily mean flows to 2017 at 08NB019, 08NB015,
+  08NF005, 08NE117 and 08NP002, in m3/s, as `HydatGeometDailyBackend` returned them.
+- `hydat_nb_*.csv.gz`: New Brunswick maxima, by `tools/fetch_canada_peaks.py NB`.
+- `nb_caissie_2021_table_2_gev_quantiles.csv`: the AMS-GEV rows of Caissie, Goguen and El-Jabi
+  (2021), Table 2 (p. 18), daily flows in m3/s, with each station's period from its Table 1.
+  The station numbers are matched to the report's names by me from HYDAT; the test of record
+  lengths (all nine equal the report's) is the check on that matching.
+
+What reproduces: flow duration at all five BC stations; the 7-day low flow at one; the GEV
+quantiles at all nine New Brunswick stations by maximum likelihood (not by L-moments).

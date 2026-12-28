@@ -25,8 +25,10 @@ from scipy.stats import norm
 
 from flowfreq.alt_distributions import (
     AltDistributionError,
+    GEVFit,
     LN3Fit,
     compare_distributions,
+    fit_gev,
     fit_ln3,
 )
 from flowfreq.bulletin17c import Bulletin17C
@@ -167,7 +169,18 @@ class TestCompare:
     def test_one_row_per_aep_with_named_columns(self) -> None:
         x = peaks("02KF016")
         table = compare_distributions(self._b17c(x), x, aeps=[0.5, 0.1, 0.01])
-        assert list(table.columns) == ["aep", "bulletin17c", "ln3", "ln3_over_bulletin17c"]
+        assert list(table.columns) == [
+            "aep",
+            "bulletin17c",
+            "ln3",
+            "ln3_over_bulletin17c",
+            "gev",
+            "gev_over_bulletin17c",
+        ]
+        np.testing.assert_allclose(
+            table["gev"], fit_gev(x, aeps=[0.5, 0.1, 0.01]).quantiles["flow"]
+        )
+        assert table.attrs["gev"] == fit_gev(x, aeps=[0.5, 0.1, 0.01])
         assert list(table["aep"]) == [0.5, 0.1, 0.01]
         fit = fit_ln3(x, aeps=[0.5, 0.1, 0.01])
         np.testing.assert_allclose(table["ln3"], fit.quantiles["flow"])
@@ -194,3 +207,86 @@ class TestCompare:
             table = compare_distributions(result, x, aeps=[0.01])
         assert "low outlier" in caplog.text
         assert table.attrs["notes"]
+
+    def test_a_fit_with_no_solution_is_a_blank_column_and_a_note(self) -> None:
+        # Evenly spaced peaks: the lognormal has no solution, the GEV has.
+        x = np.arange(10.0, 40.0)
+        table = compare_distributions(self._b17c(x), x, aeps=[0.5, 0.01])
+        assert table["ln3"].isna().all()
+        assert table["gev"].notna().all()
+        assert table.attrs["ln3"] is None
+        assert any("no interior maximum" in note for note in table.attrs["notes"])
+
+
+# --- GEV: Caissie, Goguen and El-Jabi (2021), Table 2 ------------------------
+
+GEV_PUBLISHED = pd.read_csv(FIXTURES / "nb_caissie_2021_table_2_gev_quantiles.csv").set_index(
+    "station"
+)
+_NB_DAILY = pd.read_csv(FIXTURES / "hydat_nb_daily_maxima.csv.gz")
+GEV_RETURN_PERIODS = (2, 5, 10, 20, 50, 100)
+GEV_COLUMNS = ("q2", "q5", "q10", "q20", "q50", "q100")
+
+
+def nb_daily_maxima(station: str) -> np.ndarray:
+    """Annual maximum daily flows over the report's period (its Table 1)."""
+    row = GEV_PUBLISHED.loc[station]
+    rows = _NB_DAILY[
+        (_NB_DAILY["station"] == station)
+        & (_NB_DAILY["year"] >= row["first_year"])
+        & (_NB_DAILY["year"] <= row["last_year"])
+    ]
+    return rows["max_daily_cms"].to_numpy()
+
+
+@pytest.mark.parametrize("station", list(GEV_PUBLISHED.index))
+def test_gev_quantiles_match_caissie_2021(station: str) -> None:
+    """Fisheries and Oceans Canada Tech. Rep. 3443: GEV on annual maximum daily flows."""
+    x = nb_daily_maxima(station)
+    fit = fit_gev(x, aeps=[1.0 / t for t in GEV_RETURN_PERIODS])
+    published = GEV_PUBLISHED.loc[station, list(GEV_COLUMNS)].to_numpy(dtype=float)
+    # Three printed digits: half a unit of the third is at most 0.5 percent.
+    np.testing.assert_allclose(fit.quantiles["flow"], published, rtol=0.005)
+
+
+def test_gev_record_lengths_are_the_reports() -> None:
+    counts = {s: len(nb_daily_maxima(s)) for s in GEV_PUBLISHED.index}
+    # Castaway Stream has 21 years, 1972-1981 and 1983-1993, as the report's Table 1 says.
+    assert counts == GEV_PUBLISHED["years"].to_dict()
+
+
+def test_gev_fit_fields_and_formula() -> None:
+    x = nb_daily_maxima("01AK006")
+    fit = fit_gev(x, aeps=[0.5, 0.01])
+    assert isinstance(fit, GEVFit)
+    assert fit.method == "mle" and fit.n == 51
+    # Caissie's equation 4, with shape positive for a heavy upper tail.
+    p = 0.99
+    expected = fit.location + fit.scale / fit.shape * ((-np.log(p)) ** -fit.shape - 1.0)
+    assert fit.quantile(0.01) == pytest.approx(expected)
+    assert fit.quantiles["flow"].is_monotonic_increasing
+    assert fit.anderson_darling > 0.0
+
+
+def test_gev_lmoments_recover_a_known_distribution() -> None:
+    # Quantiles of a GEV at the plotting positions are a sample whose L-moments are close
+    # to the distribution's; the L-moment fit has to give its parameters back.
+    from scipy.stats import genextreme
+
+    location, scale, shape = 100.0, 30.0, 0.1
+    probabilities = (np.arange(1, 2001) - 0.5) / 2000
+    x = genextreme.ppf(probabilities, -shape, loc=location, scale=scale)
+    fit = fit_gev(x, method="lmoments")
+    assert fit.method == "lmoments"
+    assert fit.location == pytest.approx(location, rel=0.01)
+    assert fit.scale == pytest.approx(scale, rel=0.02)
+    assert fit.shape == pytest.approx(shape, abs=0.01)
+
+
+def test_gev_refusals() -> None:
+    with pytest.raises(AltDistributionError, match="at least 10"):
+        fit_gev([1.0, 2.0, 3.0])
+    with pytest.raises(AltDistributionError, match="method"):
+        fit_gev(nb_daily_maxima("01AK006"), method="moments")
+    with pytest.raises(AltDistributionError, match="zero"):
+        fit_gev([0.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0])

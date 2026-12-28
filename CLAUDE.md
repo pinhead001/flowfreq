@@ -216,6 +216,9 @@ CI should test the supported Python matrix.
   in `source_symbol`)
 - **`daily_sources.py`** — daily mean flows from other agencies in `download_daily_flow`'s frame: `hydat-geomet`
   for Water Survey of Canada stations (cfs from m3/s, HYDAT's symbol in `source_symbol`, nothing dropped for it)
+- **`wsc.py`** — Water Survey of Canada gages: `WSCGage`, `open_gage` (USGS or WSC by the number's shape), HYDAT's
+  station list and regulation flag (`data/hydat_stations.csv.gz`, rebuilt by `tools/build_hydat_stations.py` from the
+  quarterly SQLite file), `require_unregulated`, `water_year_daily_maxima`
 - **`peak_codes.py`** — NWIS peak qualification codes → B17C treatment (peakfq's `siteQT`)
 - **`psf.py`** / **`psf_convert.py`** / **`watstore.py`** — PeakFQ `.psf` reader, `.psf` →
   `Bulletin17C` arguments, legacy WATSTORE peak-file reader
@@ -250,7 +253,8 @@ CI should test the supported Python matrix.
   `flowfreq design-hydrograph`
 - **`validation/method_loo.py`** — leave-one-out comparison of the ungaged-site methods on one gage network
 - **`alt_distributions.py`** — `fit_ln3` (three-parameter lognormal, maximum likelihood as Environment Canada's CFA,
-  an upper bound at negative skew) and `compare_distributions` (its quantiles beside a Bulletin 17C result). For
+  an upper bound at negative skew), `fit_gev` (maximum likelihood or L-moments; shape positive for a heavy tail) and
+  `compare_distributions` (their quantiles beside a Bulletin 17C result). For
   Canadian review; nothing computes it unless asked, and every label names the distribution
 - **`peak_extension.py`** — record extension of annual peaks from an index gage (Bulletin 17C Appendix 8: Matalas-Jacobs moments, effective record length, the MOVE line); `record_extension.py` is MOVE.1 for daily flows
 - **`naturalize.py`** — naturalization add-back of upstream diversions (caller-supplied rates, return fractions, seasons)
@@ -397,6 +401,10 @@ one-line `grep "xfail(strict=True"` finds only docstrings):
 - `tests/test_alt_distributions.py`: the lognormal fit against Ontario's published CFA parameters. 11 stations
   match to three decimals; seven whose record reproduces but whose parameters do not are strict xfails
   (`NOT_REPRODUCED`, cause not established).
+
+- `tests/test_daily_tools_bc_kootenay.py`: the 7-day low-flow frequency against BC's Kootenay Table 8. One station
+  of five matches within 1 percent; four are strict xfails (`LOW_NOT_REPRODUCED`: three where the report fitted one
+  more year than today's record has complete, one 1.04 percent off). Flow duration matches at all five.
 
 The B17B switch (#64) closed the last golden-file xfail. Cains Coulee's `skew_weighted`, 0.058
 skew units off for a long time, now matches to 6e-6 (quantiles to 0.0012%). The cause was `emafit.f:707-711`: when MGBT
