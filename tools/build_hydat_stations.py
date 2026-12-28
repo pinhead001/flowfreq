@@ -35,7 +35,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("sqlite", type=Path, help="path to Hydat.sqlite3")
     args = parser.parse_args()
-    with sqlite3.connect(f"file:{args.sqlite}?mode=ro", uri=True) as connection:
+    database = args.sqlite.resolve()
+    if not database.is_file():
+        raise SystemExit(f"{database} is not a file")
+    # A plain path, not a URI: nothing in the argument can add connection options.
+    with sqlite3.connect(database) as connection:
         stations = pd.read_sql_query(QUERY, connection)
         version = connection.execute("SELECT Version, Date FROM VERSION").fetchone()
     if stations["station"].duplicated().any():
