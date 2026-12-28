@@ -18,7 +18,7 @@
    "where": "",
    "estimates": "",
    "source": "Alberta Transportation, Hydrotechnical Design Guidelines for Stream Crossings (2006)",
-   "note": "No province-wide regression equations found. Alberta Transportation does not design to return-period floods: channel capacity, historic high water and a runoff-supply bound from its runoff depth map. Flood hazard studies fit each river."
+   "note": "No province-wide regression equations found. Alberta Transportation does not design to return-period floods: channel capacity, historic high water and a runoff-supply bound from its runoff depth map. Flood hazard studies fit each river. That bound is flowfreq.alberta.runoff_supply_bound: an upper limit, not a T-year flood. A 1999 University of Calgary thesis covers the southwest and has not been read."
   },
   {
    "code": "SK",

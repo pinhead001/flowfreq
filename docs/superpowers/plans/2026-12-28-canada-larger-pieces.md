@@ -20,12 +20,12 @@ publishes only zone curves was wrong: the Extreme Flood Project's Bulletin 2020-
 and ecoprovince for the 10-, 100- and 200-year floods. They are N-day mean flows, not instantaneous peaks, and
 carry no limits; the module says both. The bulletin's Kitimat example reproduces.
 
-Alberta, status 2026-12-28: not built, because no province-wide regression equations were found. Alberta
-Transportation's guidelines (2006) do not use return-period floods at all: they set design flow from channel
-capacity, historic high water, and a runoff-supply bound, `q = d / (3.6 Tp)` times drainage area, with `d` and
-`Tp` read from the department's runoff depth map. Alberta's flood hazard studies fit each river on its own. What
-could be built is that bound, with `d` and `Tp` given by the caller; it is an upper bound, not a T-year flood, and
-the owner has not been asked for it. A 1999 University of Calgary thesis covers the southwest only.
+Alberta, status 2026-12-28: no province-wide regression equations were found, so none are built. Alberta
+Transportation's guidelines (2006) do not use return-period floods: they set design flow from channel capacity,
+historic high water, and a runoff-supply bound. That bound is built (`flowfreq.alberta.runoff_supply_bound`), with
+the runoff depth given by the caller from the department's map. It is an upper bound, not a T-year flood. Alberta's
+flood hazard studies fit each river on its own. A 1999 University of Calgary thesis covers the southwest only; it is
+on prism.ucalgary.ca, which this environment could not reach.
 
 New Brunswick, status 2026-12-28: built (`flowfreq.regression.new_brunswick`), from Aucoin and others (2011). Daily
 mean floods, no limits. The area-only equations refit to the printed digits from the report's own station tables.

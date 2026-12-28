@@ -40,6 +40,9 @@ Saved report specifications load unchanged.
   probability union (Crippen, 1978, USGS OFR 78-352, whose Merced River example it reproduces).
 - `design_flows` and `flowfreq design-hydrograph`: design flows as a stepped inflow series, CSV and JSON.
 - `freq_plot.plot_annual_peaks`: the annual peak bar chart `analyze_gage` draws (it was HydroReport's).
+- `alberta`: Alberta Transportation's runoff-supply bound on peak flow, `q = d / (3.6 Tp)` times drainage area,
+  from a runoff depth the caller reads from the department's map; composite for a basin over several map regions,
+  and the map report's large-basin depth adjustment. An upper bound, not a T-year flood.
 - `regression.new_brunswick`: New Brunswick's 2011 regional equations (Aucoin and others): 2- to 100-year daily
   mean floods and the mean annual flood from drainage area, with or without mean annual precipitation. Not
   instantaneous peaks; no limits. The area-only equations refit from the report's own station tables.

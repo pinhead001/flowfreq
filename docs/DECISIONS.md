@@ -5,6 +5,13 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — Alberta's runoff-supply bound is built
+Owner: "Build Alberta runoff supply bound and investigate thesis". Built as `flowfreq.alberta`, outside `regression`,
+because it is not a regression and not a T-year flood; its output says so. The lead chose: the runoff depth is the
+caller's to read from the map; a basin over several map regions takes the area-weighted mean unit discharge (the
+guidelines ask for a composite without giving the rule); above 3,000 km2 is refused unless allowed. Lives in:
+`flowfreq/alberta.py`, `docs/superpowers/specs/2026-12-28-alberta-runoff-supply-design.md`.
+
 ### 2026-12-28 — New Brunswick is built; the other provinces and territories are recorded as found
 Owner: "Then Sask, Quebec and border provinces, and finish up with remaining provinces and territories". New
 Brunswick's 2011 equations are built. For the rest the lead built nothing where no published equations were found

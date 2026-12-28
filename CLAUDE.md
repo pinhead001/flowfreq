@@ -261,6 +261,8 @@ CI should test the supported Python matrix.
   an upper bound at negative skew), `fit_gev` (maximum likelihood or L-moments; shape positive for a heavy tail) and
   `compare_distributions` (their quantiles beside a Bulletin 17C result). For
   Canadian review; nothing computes it unless asked, and every label names the distribution
+- **`alberta.py`** — Alberta Transportation's runoff-supply bound on peak flow (`q = d / (3.6 Tp)` times area, the
+  depth read from the department's map by the caller). An upper bound with no probability, not a T-year flood
 - **`peak_extension.py`** — record extension of annual peaks from an index gage (Bulletin 17C Appendix 8: Matalas-Jacobs moments, effective record length, the MOVE line); `record_extension.py` is MOVE.1 for daily flows
 - **`naturalize.py`** — naturalization add-back of upstream diversions (caller-supplied rates, return fractions, seasons)
 - **`stationarity.py`** — Mann-Kendall (Hamed-Rao), Sen's slope, Spearman, Pettitt, CUSUM and Lombard screening of annual series; field significance (FDR/Walker, block bootstrap); change-point attribution (peak codes, NID dams, NLCD impervious); peaks-over-threshold count trends; `stationarity_report` (one-page figure and Markdown); mixed-population seasonality screen
