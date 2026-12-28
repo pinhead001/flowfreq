@@ -504,6 +504,21 @@ def _parse_day(ctx: click.Context, param: click.Parameter, value: str) -> str:
 @click.option("--min-years", type=int, default=10, show_default=True)
 @click.option("--through-year", type=int, default=None, help="Last water year used.")
 @click.option("--offline", is_flag=True, help="Use only saved peaks.")
+@click.option(
+    "--province",
+    is_flag=True,
+    help="STATE is a Canadian province or territory: HYDAT stations, station skew.",
+)
+@click.option(
+    "--allow-regulated",
+    is_flag=True,
+    help="With --province: fit stations HYDAT flags regulated.",
+)
+@click.option(
+    "--reference-network",
+    is_flag=True,
+    help="With --province: only Reference Hydrometric Basin Network stations.",
+)
 def statewide(
     state: str,
     cache_dir: Path,
@@ -511,27 +526,51 @@ def statewide(
     min_years: int,
     through_year: Optional[int],
     offline: bool,
+    province: bool,
+    allow_regulated: bool,
+    reference_network: bool,
 ) -> None:
     """Fit Bulletin 17C at every catalog gage of STATE and write one row per gage.
 
     A gage that cannot be fitted is a row with the reason. Peaks come from the Water
     Data API, one gage at a time; set USGS_API_KEY for a large state. Exits 1 if the
     service refuses, and the same command then resumes.
+
+    With --province, STATE is a province or territory code (BC, YT, ...): the stations
+    are HYDAT's, peaks come from Environment Canada, a regulated station is a refused
+    row, and each fit uses the station skew, since no Canadian regional skew is published.
     """
     import requests
 
-    from flowfreq.statewide import run_state
+    from flowfreq.statewide import run_province, run_state
 
+    if (allow_regulated or reference_network) and not province:
+        raise click.UsageError("--allow-regulated and --reference-network need --province")
     try:
-        run = run_state(
-            state,
-            min_years=min_years,
-            through_year=through_year,
-            cache_dir=cache_dir,
-            fetch=not offline,
-        )
+        if province:
+            run = run_province(
+                state,
+                min_years=min_years,
+                through_year=through_year,
+                cache_dir=cache_dir,
+                fetch=not offline,
+                allow_regulated=allow_regulated,
+                reference_network_only=reference_network,
+            )
+        else:
+            run = run_state(
+                state,
+                min_years=min_years,
+                through_year=through_year,
+                cache_dir=cache_dir,
+                fetch=not offline,
+            )
     except requests.RequestException as exc:
         raise click.ClickException(f"{exc}. Peaks so far are in {cache_dir}; run again to resume.")
+    except ValueError as exc:
+        if not province:
+            raise
+        raise click.ClickException(str(exc))
     if not run.rows:
         raise click.ClickException(f"no catalog gages in {state!r}")
     run.table().to_csv(out)

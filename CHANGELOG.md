@@ -31,6 +31,10 @@ Saved report specifications load unchanged.
 
 ### Added
 
+- `flowfreq statewide CODE --province`: the province-wide run from the command line, with `--reference-network`
+  and `--allow-regulated`.
+- `skew_study.station_table`, `peak_correlations` and `fit_from_table`: a constant regional skew study from a set
+  of peak records, for a region with no published skew. flowfreq ships no skew derived this way.
 - `statewide.run_province`: Bulletin 17C at every HYDAT station of a province or territory. A station HYDAT flags
   regulated is a refused row unless allowed. Fits use the station skew: no Canadian regional skew is published.
 - `flowfreq.wsc_basins`: a Water Survey of Canada station's drainage polygon from Environment Canada's basin

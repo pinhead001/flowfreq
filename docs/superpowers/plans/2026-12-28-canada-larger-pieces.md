@@ -110,6 +110,10 @@ Size: one session for the province run, two or more for the study.
 
 ## Left open
 
+Superseded 2026-12-28 by `2026-12-28-canada-remaining.md`, which plans these. Since then: the
+`statewide --province` command and the skew tool are built, and the owner decided the skew is tool only.
+
+
 - Yukon's 2023 equations: yukon.ca refuses automated clients. Needs the report downloaded by hand.
 - Basin characteristics from national grids (elevation, precipitation, land cover): needs a raster dependency and
   hosts for the grids. Until then the provincial equations take those values from the caller.

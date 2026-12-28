@@ -5,6 +5,13 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — A Canadian regional skew is a tool, not a shipped value
+Owner: "4 tool only". flowfreq ships no regional skew it derived: there is no published source to check one
+against. `skew_study.station_table`, `peak_correlations` and `fit_from_table` let a user run a study; nothing
+writes the result into the regional skew table, and Canadian fits keep the station skew unless the caller gives
+one. A trial on BC's reference network is in `docs/CANADA_PROVINCE_RUN.md`, labelled as a trial.
+Lives in: `docs/superpowers/specs/2026-12-28-province-command-and-skew-tool-design.md`.
+
 ### 2026-12-28 — Canada work is closed out: province runs, basin polygons, one door to the equations
 Owner: "Leave thesis unbuilt, finish up all Canada work and consolidate into next pr". Built: `statewide.run_province`
 (station skew, HYDAT-regulated stations refused), `wsc_basins` (ECCC's polygons, refused where the area is over
