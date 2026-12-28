@@ -40,6 +40,17 @@ Saved report specifications load unchanged.
   probability union (Crippen, 1978, USGS OFR 78-352, whose Merced River example it reproduces).
 - `design_flows` and `flowfreq design-hydrograph`: design flows as a stepped inflow series, CSV and JSON.
 - `freq_plot.plot_annual_peaks`: the annual peak bar chart `analyze_gage` draws (it was HydroReport's).
+- `peak_sources.HydatGeometBackend` (`get_backend("hydat-geomet")`): annual peaks for Water Survey of Canada
+  stations from Environment and Climate Change Canada's GeoMet API, in the same frame as the USGS backends.
+  Flows are converted from m3/s to cfs. The `water_year` column holds HYDAT's calendar year, and a `year_basis`
+  column says `"calendar"`; a frame without that column (the USGS backends) holds water years.
+  `Estimated` becomes NWIS code 2; ice-affected and partial-day peaks are kept uncoded with a warning, and a
+  `source_symbol` column carries HYDAT's symbol. `validate_peak_frame` keeps these two optional columns
+  (`PEAK_OPTIONAL_COLUMNS`) after `PEAK_COLUMNS`.
+  `daily_max_fill=True` fills years that have no instantaneous peak with the annual maximum daily mean, code 1.
+  `fetch_station` gives the name, province, location and gross and effective drainage areas. Checked against the
+  USGS record of St. Mary River at International Boundary (WSC 05AE027, USGS 05020500): of 93 peaks dated alike,
+  91 agree within 0.5 percent. Regional skew and regression equations remain US-only.
 
 ## [0.34.0] - 2026-12-19
 
