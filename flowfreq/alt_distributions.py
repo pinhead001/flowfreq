@@ -126,13 +126,13 @@ def _checked_peaks(peak_flows: Sequence[float]) -> np.ndarray:
         raise AltDistributionError("peak flows must be finite: remove missing years first")
     if np.any(x < 0.0):
         raise AltDistributionError("peak flows must not be negative")
-    if np.any(x == 0.0):
+    if np.any(x <= 0.0):  # negatives are refused above, so this is a zero
         raise AltDistributionError(
             "a zero flow cannot enter this fit; zero-flow years need Bulletin 17C"
         )
     if x.size < MIN_PEAKS:
         raise AltDistributionError(f"at least {MIN_PEAKS} peaks are needed; got {x.size}")
-    if np.ptp(x) == 0.0:
+    if not np.ptp(x) > 0.0:
         raise AltDistributionError("the peaks are identical: there is nothing to fit")
     return x
 
@@ -243,7 +243,7 @@ def fit_ln3(
     if method == "mle":
         location = _mle_bound(x, upper)
     else:
-        if skew == 0.0:
+        if not (skew < 0.0 or skew > 0.0):
             raise AltDistributionError("the sample skew is zero: the moments give no bound")
         location = _moments_bound(x, upper)
         if (upper and location <= x.max()) or (not upper and location >= x.min()):
@@ -479,10 +479,10 @@ def compare_distributions(
 
     x = np.asarray(peak_flows, dtype=float).ravel()
     notes: List[str] = []
-    n_zero = int(np.sum(x == 0.0))
+    n_zero = int(x.size - np.count_nonzero(x))
     if n_zero:
         notes.append(f"{n_zero} zero-flow years are left out of the lognormal fit")
-        x = x[x != 0.0]
+        x = x[np.nonzero(x)]
     for count, what in (
         (bulletin17c.n_low_outliers, "low outlier(s) that the lognormal fit keeps as measured"),
         (bulletin17c.n_historical, "historical peak(s) that the lognormal fit does not see"),
