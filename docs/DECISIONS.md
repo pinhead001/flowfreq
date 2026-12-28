@@ -5,6 +5,15 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — A three-parameter lognormal fit sits beside Bulletin 17C; GEV waits
+Owner. The design is approved with these answers: names as proposed; a record with low outliers or a historical
+period is fitted on its measured peaks with a warning, not refused; GEV waits for a published Canadian table to
+check it against; Gumbel and the two-parameter lognormal are left out. Built with two departures from the design,
+both the lead's and open to reversal: at negative skew the fit follows CFA and Ontario's published table (an upper
+bound, logged) where the design said refuse, and `compare_distributions` lives in `alt_distributions` and takes the
+caller's Bulletin 17C result so that the skew choice stays with the caller. Lives in: `flowfreq.alt_distributions`,
+`docs/superpowers/specs/2026-12-28-ln3-gev-comparison-design.md`.
+
 ### 2026-12-28 — Canadian peaks come straight from Environment Canada; the `hydat-geomet` design is approved
 Owner. Not through RivRetrieve, whose Canadian provider holds daily means only and needs Python 3.13. Decided:
 daily maxima fill missing years only on request (code 1); St. Mary and Milk, then Red and Souris, then the upper

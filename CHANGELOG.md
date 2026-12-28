@@ -40,6 +40,11 @@ Saved report specifications load unchanged.
   probability union (Crippen, 1978, USGS OFR 78-352, whose Merced River example it reproduces).
 - `design_flows` and `flowfreq design-hydrograph`: design flows as a stepped inflow series, CSV and JSON.
 - `freq_plot.plot_annual_peaks`: the annual peak bar chart `analyze_gage` draws (it was HydroReport's).
+- `alt_distributions.fit_ln3` and `compare_distributions`: a three-parameter lognormal fit beside a Bulletin 17C
+  result, for Canadian review. Maximum likelihood as Environment Canada's CFA does it; reproduces Ontario's published
+  parameters at 11 stations. Nothing computes it unless asked.
+- `tests/test_bulletin17b_bc_kootenay.py`: `Bulletin17B` reproduces BC's published Kootenay quantiles (2020) at 52
+  stations within 0.2 percent.
 - `peak_sources.HydatGeometBackend` (`get_backend("hydat-geomet")`): annual peaks for Water Survey of Canada
   stations from Environment and Climate Change Canada's GeoMet API, in the same frame as the USGS backends.
   Flows are converted from m3/s to cfs. The `water_year` column holds HYDAT's calendar year, and a `year_basis`

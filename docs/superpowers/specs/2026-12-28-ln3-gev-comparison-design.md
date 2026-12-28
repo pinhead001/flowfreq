@@ -1,6 +1,12 @@
 # Three-parameter lognormal and GEV fits beside Bulletin 17C
 
-Status: proposed 2026-12-28. Not approved; nothing is built.
+Status: approved by the owner 2026-12-28; the lognormal fit is built, GEV is not. Answers to the
+open questions: (1) names as proposed; (2) fit the measured peaks and warn; (3) GEV waits for a
+published Canadian table; (4) no Gumbel or two-parameter lognormal. Two things were built
+differently from the text below, and `docs/DECISIONS.md` says so: negative skew is fitted with an
+upper bound as CFA does (Ontario's published table has such fits, and three reproduce), and
+`compare_distributions` is in `alt_distributions` and takes a Bulletin 17C result. The acceptance
+set grew to 11 stations once the fixture was fetched again without overlapping pages.
 
 ## Intent
 

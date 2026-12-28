@@ -247,6 +247,9 @@ CI should test the supported Python matrix.
 - **`design_flows.py`** — design flows as a stepped inflow series for a hydraulic model (CSV and JSON);
   `flowfreq design-hydrograph`
 - **`validation/method_loo.py`** — leave-one-out comparison of the ungaged-site methods on one gage network
+- **`alt_distributions.py`** — `fit_ln3` (three-parameter lognormal, maximum likelihood as Environment Canada's CFA,
+  an upper bound at negative skew) and `compare_distributions` (its quantiles beside a Bulletin 17C result). For
+  Canadian review; nothing computes it unless asked, and every label names the distribution
 - **`peak_extension.py`** — record extension of annual peaks from an index gage (Bulletin 17C Appendix 8: Matalas-Jacobs moments, effective record length, the MOVE line); `record_extension.py` is MOVE.1 for daily flows
 - **`naturalize.py`** — naturalization add-back of upstream diversions (caller-supplied rates, return fractions, seasons)
 - **`stationarity.py`** — Mann-Kendall (Hamed-Rao), Sen's slope, Spearman, Pettitt, CUSUM and Lombard screening of annual series; field significance (FDR/Walker, block bootstrap); change-point attribution (peak codes, NID dams, NLCD impervious); peaks-over-threshold count trends; `stationarity_report` (one-page figure and Markdown); mixed-population seasonality screen
@@ -386,6 +389,10 @@ one-line `grep "xfail(strict=True"` finds only docstrings):
   inventory (2020, Table 4; HEC-SSP). 52 stations match within 0.2 percent. Six are strict
   xfails (`OUTSIDE_TOLERANCE`): the table and today's HYDAT are not the same record there
   (08NJ168's published 2-year flow is above every peak HYDAT holds).
+
+- `tests/test_alt_distributions.py`: the lognormal fit against Ontario's published CFA parameters. 11 stations
+  match to three decimals; seven whose record reproduces but whose parameters do not are strict xfails
+  (`NOT_REPRODUCED`, cause not established).
 
 The B17B switch (#64) closed the last golden-file xfail. Cains Coulee's `skew_weighted`, 0.058
 skew units off for a long time, now matches to 6e-6 (quantiles to 0.0012%). The cause was `emafit.f:707-711`: when MGBT
