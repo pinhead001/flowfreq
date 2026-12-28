@@ -1,0 +1,369 @@
+"""Drainage basins of Water Survey of Canada stations, from ECCC's basin polygons.
+
+Environment and Climate Change Canada publishes one gross drainage polygon per hydrometric
+station (the National Hydrometric Network Basin Polygons), in eleven archives, one per major
+drainage area, the first two digits of a station number. The archives are large (4 MB to
+340 MB), so none is shipped: :func:`basin` reads one the caller has downloaded, or, with
+``fetch=True``, downloads it once into ``directory``.
+
+A polygon's area is compared with HYDAT's gross drainage area. ECCC says the two may differ
+until HYDAT's areas are reviewed, so a difference over the tolerance is refused by default
+rather than passed on: the caller decides which area to believe.
+
+Only the polygon, its area and its centroid are given. Elevation, precipitation and land
+cover need national grids and are not computed here.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import logging
+import math
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, Union
+
+import numpy as np
+
+from .wsc import is_wsc_station, load_stations
+
+logger = logging.getLogger(__name__)
+
+#: Where ECCC serves the archives; ``MDA_ADP_<nn>.zip`` under it.
+BASIN_POLYGONS_URL = (
+    "https://collaboration.cmc.ec.gc.ca/cmc/hydrometrics/www/"
+    "HydrometricNetworkBasinPolygons/geojson"
+)
+#: Largest difference from HYDAT's gross area accepted without the caller's say, percent.
+AREA_TOLERANCE_PERCENT = 5.0
+_DOWNLOAD_TIMEOUT = 600.0
+# GRS 80, the ellipsoid of NAD83(CSRS).
+_A_KM = 6378.137
+_E2 = 0.00669438002290
+
+__all__ = [
+    "AREA_TOLERANCE_PERCENT",
+    "BASIN_POLYGONS_URL",
+    "Basin",
+    "BasinAreaMismatch",
+    "archive_name",
+    "basin",
+    "polygon_area_km2",
+    "read_basins",
+]
+
+Ring = np.ndarray
+Polygon = List[Ring]
+
+
+class BasinAreaMismatch(ValueError):
+    """The polygon's area and HYDAT's gross drainage area differ by more than the tolerance."""
+
+
+@dataclass(frozen=True)
+class Basin:
+    """One station's gross drainage polygon.
+
+    ``polygons`` is a list of polygons, each a list of rings (the outline first, then any
+    holes: closed basins inside it that do not contribute), each ring an array of
+    ``(longitude, latitude)`` rows in degrees. ``area_km2`` is computed here from the
+    rings; ``published_area_km2`` is the figure in ECCC's file; ``hydat_gross_km2`` is
+    HYDAT's, ``None`` where HYDAT has none.
+    """
+
+    station: str
+    name: str
+    polygons: List[Polygon]
+    area_km2: float
+    published_area_km2: Optional[float]
+    hydat_gross_km2: Optional[float]
+    centroid: Tuple[float, float]  # latitude, longitude
+    remark: str
+    version: str
+
+    @property
+    def area_difference_percent(self) -> Optional[float]:
+        """Polygon area less HYDAT's gross area, percent of HYDAT's; None without one."""
+        if self.hydat_gross_km2 is None or not self.hydat_gross_km2 > 0:
+            return None
+        return 100.0 * (self.area_km2 - self.hydat_gross_km2) / self.hydat_gross_km2
+
+
+def _authalic_q(sin_lat: Any) -> Any:
+    e = math.sqrt(_E2)
+    return (1 - _E2) * (
+        sin_lat / (1 - _E2 * sin_lat**2) - np.log((1 - e * sin_lat) / (1 + e * sin_lat)) / (2 * e)
+    )
+
+
+def _equal_area_xy(ring: Ring) -> Tuple[np.ndarray, np.ndarray]:
+    """Cylindrical equal-area coordinates on the ellipsoid, km."""
+    return (
+        _A_KM * np.radians(ring[:, 0]),
+        _A_KM * _authalic_q(np.sin(np.radians(ring[:, 1]))) / 2.0,
+    )
+
+
+def _latitude_of(y: float) -> float:
+    """Latitude, degrees, of an equal-area northing: the inverse of :func:`_equal_area_xy`."""
+    q = 2.0 * y / _A_KM
+    low, high = -1.0, 1.0
+    for _ in range(60):  # q rises with sin(latitude); bisection to machine precision
+        middle = (low + high) / 2.0
+        if float(_authalic_q(middle)) < q:
+            low = middle
+        else:
+            high = middle
+    return math.degrees(math.asin((low + high) / 2.0))
+
+
+def _ring_area_and_moment(ring: Ring) -> Tuple[float, float, float]:
+    """Signed area (km2) and its first moments about the ring's first point (km3)."""
+    x, y = _equal_area_xy(ring)
+    x0, y0 = float(x[0]), float(y[0])
+    x, y = x - x0, y - y0
+    cross = x[:-1] * y[1:] - x[1:] * y[:-1]
+    area = float(cross.sum()) / 2.0
+    return (
+        area,
+        float((cross * (x[:-1] + x[1:])).sum()) / 6.0 + area * x0,
+        float((cross * (y[:-1] + y[1:])).sum()) / 6.0 + area * y0,
+    )
+
+
+def _closed(ring: Any) -> Ring:
+    points = np.asarray(ring, dtype=float)[:, :2]
+    if points.ndim != 2 or len(points) < 3:
+        raise ValueError("a polygon ring needs at least three points")
+    if not np.array_equal(points[0], points[-1]):
+        points = np.vstack([points, points[:1]])
+    return points
+
+
+def polygon_area_km2(polygons: Sequence[Sequence[Any]]) -> float:
+    """Area on the ellipsoid of polygons given in longitude and latitude.
+
+    Parameters
+    ----------
+    polygons : sequence of polygons
+        Each polygon a sequence of rings, the outline first and holes after; each ring a
+        sequence of ``(longitude, latitude)`` in degrees. Holes are subtracted.
+
+    Returns
+    -------
+    float
+        Square kilometres. Edges are taken as straight in an equal-area projection, which
+        is exact enough for the short edges of a raster-derived outline.
+
+    Raises
+    ------
+    ValueError
+        A ring has fewer than three points.
+    """
+    total = 0.0
+    for polygon in polygons:
+        for i, ring in enumerate(polygon):
+            area = abs(_ring_area_and_moment(_closed(ring))[0])
+            total += area if i == 0 else -area
+    return total
+
+
+def _centroid(polygons: List[Polygon]) -> Tuple[float, float]:
+    """Latitude and longitude of the area's centroid, taken in the equal-area projection."""
+    area = x_moment = y_moment = 0.0
+    for polygon in polygons:
+        for i, ring in enumerate(polygon):
+            a, mx, my = _ring_area_and_moment(ring)
+            sign = (1.0 if a >= 0 else -1.0) * (1.0 if i == 0 else -1.0)
+            area += sign * a
+            x_moment += sign * mx
+            y_moment += sign * my
+    return (_latitude_of(y_moment / area), math.degrees(x_moment / area / _A_KM))
+
+
+def archive_name(station: str) -> str:
+    """The archive that holds a station's polygon, ``MDA_ADP_<nn>.zip``.
+
+    Raises
+    ------
+    ValueError
+        Not a Water Survey of Canada station number.
+    """
+    code = str(station).strip().upper()
+    if not is_wsc_station(code):
+        raise ValueError(f"{station!r} is not a Water Survey of Canada station number")
+    return f"MDA_ADP_{code[:2]}.zip"
+
+
+def _feature_lines(path: Path) -> Iterator[str]:
+    """The basin file's lines, from a ``.geojson`` or from the archive that holds one."""
+    if path.suffix.lower() == ".zip":
+        with zipfile.ZipFile(path) as archive:
+            names = [n for n in archive.namelist() if "DrainageBasin" in n]
+            if len(names) != 1:
+                raise ValueError(f"{path.name}: expected one DrainageBasin file, found {names}")
+            with archive.open(names[0]) as raw:
+                yield from io.TextIOWrapper(raw, encoding="utf-8")
+    else:
+        with open(path, encoding="utf-8") as text:
+            yield from text
+
+
+def _basin_from_feature(feature: Dict[str, Any], gross: Optional[float]) -> Basin:
+    properties, geometry = feature["properties"], feature["geometry"]
+    kind = geometry["type"]
+    if kind == "Polygon":
+        raw = [geometry["coordinates"]]
+    elif kind == "MultiPolygon":
+        raw = geometry["coordinates"]
+    else:
+        raise ValueError(f"{properties.get('StationNum')}: geometry is {kind}, not a polygon")
+    polygons = [[_closed(ring) for ring in polygon] for polygon in raw]
+    published = properties.get("Area_km2")
+    return Basin(
+        station=str(properties["StationNum"]),
+        name=str(properties.get("NameNom") or ""),
+        polygons=polygons,
+        area_km2=polygon_area_km2(polygons),
+        published_area_km2=None if published is None else float(published),
+        hydat_gross_km2=gross,
+        centroid=_centroid(polygons),
+        remark=str(properties.get("Remark") or ""),
+        version=str(properties.get("Version") or ""),
+    )
+
+
+def _hydat_gross(station: str) -> Optional[float]:
+    listed = load_stations()
+    if station not in listed.index:
+        return None
+    value = float(
+        listed["drainage_area_gross_km2"].to_numpy(dtype=float)[listed.index.get_loc(station)]
+    )
+    return value if math.isfinite(value) else None
+
+
+def read_basins(
+    path: Union[str, Path], stations: Optional[Iterable[str]] = None
+) -> Dict[str, Basin]:
+    """Read basins from one of ECCC's files.
+
+    The files hold one station per line, so a line is parsed only when it is wanted: an
+    archive of several gigabytes is read without holding it in memory.
+
+    Parameters
+    ----------
+    path : path
+        A ``..._DrainageBasin_BassinDeDrainage.geojson`` file, or the ``MDA_ADP_<nn>.zip``
+        that holds one.
+    stations : iterable of str, optional
+        Station numbers to read; default every station in the file.
+
+    Returns
+    -------
+    dict of str to Basin
+        By station number; a station not in the file is absent.
+
+    Raises
+    ------
+    FileNotFoundError
+        No such file.
+    ValueError
+        The archive does not hold exactly one basin file, or a geometry is not a polygon.
+    """
+    path = Path(path)
+    if not path.exists():
+        raise FileNotFoundError(str(path))
+    wanted = None if stations is None else {str(s).strip().upper() for s in stations}
+    found: Dict[str, Basin] = {}
+    for line in _feature_lines(path):
+        text = line.strip().rstrip(",")
+        if not text.startswith("{") or '"Feature"' not in text[:40]:
+            continue
+        if wanted is not None and not any(f'"{s}"' in text[:120] for s in wanted):
+            continue
+        feature = json.loads(text)
+        station = str(feature["properties"]["StationNum"])
+        if wanted is None or station in wanted:
+            found[station] = _basin_from_feature(feature, _hydat_gross(station))
+            if wanted is not None and len(found) == len(wanted):
+                break
+    return found
+
+
+def _download(name: str, target: Path) -> None:
+    from .waterdata import request  # the shared retry policy; never the USGS key
+
+    logger.info("Downloading %s (ECCC basin polygons)", name)
+    response = request(f"{BASIN_POLYGONS_URL}/{name}", None, _DOWNLOAD_TIMEOUT, send_api_key=False)
+    partial = target.with_suffix(".part")
+    partial.write_bytes(response.content)
+    partial.replace(target)
+
+
+def basin(
+    station: str,
+    directory: Union[str, Path],
+    *,
+    fetch: bool = False,
+    tolerance_percent: float = AREA_TOLERANCE_PERCENT,
+    allow_area_mismatch: bool = False,
+) -> Basin:
+    """A station's drainage basin from ECCC's polygons.
+
+    Parameters
+    ----------
+    station : str
+        Water Survey of Canada station number.
+    directory : path
+        Where the archives are kept: ``MDA_ADP_<nn>.zip`` as ECCC names them.
+    fetch : bool, default False
+        Download the station's archive into ``directory`` when it is not there (4 MB to
+        340 MB, once per major drainage area). Without it a missing archive is an error.
+    tolerance_percent : float, default 5
+        Largest difference between the polygon's area and HYDAT's gross drainage area.
+    allow_area_mismatch : bool, default False
+        Return the basin whatever the difference; ``area_difference_percent`` reports it.
+
+    Returns
+    -------
+    Basin
+
+    Raises
+    ------
+    ValueError
+        Not a Water Survey of Canada number.
+    FileNotFoundError
+        The archive is not in ``directory`` and ``fetch`` is false.
+    LookupError
+        ECCC's file has no polygon for the station (about 440 stations have none: canals,
+        deltas, stations that predate a dam).
+    BasinAreaMismatch
+        The areas differ by more than ``tolerance_percent`` and it was not allowed.
+    requests.RequestException
+        The download failed.
+    """
+    code = str(station).strip().upper()
+    path = Path(directory) / archive_name(code)
+    if not path.exists():
+        if not fetch:
+            raise FileNotFoundError(
+                f"{path} not found; download it from {BASIN_POLYGONS_URL}/{path.name} "
+                "or pass fetch=True"
+            )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _download(path.name, path)
+    found = read_basins(path, [code])
+    if code not in found:
+        raise LookupError(f"ECCC's basin polygons ({path.name}) have none for {code}")
+    result = found[code]
+    difference = result.area_difference_percent
+    if difference is not None and abs(difference) > tolerance_percent and not allow_area_mismatch:
+        raise BasinAreaMismatch(
+            f"{code}: polygon {result.area_km2:.1f} km2, HYDAT gross "
+            f"{result.hydat_gross_km2:.1f} km2 ({difference:+.1f} percent); pass "
+            "allow_area_mismatch=True to take the polygon anyway"
+        )
+    return result

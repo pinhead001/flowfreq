@@ -31,6 +31,12 @@ Saved report specifications load unchanged.
 
 ### Added
 
+- `statewide.run_province`: Bulletin 17C at every HYDAT station of a province or territory. A station HYDAT flags
+  regulated is a refused row unless allowed. Fits use the station skew: no Canadian regional skew is published.
+- `flowfreq.wsc_basins`: a Water Survey of Canada station's drainage polygon from Environment Canada's basin
+  polygons, with its area and centroid. The archives are downloaded by the caller or with `fetch=True`. A polygon
+  whose area is more than 5 percent from HYDAT's gross area is refused unless allowed.
+- `regression.canada.estimate(code, ...)`: the provincial equations by province code.
 - `flowfreq.record_floods`: `check` compares an estimate at 1 percent AEP or rarer with the largest recorded floods
   within 200 km on similar-sized basins. It warns and never changes an estimate. The floods are the largest peak at
   each of 18,341 catalog gages, downloaded 2026-12-28 (`load_gage_maxima`; `tools/build_record_maxima.py` rebuilds it), and

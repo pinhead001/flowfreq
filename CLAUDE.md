@@ -219,6 +219,8 @@ CI should test the supported Python matrix.
 - **`wsc.py`** — Water Survey of Canada gages: `WSCGage`, `open_gage` (USGS or WSC by the number's shape), HYDAT's
   station list and regulation flag (`data/hydat_stations.csv.gz`, rebuilt by `tools/build_hydat_stations.py` from the
   quarterly SQLite file), `require_unregulated`, `water_year_daily_maxima`
+- **`wsc_basins.py`** — a WSC station's drainage polygon from ECCC's basin polygons (archives not shipped; `basin`,
+  `read_basins`), its area and centroid; refused where the area is over 5 percent from HYDAT's gross area
 - **`crosswalk.py`** — USGS-WSC boundary pairs (`data/usgs_wsc_crosswalk.csv`, eleven pairs, each with its shared-peak
   or shared-day counts; `tools/build_crosswalk.py` rechecks them) and `paired_peaks`, the two records side by side, never merged
 - **`peak_codes.py`** — NWIS peak qualification codes → B17C treatment (peakfq's `siteQT`)
@@ -235,7 +237,7 @@ CI should test the supported Python matrix.
   `oregon` / `montana` / `nevada` (state-specific procedures), `gls` (GLS regression fitting), `nss_library` (NSS snapshots as libraries), `newfoundland`, `ontario`, `british_columbia` and `new_brunswick` (the provinces' own
   equations, libraries of their own in `data/regression/canada/`, m3/s and km2, region given by the caller; BC's and
   New Brunswick's are daily or N-day mean flows, not instantaneous peaks), `canada` (`coverage()`: which of the
-  thirteen provinces and territories has equations here, and where), `border` (the systematic differences
+  thirteen provinces and territories has equations here, and where; `estimate(code, ...)` reaches them by code), `border` (the systematic differences
   between neighboring states' equations near their border, from `tools/border_qa.py`)
 - **`streamstats.py`** — StreamStats delineation, basin characteristics, NSS estimates
 - **`transpose.py`** / **`qppq.py`** / **`donor_similarity.py`** — transposition to ungaged
@@ -251,7 +253,7 @@ CI should test the supported Python matrix.
 - **`aep.py`** — `same_aep` / `match_aep`: pairing AEPs that two sources write differently (0.67 in a Bulletin 17C fit, 0.667 in a regression report). Anything that pairs AEPs from two sources goes through it, never `==` or a `1e-9` tolerance
 - **`ungaged.py`** — `estimate_at_site` / `estimate_from_characteristics` / `assemble`: the regional regression at a site, with region selection, overlap rules, cautions and provenance
 - **`statewide.py`** — Bulletin 17C at every catalog gage of a state (`run_state`, a refusal is a row with its
-  reason) and `compare_with_published`; `flowfreq statewide`
+  reason), `run_province` for a province's HYDAT stations (station skew, regulated stations refused) and `compare_with_published`; `flowfreq statewide`
 - **`record_floods.py`** — a flood estimate against the largest recorded floods nearby: WSP 1887 Table 1
   (`data/record_floods.csv`) and every catalog gage's largest peak (`data/gage_peak_maxima.csv.gz`, rebuilt
   yearly by `tools/build_record_maxima.py`); warns, never corrects, and "not compared" is not a pass

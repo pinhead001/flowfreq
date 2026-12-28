@@ -5,6 +5,20 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — Canada work is closed out: province runs, basin polygons, one door to the equations
+Owner: "Leave thesis unbuilt, finish up all Canada work and consolidate into next pr". Built: `statewide.run_province`
+(station skew, HYDAT-regulated stations refused), `wsc_basins` (ECCC's polygons, refused where the area is over
+5 percent from HYDAT's), `regression.canada.estimate`. Lead's choices, open to reversal: the 5 percent tolerance;
+no grid characteristics; no regional skew. What stays open is in the plan under "Left open".
+Lives in: `docs/superpowers/specs/2026-12-28-canada-province-run-and-basins-design.md`.
+
+### 2026-12-28 — The southwest Alberta thesis is not built (owner agreed)
+Owner: "investigate thesis", and allowed its host. Lead's finding, open to reversal: Xu (1999) is not a basis for
+equations here. Its linear equations can give negative floods (its own example does), its regions hold 9 to 16
+stations, parts of the scan are unreadable, and the province has not adopted it. Yukon's 2023 report was not obtained:
+yukon.ca refuses automated clients, and the lead did not work around that. Lives in: the plan,
+`regression.canada.coverage()`.
+
 ### 2026-12-28 — Alberta's runoff-supply bound is built
 Owner: "Build Alberta runoff supply bound and investigate thesis". Built as `flowfreq.alberta`, outside `regression`,
 because it is not a regression and not a T-year flood; its output says so. The lead chose: the runoff depth is the
