@@ -6,10 +6,12 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 that reverses an earlier one names it.
 
 ### 2026-12-28 — Canadian peaks come straight from Environment Canada; the `hydat-geomet` design is approved
-Owner. Not through RivRetrieve, whose Canadian provider holds daily means only and needs Python 3.13. The design's
-five proposed answers stand: daily maxima fill missing years only on request (code 1); the `water_year` column
-holds HYDAT's calendar year and the frame says so; ice-affected peaks are kept uncoded with a warning; St. Mary and
-Milk, then Red and Souris, come first in the crosswalk design; no bulk HYDAT file yet. Lives in:
+Owner. Not through RivRetrieve, whose Canadian provider holds daily means only and needs Python 3.13. Decided:
+daily maxima fill missing years only on request (code 1); St. Mary and Milk, then Red and Souris, then the upper
+Columbia, come first in the crosswalk design; no bulk HYDAT file yet. **Not decided:** how the year is labelled and
+how ice-affected peaks are treated. The backend was built on the design's proposals for both (calendar year in
+`water_year` with `attrs["year_basis"]`; ice-affected peaks kept uncoded with a warning) before the owner had
+answered them, and either may change. Lives in:
 `flowfreq.peak_sources.HydatGeometBackend`, `docs/superpowers/specs/2026-12-28-hydat-geomet-backend-design.md`.
 
 ### 2026-12-22 — The designs of 2026-12-16 are approved and built in a set order

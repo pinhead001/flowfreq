@@ -1,7 +1,7 @@
 # `hydat-geomet`: annual peaks for Canadian gages from Environment Canada
 
-Approved by the owner 2026-12-28, each open question with its proposed answer (`docs/DECISIONS.md`). Built the same
-day: `flowfreq.peak_sources.HydatGeometBackend`, `tests/test_hydat_geomet_backend.py`.
+Approved by the owner 2026-12-28, with questions 1, 4 and 5 answered and 2 and 3 still open (`docs/DECISIONS.md`).
+Built the same day on the proposals for 2 and 3, which may change: `flowfreq.peak_sources.HydatGeometBackend`, `tests/test_hydat_geomet_backend.py`.
 
 ## Intent
 
@@ -91,6 +91,6 @@ both on 2026-12-28 (fixtures from those responses; one live test, marked like th
 3. **Ice-affected peaks.** Proposed: keep, uncoded, with a warning. The other choice is to treat them as estimates
    (code `"2"`).
 4. **First basins for the crosswalk design that follows.** Proposed: St. Mary and Milk (Montana, where StreamStats
-   already warns at the border), then Red and Souris.
+   already warns at the border), then Red and Souris. The owner added the upper Columbia.
 5. **Bulk HYDAT.** Proposed: not now. It is 280 MB and quarterly; add it when regulation flags or statewide-style
    runs over many Canadian gages are wanted.
