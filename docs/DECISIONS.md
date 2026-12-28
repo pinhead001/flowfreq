@@ -5,6 +5,11 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — The recorded-floods check runs through today
+Owner. Each catalog gage's largest peak is added to WSP 1887's table, which stops in 1974, and rebuilt about once a
+year. Lives in: `flowfreq.record_floods.load_floods`, `tools/build_record_maxima.py`. Source:
+`docs/superpowers/specs/2026-12-28-record-floods-current-design.md`.
+
 ### 2026-12-24 — Check estimates against recorded floods, not envelope curves
 Owner. WSP 1887 prints no curve coefficients, so its Table 1 is used by distance and drainage area. Lives in:
 `flowfreq.record_floods.check`. Source: `docs/superpowers/specs/2026-12-24-record-flood-check-design.md`.

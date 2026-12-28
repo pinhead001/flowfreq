@@ -1,4 +1,4 @@
-"""The recorded-floods check, and WSP 1887's Table 1 behind it."""
+"""The recorded-floods check, and the two tables behind it."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import pytest
 
 from flowfreq import record_floods as rf
 from flowfreq.catalog import load_catalog
+from flowfreq.peak_codes import parse_codes
 
 TABLE = rf.load_record_floods()
 
@@ -90,7 +91,7 @@ def test_the_largest_peak_per_square_mile_is_scaled_to_the_site():
     assert result.ratios == {0.01: pytest.approx(14 / 15), 0.002: pytest.approx(16 / 15)}
     assert list(result.sites.id) == ["A 1", "A 2", "A 3"]  # nearest first, the far one left out
     assert len(result.cautions) == 1
-    assert "0.2 percent" in result.cautions[0] and "1974" in result.cautions[0]
+    assert "0.2 percent" in result.cautions[0] and "TWO (1950)" in result.cautions[0]
 
 
 def test_a_flood_listed_twice_counts_once():
@@ -106,15 +107,61 @@ def test_too_few_sites_is_not_a_pass():
     assert len(rf.check({0.01: 1}, 40, -100, 100, min_sites=4, table=_table()).ratios) == 0
 
 
-def test_a_place_the_report_does_not_cover_is_not_compared():
-    assert not rf.check({0.01: 1000}, 61.2, -149.9, 100).compared
+def test_a_place_with_no_gages_is_not_compared():
+    assert not rf.check({0.01: 1000}, 30.0, -50.0, 100).compared
 
 
 def test_a_real_site():
-    """Big Sandy at Bruceton: its own 1897 flood is among those compared."""
+    """Big Sandy at Bruceton: its 1897 flood, the largest in WSP 1887, was passed in 2010."""
     result = rf.check({0.01: 27000, 0.002: 1e6}, 36.0407, -88.2284, 205)
-    assert result.compared and result.sites.id.iloc[0] == "TN 16"
+    own = result.sites[result.sites.site_no == "03606500"].iloc[0]
+    assert (own.peak_cfs, own.date) == (30000, "2010-05-02")
     assert result.ratios[0.01] < 1 < result.ratios[0.002]
+    assert rf.load_gage_maxima_meta()["built"] in result.cautions[0]
+
+
+FLOODS = rf.load_floods()
+
+
+def test_the_floods_do_not_stop_in_1974():
+    assert (FLOODS.date > "1975").sum() > 5000
+    assert not FLOODS[FLOODS.site_no != ""].duplicated("site_no").any()
+    assert (FLOODS.peak_cfs > 0).all()
+
+
+def test_the_larger_source_is_used_at_a_gage_in_both():
+    rows = FLOODS.set_index("site_no")
+    # Bijou Creek's 1965 flood is not in the peak file.
+    bijou = rows.loc["06759000"]
+    assert (bijou.peak_cfs, bijou.source) == (466000, rf.TABLE_1)
+    maxima = rf.load_gage_maxima().set_index("site_no")
+    catalog = load_catalog().set_index("site_no").drainage_area_sqmi
+    usable = catalog.index[catalog >= rf.MIN_AREA_SQMI]
+    both = rows.index.intersection(maxima.index[maxima.peak_cfs > 0]).intersection(usable)
+    assert len(both) > 15000
+    assert (rows.peak_cfs[both] >= maxima.peak_cfs[both]).all()
+
+
+def test_a_tiny_or_mistaken_drainage_area_is_not_used():
+    """Wild Rice River at Hendrum is 0.06 square miles in the USGS record, with 10,600 ft3/s."""
+    assert FLOODS[FLOODS.source == rf.PEAK_FILE].drainage_area_sqmi.min() >= rf.MIN_AREA_SQMI
+    assert "05064000" not in set(FLOODS.site_no)
+
+
+def test_a_flood_the_peak_file_has_revised_is_at_the_revised_size():
+    """Conecuh River at Andalusia, 1929-03-15: printed 154,000, now 92,000."""
+    row = FLOODS[FLOODS.site_no == "02372500"].iloc[0]
+    assert (row.peak_cfs, row.source) == (92000, rf.PEAK_FILE)
+    assert TABLE[TABLE.site_no == "02372500"].peak_cfs.iloc[0] == 154000
+
+
+def test_no_maximum_rests_on_a_peak_that_does_not_count():
+    maxima = rf.load_gage_maxima()
+    assert not maxima.codes.map(lambda c: bool(parse_codes(c) & rf.EXCLUDED_CODES)).any()
+    known = maxima[maxima.peak_cfs.notna()]
+    assert (known.years >= 1).all()
+    assert (known.years <= known.last_water_year - known.first_water_year + 1).all()
+    assert len(known) == rf.load_gage_maxima_meta()["gages"] > 18000
 
 
 @pytest.mark.parametrize(

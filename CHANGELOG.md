@@ -32,8 +32,9 @@ Saved report specifications load unchanged.
 ### Added
 
 - `flowfreq.record_floods`: `check` compares an estimate at 1 percent AEP or rarer with the largest recorded floods
-  nearby on similar-sized basins, and `load_record_floods` gives the 883 floods of USGS Water-Supply Paper 1887's
-  Table 1. It warns and never changes an estimate (`docs/RECORD_FLOODS.md`).
+  within 200 km on similar-sized basins. It warns and never changes an estimate. The floods are the largest peak at
+  each of 18,341 catalog gages, downloaded 2026-12-28 (`load_gage_maxima`; `tools/build_record_maxima.py` rebuilds it), and
+  the 883 floods of USGS Water-Supply Paper 1887's Table 1 (`load_record_floods`). See `docs/RECORD_FLOODS.md`.
 - `validation.method_loo`: `compare_methods` and `summarize` score the regression, the area ratio, the
   regression-weighted transfer and the variance blend on one gage network, each gage left out in turn.
   Washington's result is in `docs/METHOD_LOO_WA.md`.
