@@ -17,7 +17,7 @@ import pandas as pd
 import requests
 
 from flowfreq.core import normalize_site_no
-from flowfreq.peak_sources import DEFAULT_BACKEND
+from flowfreq.peak_sources import _WSC_STATION, DEFAULT_BACKEND
 
 logger = logging.getLogger(__name__)
 
@@ -275,6 +275,11 @@ class USGSgage:
 
     def __init__(self, site_no: str):
         self._site_no = normalize_site_no(site_no)
+        if _WSC_STATION.fullmatch(self._site_no.upper()):
+            raise ValueError(
+                f"{self._site_no} is a Water Survey of Canada station number; use "
+                "flowfreq.wsc.WSCGage, or flowfreq.wsc.open_gage to route by number"
+            )
         self._site_name: Optional[str] = None
         self._drainage_area: Optional[float] = None
         self._daily_data: Optional[pd.DataFrame] = None

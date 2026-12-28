@@ -204,3 +204,33 @@ def test_gauge_failure_names_the_gauge_and_writes_nothing(monkeypatch, tmp_path)
     assert res.exit_code != 0
     assert "01234567" in res.output
     assert not out.exists()
+
+
+def test_a_wsc_station_is_read_from_hydat(monkeypatch, tmp_path):
+    # The same ice days as the USGS case, written the way HYDAT writes them.
+    def hydat_daily(self, site, start=None, end=None):
+        usgs = _daily(site)
+        symbols = usgs["qualification_code"].map({"A": "", "A:ICE": "Ice Conditions"})
+        return pd.DataFrame({"flow_cfs": 10.0, "source_symbol": symbols}, index=usgs.index)
+
+    def no_usgs(site, **kwargs):
+        raise AssertionError("a WSC station must not go to the USGS service")
+
+    monkeypatch.setattr("flowfreq.ghcn.fetch_ghcn_daily", lambda *a, **k: _air())
+    monkeypatch.setattr("flowfreq.waterdata.download_daily", no_usgs)
+    monkeypatch.setattr("flowfreq.daily_sources.HydatGeometDailyBackend.fetch_daily", hydat_daily)
+    args = [a if a != "01234567" else "05AE027" for a in ARGS]
+    res = CliRunner().invoke(cli, args + ["--out", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+    ev = pd.read_csv(tmp_path / "gauge_ice_events.csv", dtype={"site": str})
+    row = ev.iloc[0]
+    assert (row["site"], row["start"], row["end"], row["n_days"]) == (
+        "05AE027",
+        "2020-01-06",
+        "2020-01-08",
+        3,
+    )
+    daily = pd.read_csv(tmp_path / "daily_05AE027.csv")
+    assert list(daily.columns) == ["date", "flow_cfs", "source_symbol"]
+    run = json.loads((tmp_path / "ice_events_run.json").read_text())
+    assert run["gauges"]["05AE027"] == {"daily_rows": 20, "ice_days": 5}

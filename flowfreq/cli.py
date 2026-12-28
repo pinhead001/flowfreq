@@ -606,7 +606,13 @@ def design_hydrograph(
 
 
 @cli.command("ice-events")
-@click.option("--gauge", "gauges", multiple=True, required=True, help="USGS site number (repeat).")
+@click.option(
+    "--gauge",
+    "gauges",
+    multiple=True,
+    required=True,
+    help="USGS site number, or a Water Survey of Canada station number (repeat).",
+)
 @click.option(
     "--air-station", required=True, help="NCEI air-temperature station, e.g. USC00123456."
 )
@@ -671,7 +677,8 @@ def ice_events(
     import requests
 
     import flowfreq
-    from flowfreq import ghcn, ice, waterdata
+    from flowfreq import ghcn, ice, waterdata, wsc
+    from flowfreq.daily_sources import HydatGeometDailyBackend
 
     try:
         reversed_dates = pd.Timestamp(start) > pd.Timestamp(end)
@@ -695,9 +702,13 @@ def ice_events(
     dailies: Dict[str, "pd.DataFrame"] = {}
     for site in gauges:
         try:
-            dailies[site] = waterdata.download_daily(
-                site, start_date=start, end_date=end, keep_null=True
-            )
+            if wsc.is_wsc_station(site):
+                # HYDAT, for a Water Survey of Canada station. Days with no value are absent.
+                dailies[site] = HydatGeometDailyBackend().fetch_daily(site, start, end)
+            else:
+                dailies[site] = waterdata.download_daily(
+                    site, start_date=start, end_date=end, keep_null=True
+                )
         except (requests.RequestException, ValueError, LookupError) as exc:
             raise click.ClickException(f"gauge {site}: {exc}") from exc
 
@@ -708,7 +719,10 @@ def ice_events(
     qaqc_rows: List["pd.DataFrame"] = []
     per_gauge: Dict[str, Dict[str, int]] = {}
     for site, daily in dailies.items():
-        flagged = ice.ice_days_from_qualifiers(daily)
+        hydat = "source_symbol" in daily.columns
+        flagged = (
+            ice.ice_days_from_hydat_symbols(daily) if hydat else ice.ice_days_from_qualifiers(daily)
+        )
         gauge_ice = pd.Series(flagged["ice"].to_numpy(), index=pd.DatetimeIndex(flagged["date"]))
         gauge_ice = gauge_ice[~gauge_ice.index.duplicated(keep="last")]
         has_record = pd.Series(True, index=gauge_ice.index).reindex(air.index, fill_value=False)
@@ -716,7 +730,7 @@ def ice_events(
         day_ice = gauge_ice.reindex(air.index).fillna(False).astype(bool)
         recorded = in_months & has_record.to_numpy(dtype=bool)
 
-        flow = daily[["flow_cfs", "qualification_code"]].copy()
+        flow = daily[["flow_cfs", "source_symbol" if hydat else "qualification_code"]].copy()
         flow.index = pd.DatetimeIndex(flagged["date"]).strftime("%Y-%m-%d")
         flow.index.name = "date"
         flow.to_csv(out_dir / f"daily_{site}.csv")

@@ -44,6 +44,45 @@ Saved report specifications load unchanged.
   probability union (Crippen, 1978, USGS OFR 78-352, whose Merced River example it reproduces).
 - `design_flows` and `flowfreq design-hydrograph`: design flows as a stepped inflow series, CSV and JSON.
 - `freq_plot.plot_annual_peaks`: the annual peak bar chart `analyze_gage` draws (it was HydroReport's).
+- `alberta`: Alberta Transportation's runoff-supply bound on peak flow, `q = d / (3.6 Tp)` times drainage area,
+  from a runoff depth the caller reads from the department's map; composite for a basin over several map regions,
+  and the map report's large-basin depth adjustment. An upper bound, not a T-year flood.
+- `regression.new_brunswick`: New Brunswick's 2011 regional equations (Aucoin and others): 2- to 100-year daily
+  mean floods and the mean annual flood from drainage area, with or without mean annual precipitation. Not
+  instantaneous peaks; no limits. The area-only equations refit from the report's own station tables.
+- `regression.canada.coverage()`: one row per province and territory saying whether its regional equations are
+  built, partly covered by a binational USGS study in the library, or not found.
+- `regression.british_columbia`: British Columbia's 2020 regional equations (Extreme Flood Project, Bulletin
+  2020-1-RFFA): 10-, 100- and 200-year 1-, 3-, 5- and 10-day peak flows for eight ecozones and ecoprovinces from
+  basin area, mean annual precipitation and median elevation. N-day mean flows, not instantaneous peaks; no limits,
+  as the source gives none. Reproduces the bulletin's worked example.
+- `regression.ontario`: Ontario's Unified Ontario Flood Method (MTO, 2016): 2- to 100-year floods in the Boreal
+  Shield and Mixed Wood Plains from drainage area, lake and wetland area and mean annual precipitation, with the
+  method's one-standard-error range. Reproduces all eight verification stations of the source.
+- `crosswalk`: boundary gages published by both the USGS and the Water Survey of Canada. `wsc_for` / `usgs_for`
+  give a gage's partner from a checked list of eleven pairs (ten on their peaks, one on its daily flows); `paired_peaks` puts the two peak records side by side,
+  event by event, with both the water year and the calendar year and no merging.
+- `regression.newfoundland`: Newfoundland and Labrador's 2014 regional regression equations (five regions, 2- to
+  200-year floods, m3/s with cfs beside), with the guide's calibrated ranges, limits and station adjustment.
+  Reproduces the Users' Guide's two worked examples.
+- `wsc`: Water Survey of Canada gages. `WSCGage` (attributes, annual peaks, daily flows), `open_gage` (a USGS or a
+  WSC gage by the number's shape), `station_info` and `require_unregulated` (HYDAT's regulation flag, from a station
+  list shipped with the package), and `water_year_daily_maxima` (October-September maxima of daily flows as a peak
+  frame). `analyze_gage` and `flowfreq ice-events` take a WSC number. `USGSgage` given one says to use `WSCGage`.
+- `ice.ice_days_from_hydat_symbols`: HYDAT's "Ice Conditions" and "Estimated" as the flags the ice tools take.
+- `alt_distributions.fit_gev`: a GEV fit, by maximum likelihood (reproduces Caissie and others' 2021 New Brunswick
+  table at nine stations) or L-moments. `compare_distributions` gains `gev` and `gev_over_bulletin17c` columns, and
+  a distribution with no solution is a blank column and a note, not an error.
+- `tests/test_daily_tools_bc_kootenay.py`: flow duration reproduces BC's Kootenay Table 9 at five stations; the
+  7-day low-flow frequency reproduces Table 8 at one of five (four strict xfails).
+- `daily_sources.HydatGeometDailyBackend` (`get_daily_backend("hydat-geomet")`): daily mean flows for Water Survey
+  of Canada stations, in the frame the daily tools take, in cfs, with HYDAT's symbol in `source_symbol`. At St. Mary
+  River, 11,217 of 11,320 days shared with the USGS record agree within 0.5 percent.
+- `alt_distributions.fit_ln3` and `compare_distributions`: a three-parameter lognormal fit beside a Bulletin 17C
+  result, for Canadian review. Maximum likelihood as Environment Canada's CFA does it; reproduces Ontario's published
+  parameters at 11 stations. Nothing computes it unless asked.
+- `tests/test_bulletin17b_bc_kootenay.py`: `Bulletin17B` reproduces BC's published Kootenay quantiles (2020) at 52
+  stations within 0.2 percent.
 - `peak_sources.HydatGeometBackend` (`get_backend("hydat-geomet")`): annual peaks for Water Survey of Canada
   stations from Environment and Climate Change Canada's GeoMet API, in the same frame as the USGS backends.
   Flows are converted from m3/s to cfs. The `water_year` column holds HYDAT's calendar year, and a `year_basis`

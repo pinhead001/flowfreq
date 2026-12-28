@@ -1,0 +1,57 @@
+station,name,drainage_area_km2,n_years,gev_location,gev_scale,gev_shape
+01AD002,Saint John River at Fort Kent,14700.0,79,2092.0,620.0,-0.168
+01AD003,Saint Francis River at outlet of Glasier Lake,1350.0,57,173.0,62.7,0.008
+01AF002,Saint John River at Grand Falls (Reg),21900.0,77,2853.0,967.0,-0.167
+01AF003,Green River near Rivière-Verte (Reg),1150.0,30,192.0,76.3,-0.079
+01AG002,Limestone River at Four Falls,199.0,26,30.8,7.37,0.079
+01AG003,Aroostook River near Tinker (Reg),6060.0,33,856.0,250.0,-0.159
+01AH005,Mamozekel River near Campbell River,230.0,18,35.4,12.5,0.051
+01AJ001,Saint John River near East Florenceville (Reg),34200.0,43,4115.0,1791.0,-0.228
+01AJ003,Meduxnekeag River near Belleville,1210.0,40,209.0,74.6,0.008
+01AJ004,Big Presque Isle Stream at Tracey Mills,484.0,40,81.9,26.9,0.175
+01AJ010,Becaguimec Stream at Coldstream,350.0,34,69.9,26.2,0.082
+01AJ011,Cold Stream at Coldstream,156.0,20,29.5,12.2,0.156
+01AK001,Shogomoc Stream near Trans Canada Highway,234.0,86,32.4,10.8,0.031
+01AK004,Saint John River below Mactaquac (Reg),39900.0,28,5298.0,1468.0,0.045
+01AK005,Middle Branch Nashwaaksis Stream near Royal Road,26.9,28,5.39,1.82,0.244
+01AK007,Nackawic River near Temperance Vale,240.0,40,45.6,14.5,0.133
+01AK008,Eel River near Scott Siding,531.0,20,63.7,19.5,-0.202
+01AL002,Nashwaak River at Durham Bridge,1450.0,46,279.0,110.0,0.085
+01AL003,Hayden Brook near Narrows Mountain,6.48,23,1.62,0.85,0.148
+01AL004,Narrows Mountain Brook near Narrows Mountain,3.89,32,0.98,0.264,0.416
+01AM001,North Branch Oromocto River at Tracy,557.0,45,107.0,34.1,0.269
+01AN001,Castaway Brook near Castaway,34.4,21,7.53,2.5,-0.037
+01AN002,Salmon River at Castaway,1050.0,34,182.0,44.7,-0.259
+01AP002,Canaan River at East Canaan,668.0,61,129.0,40.8,-0.142
+01AP004,Kennebecasis River at Apohaqui,1100.0,47,201.0,73.5,0.139
+01AP006,Nerepis River near Fowlers Corner,293.0,18,75.6,21.0,0.016
+01AQ001,Lepreau River at Lepreau,239.0,92,53.6,18.9,0.385
+01AQ002,Magaguadavic River at Elmcroft (Reg),1420.0,81,196.0,61.2,0.105
+01AR006,Dennis Stream near St. Stephen,115.0,42,21.4,7.0,0.084
+01AR008,Bocabec River above Tide,43.0,13,9.62,4.45,0.141
+01BC001,Restigouche River below Kedgwick River,3160.0,45,510.0,169.0,-0.038
+01BE001,Upsalquitch River at Upsalquitch,2270.0,78,301.0,108.0,-0.043
+01BJ001,Tetagouche River near West Bathurst,363.0,54,64.8,21.9,0.027
+01BJ003,Jacquet River near Durham Centre,510.0,43,101.0,29.0,-0.047
+01BJ004,Eel River near Eel River Crossing,88.6,16,23.7,5.77,0.264
+01BJ007,Restgouche River above Rafting Ground Brook,7740.0,39,1196.0,361.0,0.092
+01BK004,Nepisiquit River near Pabineau Falls (Reg),2090.0,17,302.0,128.0,0.061
+01BL001,Bass River at Bass River,175.0,25,35.1,10.7,0.212
+01BL002,Rivière Caraquet at Burnsville,173.0,38,27.3,11.3,0.094
+01BL003,Big Tracadie River at Murphy Bridge Crossing,383.0,37,55.2,17.6,0.045
+01BO001,Southwest Miramichi River at Blackville,5050.0,60,748.0,245.0,0.03
+01BO002,Renous River at McGraw Brook,611.0,29,117.0,38.5,0.189
+01BO003,Barnaby River below Semiwagan River,484.0,22,85.1,26.7,0.108
+01BP001,Little Southwest Miramichi River at Lyttleton,1340.0,56,195.0,67.1,0.327
+01BQ001,Northwest Miramichi River at Trout Brook,948.0,46,157.0,59.1,0.125
+01BR001,Kouchibouguac River near Vautour,177.0,27,31.7,8.04,0.188
+01BS001,Coal Branch River at Beersville,166.0,45,40.1,13.6,-0.121
+01BU002,Petitcodiac River near Petitcodiac,391.0,47,76.8,27.2,0.007
+01BU003,Turtle Creek at Turtle Creek,129.0,46,32.3,12.4,0.11
+01BU004,Palmer's Creek near Dorchester,34.2,19,10.8,4.48,0.045
+01BV005,Ratcliffe Brook below Otter Lake,29.3,11,10.3,5.38,0.145
+01BV006,Point Wolfe River at Fundy National Park,130.0,45,53.2,19.3,0.075
+01BV007,Upper Salmon River at Alma,181.0,11,73.1,24.7,0.112
+01BD002,"Matapedia Amont de la Rivière Assemetquagan, QC",2770.0,25,397.0,112.0,-0.037
+01DL001,"Kelley River (Mill Creek) at Eight Mile Ford, NS",63.2,36,15.6,4.08,0.393
+01BF001,"Rivière Nouvelle au Pont, QC",1140.0,33,232.0,76.0,-0.105

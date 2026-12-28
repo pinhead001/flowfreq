@@ -214,6 +214,13 @@ CI should test the supported Python matrix.
 - **`peak_sources.py`** — peak-data backends (`waterdata-ogc` default, `nwis-legacy`, and `hydat-geomet` for
   Water Survey of Canada stations: cfs from m3/s, calendar years marked in a `year_basis` column, HYDAT's symbol
   in `source_symbol`)
+- **`daily_sources.py`** — daily mean flows from other agencies in `download_daily_flow`'s frame: `hydat-geomet`
+  for Water Survey of Canada stations (cfs from m3/s, HYDAT's symbol in `source_symbol`, nothing dropped for it)
+- **`wsc.py`** — Water Survey of Canada gages: `WSCGage`, `open_gage` (USGS or WSC by the number's shape), HYDAT's
+  station list and regulation flag (`data/hydat_stations.csv.gz`, rebuilt by `tools/build_hydat_stations.py` from the
+  quarterly SQLite file), `require_unregulated`, `water_year_daily_maxima`
+- **`crosswalk.py`** — USGS-WSC boundary pairs (`data/usgs_wsc_crosswalk.csv`, eleven pairs, each with its shared-peak
+  or shared-day counts; `tools/build_crosswalk.py` rechecks them) and `paired_peaks`, the two records side by side, never merged
 - **`peak_codes.py`** — NWIS peak qualification codes → B17C treatment (peakfq's `siteQT`)
 - **`psf.py`** / **`psf_convert.py`** / **`watstore.py`** — PeakFQ `.psf` reader, `.psf` →
   `Bulletin17C` arguments, legacy WATSTORE peak-file reader
@@ -225,7 +232,10 @@ CI should test the supported Python matrix.
 - **`regression/`** — offline regional regression equations: `equations` (schema,
   evaluator, prediction intervals), `library` (per-state JSON, status definitions),
   `jurisdictions` (the 56 jurisdictions and their waves), `nss` (NSS equation parser),
-  `oregon` / `montana` / `nevada` (state-specific procedures), `gls` (GLS regression fitting), `nss_library` (NSS snapshots as libraries), `border` (the systematic differences
+  `oregon` / `montana` / `nevada` (state-specific procedures), `gls` (GLS regression fitting), `nss_library` (NSS snapshots as libraries), `newfoundland`, `ontario`, `british_columbia` and `new_brunswick` (the provinces' own
+  equations, libraries of their own in `data/regression/canada/`, m3/s and km2, region given by the caller; BC's and
+  New Brunswick's are daily or N-day mean flows, not instantaneous peaks), `canada` (`coverage()`: which of the
+  thirteen provinces and territories has equations here, and where), `border` (the systematic differences
   between neighboring states' equations near their border, from `tools/border_qa.py`)
 - **`streamstats.py`** — StreamStats delineation, basin characteristics, NSS estimates
 - **`transpose.py`** / **`qppq.py`** / **`donor_similarity.py`** — transposition to ungaged
@@ -250,6 +260,12 @@ CI should test the supported Python matrix.
 - **`design_flows.py`** — design flows as a stepped inflow series for a hydraulic model (CSV and JSON);
   `flowfreq design-hydrograph`
 - **`validation/method_loo.py`** — leave-one-out comparison of the ungaged-site methods on one gage network
+- **`alt_distributions.py`** — `fit_ln3` (three-parameter lognormal, maximum likelihood as Environment Canada's CFA,
+  an upper bound at negative skew), `fit_gev` (maximum likelihood or L-moments; shape positive for a heavy tail) and
+  `compare_distributions` (their quantiles beside a Bulletin 17C result). For
+  Canadian review; nothing computes it unless asked, and every label names the distribution
+- **`alberta.py`** — Alberta Transportation's runoff-supply bound on peak flow (`q = d / (3.6 Tp)` times area, the
+  depth read from the department's map by the caller). An upper bound with no probability, not a T-year flood
 - **`peak_extension.py`** — record extension of annual peaks from an index gage (Bulletin 17C Appendix 8: Matalas-Jacobs moments, effective record length, the MOVE line); `record_extension.py` is MOVE.1 for daily flows
 - **`naturalize.py`** — naturalization add-back of upstream diversions (caller-supplied rates, return fractions, seasons)
 - **`stationarity.py`** — Mann-Kendall (Hamed-Rao), Sen's slope, Spearman, Pettitt, CUSUM and Lombard screening of annual series; field significance (FDR/Walker, block bootstrap); change-point attribution (peak codes, NID dams, NLCD impervious); peaks-over-threshold count trends; `stationarity_report` (one-page figure and Markdown); mixed-population seasonality screen
@@ -276,7 +292,9 @@ backend an IV `ts_id` is the 32-hex `time_series_id`, not the NWIS DD number, an
 `peak_date` is a UTC date. NCEI daily summaries (`ghcn.py`) go through `waterdata.request` too,
 with `send_api_key=False`, so the USGS key is never sent to NCEI. `waterdata.request` also
 retries a dropped connection, a 502 and a 504: these are reads of stored data. Canadian annual peaks
-(`peak_sources.HydatGeometBackend`, ECCC's GeoMet API at `api.weather.gc.ca`, no key) take the same route.
+(`peak_sources.HydatGeometBackend`, ECCC's GeoMet API at `api.weather.gc.ca`, no key) take the same route. So do Canadian
+daily flows (`daily_sources`). GeoMet's pages overlap unless the request sends `sortby`: any request there that can
+exceed one page (10,000 rows) must sort, and should refuse a repeated key.
 
 **StreamStats is the opposite case, and USGS blocked this machine's address over it once
 (issue #365).** Its delineation, basin-characteristics, NSS `bylocation` and NSS
@@ -384,6 +402,19 @@ one-line `grep "xfail(strict=True"` finds only docstrings):
   two Big Sandy B17B rows (PeakFQ's map skew carries unprinted digits), PEAKFQ 2.3's
   conditional probability adjustment and expected-probability column (cause not found), and two
   high-outlier thresholds off by about one single-precision step.
+
+- `tests/test_bulletin17b_bc_kootenay.py`: Bulletin 17B against BC's Kootenay streamflow
+  inventory (2020, Table 4; HEC-SSP). 52 stations match within 0.2 percent. Six are strict
+  xfails (`OUTSIDE_TOLERANCE`): the table and today's HYDAT are not the same record there
+  (08NJ168's published 2-year flow is above every peak HYDAT holds).
+
+- `tests/test_alt_distributions.py`: the lognormal fit against Ontario's published CFA parameters. 11 stations
+  match to three decimals; seven whose record reproduces but whose parameters do not are strict xfails
+  (`NOT_REPRODUCED`, cause not established).
+
+- `tests/test_daily_tools_bc_kootenay.py`: the 7-day low-flow frequency against BC's Kootenay Table 8. One station
+  of five matches within 1 percent; four are strict xfails (`LOW_NOT_REPRODUCED`: three where the report fitted one
+  more year than today's record has complete, one 1.04 percent off). Flow duration matches at all five.
 
 The B17B switch (#64) closed the last golden-file xfail. Cains Coulee's `skew_weighted`, 0.058
 skew units off for a long time, now matches to 6e-6 (quantiles to 0.0012%). The cause was `emafit.f:707-711`: when MGBT
