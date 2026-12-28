@@ -37,6 +37,10 @@ Saved report specifications load unchanged.
   polygons, with its area and centroid. The archives are downloaded by the caller or with `fetch=True`. A polygon
   whose area is more than 5 percent from HYDAT's gross area is refused unless allowed.
 - `regression.canada.estimate(code, ...)`: the provincial equations by province code.
+- `flowfreq.record_floods`: `check` compares an estimate at 1 percent AEP or rarer with the largest recorded floods
+  within 200 km on similar-sized basins. It warns and never changes an estimate. The floods are the largest peak at
+  each of 18,341 catalog gages, downloaded 2026-12-28 (`load_gage_maxima`; `tools/build_record_maxima.py` rebuilds it), and
+  the 883 floods of USGS Water-Supply Paper 1887's Table 1 (`load_record_floods`). See `docs/RECORD_FLOODS.md`.
 - `validation.method_loo`: `compare_methods` and `summarize` score the regression, the area ratio, the
   regression-weighted transfer and the variance blend on one gage network, each gage left out in turn.
   Washington's result is in `docs/METHOD_LOO_WA.md`.

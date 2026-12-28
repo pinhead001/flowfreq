@@ -110,6 +110,15 @@ crosswalk design as an option. Ice-affected peaks keep their published value and
 column carries HYDAT's symbol so they can be told from open-water peaks. Lives in:
 `flowfreq.peak_sources.HydatGeometBackend`, `docs/superpowers/specs/2026-12-28-hydat-geomet-backend-design.md`.
 
+### 2026-12-28 — The recorded-floods check runs through today
+Owner. Each catalog gage's largest peak is added to WSP 1887's table, which stops in 1974, and rebuilt about once a
+year. Lives in: `flowfreq.record_floods.load_floods`, `tools/build_record_maxima.py`. Source:
+`docs/superpowers/specs/2026-12-28-record-floods-current-design.md`.
+
+### 2026-12-24 — Check estimates against recorded floods, not envelope curves
+Owner. WSP 1887 prints no curve coefficients, so its Table 1 is used by distance and drainage area. Lives in:
+`flowfreq.record_floods.check`. Source: `docs/superpowers/specs/2026-12-24-record-flood-check-design.md`.
+
 ### 2026-12-22 — The designs of 2026-12-16 are approved and built in a set order
 Owner. Decisions log, publication watch, leave-one-out comparison and then statewide 17C, spot-check sheets,
 hydrograph export. The designs' open questions were not answered one by one: each build takes the design's own
