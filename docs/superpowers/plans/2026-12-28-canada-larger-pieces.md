@@ -9,15 +9,13 @@ Status 2026-12-28: Newfoundland and Labrador is built (`flowfreq.regression.newf
 the region caller-supplied. Not done: region polygons, and the comparison with the report's table of regression
 estimates at gauged sites (the two worked examples are the acceptance). Next province: Ontario.
 
-Ontario, status 2026-12-28: not built. The current method is MTO's Unified Ontario Flood Method (2016; Sehgal and
-Drake, University of Toronto), which the 2026 draft Flooding Hazard guide says supersedes the Modified Index Flood
-Method. MTO's Hydrotechnical Design Charts (January 2023, p. 24, from Errata Sheet DMM1997-3) print its
-coefficients x, a, b, c with adjusted R2 and standard error for return periods 2, 10, 25, 50 and 100 years in two
-regions (Boreal Shield, 43 stations; Mixed Wood Plains, 75), and a range of plus or minus one standard error. The
-chart is an image and does not say what a, b and c multiply. The equation and its variables are in Sehgal's thesis,
-on a University of Toronto host this environment does not allow. Nothing is transcribed until the form is read from
-the source: coefficients without their variables are not an equation. The older methods (Modified Index Flood,
-Northern Ontario Hydrology Method) are charts to be read by eye and are superseded; they are not planned.
+Ontario, status 2026-12-28: built (`flowfreq.regression.ontario`). The current method is MTO's Unified Ontario
+Flood Method (2016; Sehgal, University of Toronto), which the 2026 draft Flooding Hazard guide says supersedes the
+Modified Index Flood Method. MTO's Design Charts print only its coefficients, as an image; the equation and its
+variables came from the thesis. All eight verification stations of the thesis reproduce. The older methods
+(Modified Index Flood, Northern Ontario Hydrology Method) are charts read by eye and are superseded; they are not
+planned. Next: Alberta or Quebec, where a current published set exists; and a common shape for the two provincial
+modules once a third shows what varies.
 
 Why first: the document is downloaded (Newfoundland and Labrador regional flood frequency
 analysis, 2014), the equations are few, and the report prints at-site quantiles to check

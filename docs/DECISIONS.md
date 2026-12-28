@@ -5,6 +5,13 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — Ontario's regression method is the Unified Ontario Flood Method
+Owner: "then Ontario". The lead chose the method, open to reversal: MTO's Unified Ontario Flood Method (2016), because
+Ontario's 2026 draft guide names it as superseding MTO's earlier methods, and because it is equations, where the
+earlier ones are charts. Its range is reported as the method gives it, one standard error either side, not relabelled
+as a confidence limit. The owner allowed `utoronto.scholaris.ca` so the thesis that defines the equation could be
+read. Lives in: `flowfreq/regression/ontario.py`, `docs/superpowers/specs/2026-12-28-ontario-regression-design.md`.
+
 ### 2026-12-28 — The crosswalk is built with ten pairs; Kootenai is left out
 Owner: "build the crosswalk, then Ontario". Ten boundary pairs are listed, each with both agencies' names and its
 counts. Kootenai River at Porthill is not listed: the approved rule (90 percent of shared-date peaks within 0.5

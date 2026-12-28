@@ -64,3 +64,8 @@ a repeated station and year. `HydatGeometBackend` asks for one station, which fi
 
 What reproduces: flow duration at all five BC stations; the 7-day low flow at one; the GEV
 quantiles at all nine New Brunswick stations by maximum likelihood (not by L-moments).
+
+- `on_uofm_2016_table_12_verification.csv`: Sehgal (2016), Tables 11 and 12 (pp. 54-55): eight
+  stations' drainage area, lake and wetland area and precipitation, and the Unified Ontario Flood
+  Method estimate with its lower and upper limit for five return periods, m3/s.
+  `flowfreq.regression.ontario` reproduces all of it.
