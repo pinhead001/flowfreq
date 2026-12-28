@@ -7,15 +7,28 @@ Three pieces, in the order proposed. Each is its own design and pull request. No
 Why first: it is what lets a provincial equation run from a station number. Today the caller supplies area,
 precipitation, elevation and lake area by hand.
 
-1. **Sources and hosts (half a session, no code).** For each characteristic the built equations use, name the grid,
-   its host, licence, resolution and size, and ask the owner to allow the host:
-   - median and mean elevation (BC): Canada's national elevation model (NRCan);
-   - mean annual precipitation (ON, BC, NB): each report names its own source (BC's uses ClimateBC normals,
-     Ontario's and New Brunswick's station normals). Use the report's source where it can be had; otherwise say so
-     in the result, because a different precipitation grid gives a different answer;
-   - lake and water area (ON, NL): NRCan's hydrography or the national land cover.
-2. **Dependency decision for the owner.** Reading rasters needs `rasterio` (and GDAL). Proposal: an optional
-   extra, `flowfreq[basins]`, never a core dependency; `wsc_basins.basin` keeps working without it.
+1. **Sources and hosts.** Searched 2026-12-28:
+
+   | Characteristic | Grid | Where | State |
+   |---|---|---|---|
+   | Lake and water area (ON, NL) | 2020 Land Cover of Canada, 30 m, NRCan | NRCan's public storage on `amazonaws.com` (already allowed): `store/land/landcover/landcover-2020-classification.tif` | Reachable. One 2.1 GB cloud-optimized file, 512-pixel tiles, readable by byte range |
+   | Elevation (BC) | MRDEM-30, NRCan, 30 m, national | Same storage; file paths come from the catalog at `datacube.services.geo.ca` | Host not yet allowed; the storage itself is |
+   | Mean annual precipitation (ON, BC, NB) | No national grid found as a ready file. Candidates: NRCan's ANUSPLIN normals (1991-2020), PCIC's PRISM (BC only, 800 m), Open Canada's 30-year average precipitation | Not confirmed | Open. Each report used its own source, so the grid must be matched to the report or the difference stated |
+
+   Each report's own precipitation source comes first: BC's bulletin, Ontario's thesis and New Brunswick's report
+   say what they used. A different grid gives a different answer.
+2. **Dependency: `rasterio`, as an optional extra `flowfreq[basins]`** (proposed; owner to confirm). Compared:
+
+   | Option | For | Against |
+   |---|---|---|
+   | `rasterio` | Reads a window of a remote cloud-optimized file, reprojects, masks by polygon. Wheels on PyPI for Python 3.11 to 3.14, Linux and Windows (checked: 1.4.4 on 3.11, 1.5.2 on 3.14). NRCan's own examples use it | 35 to 38 MB wheel (it carries GDAL) |
+   | `tifffile` + `imagecodecs` + `pyproj` | Smaller pure-Python reader | About the same download in total (27 MB of codecs, 9 MB of projections), and flowfreq would own the remote tile reads, the projection and the polygon mask |
+   | A reader written here | No dependency | flowfreq would own a TIFF and LZW parser. Not worth it |
+   | GDAL's own Python bindings | The reference library | No wheels on PyPI; needs a system GDAL |
+   | `rioxarray` / `xarray` | Convenient arrays | Sits on top of `rasterio`; adds two more packages for nothing needed here |
+   | NRCan's map services (server computes) | No dependency | Makes their server compute per basin, the pattern that got this project blocked by StreamStats; resolution set by the service |
+
+   `wsc_basins.basin` keeps working without the extra; only the characteristics need it. Pin `rasterio>=1.4`.
 3. **`wsc_basins.characteristics(basin, grids)`**: zonal statistics over the polygon, one characteristic per
    function, cloud-optimized reads of only the polygon's window. Each returns the value, the grid's name and date.
 4. **Acceptance, one characteristic at a time.** The provincial reports list characteristics by station: Ontario's
