@@ -5,6 +5,88 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-28 — Alberta's runoff-supply bound is built
+Owner: "Build Alberta runoff supply bound and investigate thesis". Built as `flowfreq.alberta`, outside `regression`,
+because it is not a regression and not a T-year flood; its output says so. The lead chose: the runoff depth is the
+caller's to read from the map; a basin over several map regions takes the area-weighted mean unit discharge (the
+guidelines ask for a composite without giving the rule); above 3,000 km2 is refused unless allowed. Lives in:
+`flowfreq/alberta.py`, `docs/superpowers/specs/2026-12-28-alberta-runoff-supply-design.md`.
+
+### 2026-12-28 — New Brunswick is built; the other provinces and territories are recorded as found
+Owner: "Then Sask, Quebec and border provinces, and finish up with remaining provinces and territories". New
+Brunswick's 2011 equations are built. For the rest the lead built nothing where no published equations were found
+(Saskatchewan, Quebec, Nova Scotia, Prince Edward Island, Northwest Territories, Nunavut) and did not substitute old
+or academic sets; Manitoba's and Yukon's border basins are already covered by two binational USGS studies in the
+library. `regression.canada.coverage()` records each jurisdiction, with "none" meaning none found on the date. Lives
+in: `flowfreq/regression/new_brunswick.py`, `flowfreq/regression/canada.py`, the plan.
+
+### 2026-12-28 — British Columbia's equations are built; Alberta has none to build
+Owner: "Alberta and BC next". BC: the Extreme Flood Project's 2020 equations, as printed, with two things the lead
+chose and the output states: the flows are N-day means, not instantaneous peaks, and no limits are reported because
+the source gives none. Alberta: no province-wide regression equations were found, so nothing was built; the lead did
+not substitute Alberta Transportation's runoff-supply bound without asking, since it is not a T-year flood. Open for
+the owner: build that bound or leave Alberta. Lives in: `flowfreq/regression/british_columbia.py`,
+`docs/superpowers/specs/2026-12-28-british-columbia-regression-design.md`, the plan.
+
+### 2026-12-28 — Kootenai is listed, on its daily flows
+Owner: "yes" to listing Kootenai River at Porthill, asked as either relaxing the 90 percent peak rule or checking it
+on daily flows. The lead took the second, because it leaves the peak rule as approved: a pair both agencies name
+whose peaks fall short is listed where at least 365 shared days of daily flow agree at the same rate (3,010 of 3,014
+here), and its `basis` column says `daily`. The 365-day figure is the lead's. Reverses "Kootenai is left out" in the
+crosswalk entry below.
+
+### 2026-12-28 — Ontario's regression method is the Unified Ontario Flood Method
+Owner: "then Ontario". The lead chose the method, open to reversal: MTO's Unified Ontario Flood Method (2016), because
+Ontario's 2026 draft guide names it as superseding MTO's earlier methods, and because it is equations, where the
+earlier ones are charts. Its range is reported as the method gives it, one standard error either side, not relabelled
+as a confidence limit. The owner allowed `utoronto.scholaris.ca` so the thesis that defines the equation could be
+read. Lives in: `flowfreq/regression/ontario.py`, `docs/superpowers/specs/2026-12-28-ontario-regression-design.md`.
+
+### 2026-12-28 — The crosswalk is built with ten pairs; Kootenai is left out
+Owner: "build the crosswalk, then Ontario". Ten boundary pairs are listed, each with both agencies' names and its
+counts. Kootenai River at Porthill is not listed: the approved rule (90 percent of shared-date peaks within 0.5
+percent) gives 8 of 10. Listing it needs the owner to relax the rule or accept daily maxima as the check; the lead
+did neither. Lives in: `flowfreq/crosswalk.py`, `flowfreq/data/usgs_wsc_crosswalk.csv`,
+`tests/fixtures/crosswalk/rejected_candidates.csv`.
+
+### 2026-12-28 — Regulated Canadian stations are refused; the crosswalk is approved; Newfoundland first
+Owner, three answers. (1) A station HYDAT flags regulated is refused by default (`allow_regulated=True` to fit
+it); this confirms the lead's choice in the entry below. (2) The USGS-WSC crosswalk design is approved: a pair is
+listed only when both agencies name the same site, the records are shown side by side with no merging, and the ten
+USGS numbers written from memory are verified first. Lives in:
+`docs/superpowers/specs/2026-12-28-usgs-wsc-crosswalk-design.md`. (3) Provincial regression equations start with
+Newfoundland and Labrador's 2014 set. Built as `flowfreq.regression.newfoundland`, with the lead's choices open to
+reversal: a library of its own beside the US state libraries, in the published units; the region is the caller's to
+give; the limits are the guide's (1.96 standard errors of estimate); Labrador defaults to the one-parameter
+equations, as the guide recommends. Lives in: `docs/superpowers/specs/2026-12-28-newfoundland-regression-design.md`.
+
+### 2026-12-28 — A WSC station number works where a USGS number does; GEV is built
+Owner: "go" on routing, ice, water-year peaks, regulation, GEV and real-time; the crosswalk is excluded for now.
+The lead chose, without asking first, and each is open to reversal: a class of its own (`wsc.WSCGage`, with
+`open_gage` routing) in place of a switching `USGSgage`; a station HYDAT flags regulated is refused unless
+`allow_regulated=True`; GEV by maximum likelihood by default, because that reproduces the New Brunswick table
+(Caissie and others, 2021) and L-moments does not; `compare_distributions` gives a blank column, not an error,
+where a distribution has no solution. Real-time data was investigated and not built: the public service holds 30
+days. This entry ends "GEV waits" in the entry below. Lives in: `flowfreq/wsc.py`,
+`docs/superpowers/specs/2026-12-28-wsc-gage-design.md`; the plan for regression equations, basin characteristics
+and regional skew is `docs/superpowers/plans/2026-12-28-canada-larger-pieces.md`.
+
+### 2026-12-28 — Canadian daily flows come from the same service as the peaks
+Owner. The design is approved with its proposed answers: a module of its own (`daily_sources`), HYDAT's symbol kept
+in `source_symbol` by default, partial-day values kept as published, and low flow and flow duration against BC's
+Kootenay tables as the first published check of a daily tool. Routing a WSC number through `USGSgage` and the CLI,
+and adapting the tools (year type, ice), are later changes. Lives in: `flowfreq.daily_sources.HydatGeometDailyBackend`,
+`docs/superpowers/specs/2026-12-28-hydat-daily-backend-design.md`.
+
+### 2026-12-28 — A three-parameter lognormal fit sits beside Bulletin 17C; GEV waits
+Owner. The design is approved with these answers: names as proposed; a record with low outliers or a historical
+period is fitted on its measured peaks with a warning, not refused; GEV waits for a published Canadian table to
+check it against; Gumbel and the two-parameter lognormal are left out. Built with two departures from the design,
+both the lead's and open to reversal: at negative skew the fit follows CFA and Ontario's published table (an upper
+bound, logged) where the design said refuse, and `compare_distributions` lives in `alt_distributions` and takes the
+caller's Bulletin 17C result so that the skew choice stays with the caller. Lives in: `flowfreq.alt_distributions`,
+`docs/superpowers/specs/2026-12-28-ln3-gev-comparison-design.md`.
+
 ### 2026-12-28 — Canadian peaks come straight from Environment Canada; the `hydat-geomet` design is approved
 Owner. Not through RivRetrieve, whose Canadian provider holds daily means only and needs Python 3.13. Decided:
 daily maxima fill missing years only on request (code 1); St. Mary and Milk, then Red and Souris, then the upper

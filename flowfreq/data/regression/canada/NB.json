@@ -1,0 +1,132 @@
+{
+ "schema": "flowfreq canada regression 1",
+ "jurisdiction": "NB",
+ "method": "New Brunswick regional regression equations (Aucoin and others, 2011)",
+ "source": {
+  "citation": "Aucoin, F., Caissie, D., El-Jabi, N., and Turkkan, N., 2011, Flood frequency analyses for New Brunswick rivers: Canadian Technical Report of Fisheries and Aquatic Sciences 2920, Table 7.",
+  "url": "https://publications.gc.ca/collections/collection_2011/mpo-dfo/Fs97-6-2920-eng.pdf",
+  "tables": "Table 7 (coefficients and range of application), Table 8 (index-flood ratios); Tables 1 and 6 (stations and GEV parameters, from which the area-only equations refit)"
+ },
+ "form": "QD_T = a * DA**b1, or a * DA**b1 * MAP**b2; QD_T the T-year daily mean flood in m3/s from GEV fits (not an instantaneous peak), DA drainage area in km2, MAP mean annual precipitation in mm",
+ "units": {
+  "flow": "m3/s",
+  "DA": "km2",
+  "MAP": "mm"
+ },
+ "ranges": {
+  "DA": {
+   "minimum": 3.89,
+   "maximum": 39900
+  },
+  "MAP": {
+   "minimum": 925,
+   "maximum": 1410
+  }
+ },
+ "peak_to_daily": {
+  "note": "Section 3.4: the ratio of instantaneous peak to daily flow had station means of 1.01 to 1.90; the report gives upper values by basin size, not a single factor. Not applied here."
+ },
+ "printing_note": "The caption of Figure 4 gives the 100-year exponent as 0.842; Table 7 prints 0.824, which is what refits from Tables 1 and 6 and is used.",
+ "equations": [
+  {
+   "quantity": "mean_annual_flood",
+   "predictors": "area",
+   "a": 0.463476,
+   "b1": 0.884,
+   "r2_log": 0.984
+  },
+  {
+   "quantity": "mean_annual_flood",
+   "predictors": "area_precipitation",
+   "a": 4.2645e-06,
+   "b1": 0.926,
+   "b2": 1.617,
+   "r2_log": 0.99
+  },
+  {
+   "quantity": "flood",
+   "return_period": 2,
+   "predictors": "area",
+   "a": 0.39469,
+   "b1": 0.897,
+   "r2_log": 0.985
+  },
+  {
+   "quantity": "flood",
+   "return_period": 2,
+   "predictors": "area_precipitation",
+   "a": 1.1131e-05,
+   "b1": 0.935,
+   "b2": 1.46,
+   "r2_log": 0.99
+  },
+  {
+   "quantity": "flood",
+   "return_period": 10,
+   "predictors": "area",
+   "a": 0.753188,
+   "b1": 0.871,
+   "r2_log": 0.981
+  },
+  {
+   "quantity": "flood",
+   "return_period": 10,
+   "predictors": "area_precipitation",
+   "a": 1.3152e-06,
+   "b1": 0.919,
+   "b2": 1.848,
+   "r2_log": 0.988
+  },
+  {
+   "quantity": "flood",
+   "return_period": 20,
+   "predictors": "area",
+   "a": 0.950031,
+   "b1": 0.857,
+   "r2_log": 0.977
+  },
+  {
+   "quantity": "flood",
+   "return_period": 20,
+   "predictors": "area_precipitation",
+   "a": 5.5022e-07,
+   "b1": 0.91,
+   "b2": 2.002,
+   "r2_log": 0.987
+  },
+  {
+   "quantity": "flood",
+   "return_period": 50,
+   "predictors": "area",
+   "a": 1.273837,
+   "b1": 0.839,
+   "r2_log": 0.971
+  },
+  {
+   "quantity": "flood",
+   "return_period": 50,
+   "predictors": "area_precipitation",
+   "a": 1.718e-07,
+   "b1": 0.896,
+   "b2": 2.205,
+   "r2_log": 0.983
+  },
+  {
+   "quantity": "flood",
+   "return_period": 100,
+   "predictors": "area",
+   "a": 1.580312,
+   "b1": 0.824,
+   "r2_log": 0.964
+  },
+  {
+   "quantity": "flood",
+   "return_period": 100,
+   "predictors": "area_precipitation",
+   "a": 7.0216e-08,
+   "b1": 0.886,
+   "b2": 2.36,
+   "r2_log": 0.978
+  }
+ ]
+}

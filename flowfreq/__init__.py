@@ -14,7 +14,7 @@ Includes:
 import logging
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _installed_version
-from typing import Dict, Optional
+from typing import Any, Dict, Optional, Union
 
 from .bulletin17b import Bulletin17B, Bulletin17BError, Bulletin17BResults, bulletin17b_kwargs
 from .bulletin17c import (
@@ -226,7 +226,11 @@ def analyze_gage(
     Parameters
     ----------
     site_no : str
-        USGS site number
+        USGS site number, or a Water Survey of Canada station number such as ``05AE027``.
+        A Canadian station is read from HYDAT (:class:`flowfreq.wsc.WSCGage`): its peaks are
+        calendar-year maxima with no NWIS codes, the regulation check is HYDAT's flag
+        (:func:`flowfreq.wsc.require_unregulated`), ``site_classification`` is the
+        :class:`flowfreq.wsc.WSCStation`, and there is no regional skew to look up.
     method : str
         'mom' or 'ema' (default: 'ema')
     regional_skew : float, optional
@@ -275,8 +279,15 @@ def analyze_gage(
 
     os.makedirs(output_dir, exist_ok=True)
 
-    logger.info("Downloading data for USGS %s...", site_no)
-    gage = USGSgage(site_no)
+    from .wsc import WSCGage, is_wsc_station
+    from .wsc import require_unregulated as require_unregulated_wsc
+
+    canadian = is_wsc_station(site_no)
+    logger.info("Downloading data for %s %s...", "WSC" if canadian else "USGS", site_no)
+    gage: Union[USGSgage, WSCGage] = WSCGage(site_no) if canadian else USGSgage(site_no)
+    if canadian:
+        # Before any request: the flag is in the shipped station list.
+        require_unregulated_wsc(site_no, allow_regulated=allow_regulated)
 
     try:
         gage.download_daily_flow()
@@ -288,15 +299,17 @@ def analyze_gage(
     gage.download_peak_flow()
     peaks = gage.peak_data
     if peaks is None:
-        raise ValueError(f"no annual peak data for USGS {site_no}")
+        raise ValueError(f"no annual peak data for {'WSC' if canadian else 'USGS'} {site_no}")
     logger.info("Downloaded %d annual peak flow records", len(peaks))
     logger.info("Site name: %s", gage.site_name)
 
     from .regulation import classify_site, require_unregulated
 
     codes = peaks["qualification_code"].tolist() if "qualification_code" in peaks.columns else None
-    site_classification = require_unregulated(
-        classify_site(site_no, codes), allow_regulated=allow_regulated
+    site_classification: Any = (
+        gage.info
+        if isinstance(gage, WSCGage)
+        else require_unregulated(classify_site(site_no, codes), allow_regulated=allow_regulated)
     )
 
     logger.info("Running Bulletin 17C analysis (method=%s)...", method.upper())
@@ -334,7 +347,7 @@ def analyze_gage(
     }
 
 
-def _gage_figures(gage: USGSgage, analysis: Bulletin17C, output_dir: str) -> Dict[str, str]:
+def _gage_figures(gage: Any, analysis: Bulletin17C, output_dir: str) -> Dict[str, str]:
     """Draw ``analyze_gage``'s figures into ``output_dir``; their paths by name.
 
     The daily hydrographs need daily flow; the peaks and the frequency curve are always drawn.

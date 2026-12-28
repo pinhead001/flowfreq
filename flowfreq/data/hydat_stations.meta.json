@@ -1,0 +1,8 @@
+{
+ "source": "HYDAT, Water Survey of Canada, Environment and Climate Change Canada",
+ "hydat_version": "1.0",
+ "hydat_date": "2026-10-19",
+ "stations": 8057,
+ "with_regulation_flag": 7658,
+ "regulated": 3126
+}

@@ -1,0 +1,149 @@
+{
+ "schema": "flowfreq canada regression 1",
+ "jurisdiction": "ON",
+ "method": "Unified Ontario Flood Method (UOFM)",
+ "source": {
+  "citation": "Sehgal, K., 2016, A Unified Ontario Flood Method: Regional Flood Frequency Analysis of Ontario Streams Using Multiple Regression: M.A.Sc. thesis, University of Toronto (supervisor J. Drake), Table 8. Adopted by the Ontario Ministry of Transportation as Errata Sheet DMM1997-3 (31 March 2016) and printed in MTO Hydrotechnical Design Charts, January 2023, p. 24.",
+  "url": "https://utoronto.scholaris.ca/items/633c0ef8-76b2-40db-9dc5-799238468497",
+  "tables": "Table 8 (coefficients), Table 9 (ranges), Table 10 (range of quantiles), Tables 11 and 12 (verification)"
+ },
+ "form": "Q = 10**x * A**a * LI**b * P**c; Q in m3/s, A drainage area in km2, LI = 1 + WA / A with WA the area of lakes and wetlands in km2, P mean annual precipitation in mm; SE in log10 units",
+ "units": {
+  "flow": "m3/s",
+  "A": "km2",
+  "WA": "km2",
+  "P": "mm"
+ },
+ "regions": {
+  "BS": {
+   "name": "Boreal Shield",
+   "n_stations": 43,
+   "ranges": {
+    "A": {
+     "minimum": 1.8,
+     "maximum": 4416.77
+    },
+    "WA": {
+     "minimum": 0.168,
+     "maximum": 892.81
+    },
+    "P": {
+     "minimum": 705,
+     "maximum": 1056
+    }
+   },
+   "equations": [
+    {
+     "return_period": 2,
+     "x": -10.87,
+     "a": 0.839,
+     "b": -4.633,
+     "c": 3.583,
+     "adjusted_r2": 0.965,
+     "se_log10": 0.159
+    },
+    {
+     "return_period": 10,
+     "x": -8.583,
+     "a": 0.795,
+     "b": -4.522,
+     "c": 2.917,
+     "adjusted_r2": 0.954,
+     "se_log10": 0.174
+    },
+    {
+     "return_period": 25,
+     "x": -7.834,
+     "a": 0.779,
+     "b": -4.51,
+     "c": 2.703,
+     "adjusted_r2": 0.947,
+     "se_log10": 0.183
+    },
+    {
+     "return_period": 50,
+     "x": -7.371,
+     "a": 0.769,
+     "b": -4.52,
+     "c": 2.572,
+     "adjusted_r2": 0.942,
+     "se_log10": 0.189
+    },
+    {
+     "return_period": 100,
+     "x": -6.967,
+     "a": 0.759,
+     "b": -4.541,
+     "c": 2.457,
+     "adjusted_r2": 0.937,
+     "se_log10": 0.195
+    }
+   ]
+  },
+  "MWP": {
+   "name": "Mixed Wood Plains",
+   "n_stations": 75,
+   "ranges": {
+    "A": {
+     "minimum": 13.16,
+     "maximum": 1230.39
+    },
+    "WA": {
+     "minimum": 0.02,
+     "maximum": 104.33
+    },
+    "P": {
+     "minimum": 813,
+     "maximum": 1219
+    }
+   },
+   "equations": [
+    {
+     "return_period": 2,
+     "x": -5.483,
+     "a": 0.756,
+     "b": -3.061,
+     "c": 1.837,
+     "adjusted_r2": 0.824,
+     "se_log10": 0.147
+    },
+    {
+     "return_period": 10,
+     "x": -4.139,
+     "a": 0.734,
+     "b": -3.78,
+     "c": 1.491,
+     "adjusted_r2": 0.79,
+     "se_log10": 0.165
+    },
+    {
+     "return_period": 25,
+     "x": -3.68,
+     "a": 0.728,
+     "b": -4.017,
+     "c": 1.372,
+     "adjusted_r2": 0.769,
+     "se_log10": 0.177
+    },
+    {
+     "return_period": 50,
+     "x": -3.397,
+     "a": 0.724,
+     "b": -4.162,
+     "c": 1.299,
+     "adjusted_r2": 0.752,
+     "se_log10": 0.186
+    },
+    {
+     "return_period": 100,
+     "x": -3.151,
+     "a": 0.721,
+     "b": -4.287,
+     "c": 1.236,
+     "adjusted_r2": 0.736,
+     "se_log10": 0.195
+    }
+   ]
+  }
+ }
+}
