@@ -31,6 +31,11 @@ Saved report specifications load unchanged.
 
 ### Added
 
+- `wsc_basins.zone_shares` and `regression.british_columbia.region_of_basin`: a basin's share in each polygon of a
+  zone layer, and from it the bulletin's region for a British Columbia basin (its dominant ecoprovince; all five
+  stations the bulletin tabulates come out as printed). `estimate_at_station(station, None, ..., ecoprovinces=path)`
+  reads the region this way. Across BC's 85 reference stations the equations' error against at-site fits of daily
+  peaks is the size the bulletin reports, region by region (`docs/CANADA_BASIN_CHARACTERISTICS.md`).
 - `regression.british_columbia.estimate_at_station`: British Columbia's regional equations from a WSC station
   number. Area is ECCC's polygon, median elevation is from MRDEM-30, and mean annual precipitation is from
   ClimateNA's 1961-1990 normal (`wsc_basins.mean_annual_precipitation`), which reproduces the bulletin's five printed

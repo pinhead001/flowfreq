@@ -10,7 +10,8 @@ The first check failed: the national land cover does not reproduce Ontario's lak
 `wsc_basins.elevation` is built: median elevation from MRDEM-30 reproduces the five stations BC's bulletin prints
 within 1.1 percent. Mean annual precipitation: AdaptWest's ClimateNA 1961-1990 normal reproduces the bulletin's five values within
 1.3 percent (1981-2010 is 2 to 7 percent low). Built: `wsc_basins.mean_annual_precipitation` and
-`british_columbia.estimate_at_station`. Left: the region from a point (part B), and Ontario's tool guide by hand.
+`british_columbia.estimate_at_station`. BC's region is now read from the basin (`region_of_basin`), and the
+equations were run across BC's 85 reference stations. Left: Ontario's tool guide by hand.
 
 Why first: it is what lets a provincial equation run from a station number. Today the caller supplies area,
 precipitation, elevation and lake area by hand.

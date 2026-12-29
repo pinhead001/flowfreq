@@ -43,6 +43,7 @@ __all__ = [
     "estimate",
     "estimate_at_station",
     "load_library",
+    "region_of_basin",
     "scaling_exponent",
 ]
 
@@ -188,12 +189,56 @@ def estimate(
     return table
 
 
+def region_of_basin(basin: Any, ecoprovinces: Union[str, Path]) -> str:
+    """The bulletin's region for a basin: its dominant ecoprovince.
+
+    The region is the one holding the largest share of the basin, after the ecoprovinces
+    of ecozone 12, which the bulletin treats as one region, are added together. This is
+    the bulletin's "dominant ecoprovince" and gives its regions for the five stations it
+    tabulates, the Nass River (14.1, with half the basin) among them.
+
+    Parameters
+    ----------
+    basin : flowfreq.wsc_basins.Basin
+    ecoprovinces : str or path
+        The ecoprovince polygons (:data:`flowfreq.wsc_basins.ECOPROVINCES_URL`).
+
+    Returns
+    -------
+    str
+        A region :func:`estimate` accepts.
+
+    Raises
+    ------
+    LookupError
+        The dominant region has no equations (ecozones 4, 9 and 11), or the basin is
+        mostly outside every ecoprovince.
+    """
+    from flowfreq import wsc_basins
+
+    shares = wsc_basins.zone_shares(basin, ecoprovinces, "ECOPROVINCE_ID")
+    regions: Dict[str, float] = {}
+    for code, share in shares.items():
+        region = "12" if code.split(".")[0] == "12" else code
+        regions[region] = regions.get(region, 0.0) + share
+    if not regions or sum(regions.values()) < 0.5:
+        raise LookupError(f"{basin.station}: most of the basin is in no ecoprovince")
+    dominant = max(regions.items(), key=lambda item: (item[1], item[0]))[0]
+    if dominant not in REGIONS:
+        raise LookupError(
+            f"{basin.station}: the dominant ecoprovince is {dominant}, "
+            "which has no equations in the bulletin"
+        )
+    return dominant
+
+
 def estimate_at_station(
     station: str,
-    region: object,
+    region: Optional[object],
     precipitation_raster: Union[str, Path],
     basin_directory: Union[str, Path],
     *,
+    ecoprovinces: Optional[Union[str, Path]] = None,
     elevation_raster: Optional[Union[str, Path]] = None,
     fetch: bool = False,
     duration_days: int = 1,
@@ -206,8 +251,9 @@ def estimate_at_station(
     to :func:`estimate`. At the Kitimat River (08FF001) this gives 1,194, 1,835 and
     2,049 m3/s against the bulletin's 1,197, 1,839 and 2,053.
 
-    The region is still the caller's to give. This is the regression estimate for the
-    station's basin, not a frequency analysis of its record.
+    With ``region=None`` the region is the basin's dominant ecoprovince
+    (:func:`region_of_basin`), read from ``ecoprovinces``. This is the regression estimate
+    for the station's basin, not a frequency analysis of its record.
 
     Needs ``rasterio`` (``pip install flowfreq[basins]``).
 
@@ -215,13 +261,16 @@ def estimate_at_station(
     ----------
     station : str
         WSC station number, as ``"08FF001"``.
-    region : str
-        Ecozone or ecoprovince, as for :func:`estimate`.
+    region : str or None
+        Ecozone or ecoprovince, as for :func:`estimate`; None to read it from
+        ``ecoprovinces``.
     precipitation_raster : str or path
         ClimateNA's 1961-1990 mean annual precipitation grid
         (:func:`flowfreq.wsc_basins.mean_annual_precipitation`).
     basin_directory : str or path
         Where ECCC's basin archives are kept.
+    ecoprovinces : str or path, optional
+        The ecoprovince polygons; needed when ``region`` is None.
     elevation_raster : str or path, optional
         An elevation grid; NRCan's MRDEM-30, read from its server, by default.
     fetch : bool, default False
@@ -239,14 +288,24 @@ def estimate_at_station(
     ------
     ImportError
         ``rasterio`` is not installed.
+    LookupError
+        As :func:`region_of_basin`.
     ValueError
-        As :func:`estimate`; no polygon for the station; a polygon whose area differs from
+        As :func:`estimate`; ``region`` is None and ``ecoprovinces`` is not given; no
+        polygon for the station; a polygon whose area differs from
         HYDAT's by more than 5 percent; a basin outside a grid.
     """
     from flowfreq import wsc_basins
 
-    _region_code(region)
+    if region is None and ecoprovinces is None:
+        raise ValueError("give a region, or the ecoprovince polygons to read it from")
+    if region is not None:
+        _region_code(region)
     basin = wsc_basins.basin(station, basin_directory, fetch=fetch)
+    region_source = "given by the caller"
+    if region is None and ecoprovinces is not None:
+        region = region_of_basin(basin, ecoprovinces)
+        region_source = str(ecoprovinces)
     terrain = wsc_basins.ELEVATION_URL if elevation_raster is None else elevation_raster
     median_elevation = wsc_basins.elevation(basin, terrain).median
     precipitation = wsc_basins.mean_annual_precipitation(basin, precipitation_raster)
@@ -267,6 +326,7 @@ def estimate_at_station(
             "area_km2": "ECCC National Hydrometric Network Basin Polygons",
             "median_elevation_m": str(terrain),
             "precipitation_mm": str(precipitation_raster),
+            "region": region_source,
         },
     )
     return table

@@ -115,7 +115,47 @@ itself is 48 MB), so unlike the terrain model it cannot be read by window from t
 `wsc_basins.mean_annual_precipitation` does this, and `regression.british_columbia.estimate_at_station` runs the
 equations from a station number: polygon area, MRDEM-30 median elevation, ClimateNA mean. At Kitimat (08FF001,
 ecoprovince 13.2) it gives 1,194, 1,834 and 2,048 m3/s against the bulletin's 1,197, 1,839 and 2,053, 0.2 percent
-low. The region is still the caller's.
+low. 
+## The region from the basin: reproduces
+
+The bulletin gives each station its "dominant ecoprovince" (Statistics Canada's 2017 classification).
+`wsc_basins.zone_shares` gives a basin's share in each polygon of Agriculture Canada's ecoprovince layer, and
+`british_columbia.region_of_basin` takes the largest, with ecozone 12's ecoprovinces added together because the
+bulletin treats that ecozone as one region. All five stations the bulletin tabulates come out as printed:
+Kitimat, Hirsch and Exchamsiks wholly in 13.2, Zymoetz 76 percent in 13.2, and the Nass in 14.1 with 50 percent
+(31 percent in 13.2 and 19 in 13.3, so ecozone 13 holds as much as 14.1; the bulletin also prints 14.1).
+
+With `region=None`, `estimate_at_station` now needs only the station number and three files the caller has
+downloaded once (basin archive, precipitation grid, ecoprovince layer).
+
+## The equations across British Columbia's reference network (2026-12-29)
+
+All 85 reference (RHBN) stations in BC, from their numbers alone, against a Bulletin 17C fit with station skew to
+each station's annual maximum daily mean flows (the kind of peak the equations give).
+
+- 79 compared. One station has under 10 years; three are in ecoprovince 4.3 and one in 9.1, which have no
+  equations; one (08MH016) is mostly outside Canada's ecoprovinces.
+- Regression over at-site, median: 0.94 at 10 years, 0.97 at 100 years. Within a factor of 1.5 at 58 and 56
+  stations; within a factor of 2 at 75 and 73.
+
+| Region | Stations | Median ratio, 10-year | Mean abs. log10 error, 10-year | Bulletin's MAE | Median ratio, 100-year |
+|---|---|---|---|---|---|
+| 12 | 8 | 0.85 | 0.156 | 0.156 | 0.77 |
+| 13.1 | 5 | 0.79 | 0.132 | 0.106 | 0.91 |
+| 13.2 | 17 | 0.93 | 0.129 | 0.131 | 0.98 |
+| 13.3 | 1 | 0.90 | 0.047 | 0.134 | 0.87 |
+| 14.1 | 13 | 0.99 | 0.152 | 0.150 | 1.01 |
+| 14.2 | 9 | 1.26 | 0.126 | 0.141 | 1.25 |
+| 14.3 | 12 | 0.93 | 0.059 | 0.152 | 0.93 |
+| 14.4 | 14 | 0.98 | 0.100 | 0.117 | 1.03 |
+
+The error at these stations is the size the bulletin reports for its own equations, region by region. This is a
+check that the chain from a station number is wired correctly, not an independent validation: most of these
+stations were in the bulletin's fitting set, and the at-site fits here use today's record and calendar years.
+
+Largest differences at 100 years: 07FB004 (85 km2; regression 0.19 of the at-site flow), 08OA005 and 08OB002 on
+Haida Gwaii (2.4), 08NF001 and 08JE001 (2.1). Region 14.2 runs 25 percent high and region 12 about 20 percent low
+at these stations.
 
 ## A note on area
 

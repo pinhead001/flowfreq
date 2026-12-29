@@ -65,3 +65,11 @@ computed from the station's polygon. Non-goals: choosing the region; downloading
 other provinces. Acceptance: the bulletin's five printed MAP values within 1.3 percent with the 1961-1990 normal,
 and its Kitimat worked example within 0.2 percent. Review focus: the normal period (1981-2010 is 2 to 7 percent
 low); nothing here is a frequency analysis of the station's record.
+
+## Addendum 2026-12-29: `zone_shares` and `british_columbia.region_of_basin`
+
+Intent: BC's region for a basin without the caller naming it. Non-goals: shipping the ecoprovince layer; exact
+polygon intersection (shares are from about 40,000 sample points, good to about 1 percent); regions for other
+provinces. Acceptance: the dominant ecoprovince the bulletin prints for five stations (Tables 3-1, 3-7, 3-9), the
+Nass at 14.1 among them. Review focus: ecozone 12 summed before taking the largest; the refusal where the
+dominant ecoprovince has no equations or most of the basin is in none.

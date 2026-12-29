@@ -86,6 +86,13 @@ CLIMATENA_NORMALS_URL = (
     "Normal_1961_1990_bioclim.zip"
 )
 MAP_FILE = "Normal_1961_1990_MAP.tif"
+#: Agriculture and Agri-Food Canada's terrestrial ecoprovinces (National Ecological
+#: Framework v2.2, 8 MB GeoJSON, lon/lat), the polygons of Statistics Canada's 2017
+#: Ecological Land Classification. Property ``ECOPROVINCE_ID`` is the code, as 13.2.
+ECOPROVINCES_URL = (
+    "https://agriculture.canada.ca/atlas/data_donnees/nationalEcologicalFramework/"
+    "data_donnees/geoJSON/ep/nef_ca_ter_ecoprovince_v2_2.geojson"
+)
 #: Most cells :func:`elevation` reads; a larger basin is read from a coarser grid.
 MAX_ELEVATION_CELLS = 25_000_000
 # NAD83(CSRS), the datum of ECCC's polygons.
@@ -98,6 +105,7 @@ __all__ = [
     "BasinAreaMismatch",
     "BasinElevation",
     "CLIMATENA_NORMALS_URL",
+    "ECOPROVINCES_URL",
     "ELEVATION_URL",
     "LAND_COVER_2020_CLASSES",
     "LAND_COVER_2020_URL",
@@ -105,6 +113,7 @@ __all__ = [
     "basin",
     "class_areas",
     "elevation",
+    "zone_shares",
     "mean_annual_precipitation",
     "polygon_area_km2",
     "read_basins",
@@ -637,3 +646,99 @@ def mean_annual_precipitation(basin: Basin, raster: Union[str, Path], *, band: i
             "it is not a precipitation grid"
         )
     return cells.mean
+
+
+def _inside(rings: Sequence[np.ndarray], points: np.ndarray) -> np.ndarray:
+    """Which points fall in a polygon given as rings (even-odd, so holes are outside)."""
+    from matplotlib.path import Path as _Outline
+
+    inside = np.zeros(len(points), dtype=bool)
+    for ring in rings:
+        inside ^= _Outline(np.asarray(ring, dtype=float)[:, :2]).contains_points(points)
+    return inside
+
+
+def zone_shares(
+    basin: Basin,
+    zones: Union[str, Path],
+    field: str,
+    *,
+    n_points: int = 40_000,
+) -> Dict[str, float]:
+    """The share of a basin's area in each zone of a polygon layer.
+
+    The basin is sampled on a regular grid of points, equally spaced in an equal-area
+    sense (longitude, and the sine of latitude), and each point is given the zone whose
+    polygon holds it. With the default about 40,000 points fall in the basin's bounding
+    box, so a share is good to about one percent of the basin.
+
+    Parameters
+    ----------
+    basin : Basin
+    zones : str or path
+        A GeoJSON file of polygons in longitude and latitude, as the ecoprovinces at
+        :data:`ECOPROVINCES_URL`.
+    field : str
+        The property that names a feature's zone, as ``"ECOPROVINCE_ID"``.
+    n_points : int, default 40000
+        Sample points in the basin's bounding box.
+
+    Returns
+    -------
+    dict
+        Zone to share of the basin, largest first. A number is written as its shortest
+        form (``"13.2"``). The shares sum to less than 1 where part of the basin is in no
+        zone (the sea, or another country).
+
+    Raises
+    ------
+    ValueError
+        No feature carries ``field``, or no sample point falls in the basin.
+    """
+    with open(zones, encoding="utf-8") as handle:
+        features = json.load(handle)["features"]
+    if not any(field in (feature.get("properties") or {}) for feature in features):
+        raise ValueError(f"{zones}: no feature has a {field!r} property")
+
+    rings = [ring for polygon in basin.polygons for ring in polygon]
+    lon = np.concatenate([np.asarray(ring)[:, 0] for ring in rings])
+    lat = np.concatenate([np.asarray(ring)[:, 1] for ring in rings])
+    side = max(2, int(math.sqrt(n_points)))
+    xs = np.linspace(lon.min(), lon.max(), side + 1)[:-1] + (lon.max() - lon.min()) / (2 * side)
+    sines = np.sin(np.radians([lat.min(), lat.max()]))
+    ys = np.linspace(sines[0], sines[1], side + 1)[:-1] + (sines[1] - sines[0]) / (2 * side)
+    grid_x, grid_y = np.meshgrid(xs, np.degrees(np.arcsin(ys)))
+    points = np.column_stack([grid_x.ravel(), grid_y.ravel()])
+    in_basin = np.zeros(len(points), dtype=bool)
+    for polygon in basin.polygons:
+        in_basin |= _inside(polygon, points)
+    points = points[in_basin]
+    if len(points) == 0:
+        raise ValueError(f"{basin.station}: no sample point falls in the basin")
+
+    counts: Dict[str, int] = {}
+    box = (points[:, 0].min(), points[:, 1].min(), points[:, 0].max(), points[:, 1].max())
+    for feature in features:
+        value = (feature.get("properties") or {}).get(field)
+        geometry = feature.get("geometry") or {}
+        if value is None or geometry.get("type") not in ("Polygon", "MultiPolygon"):
+            continue
+        parts = geometry["coordinates"]
+        if geometry["type"] == "Polygon":
+            parts = [parts]
+        found = 0
+        for part in parts:
+            outer = np.asarray(part[0], dtype=float)
+            if (
+                outer[:, 0].max() < box[0]
+                or outer[:, 0].min() > box[2]
+                or outer[:, 1].max() < box[1]
+                or outer[:, 1].min() > box[3]
+            ):
+                continue
+            found += int(_inside(part, points).sum())
+        if found:
+            name = f"{round(value, 6):g}" if isinstance(value, float) else str(value)
+            counts[name] = counts.get(name, 0) + found
+    ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return {name: count / len(points) for name, count in ordered}

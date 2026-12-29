@@ -223,7 +223,8 @@ CI should test the supported Python matrix.
   `read_basins`), its area and centroid; refused where the area is over 5 percent from HYDAT's gross area;
   `class_areas` (land cover classes inside the basin), `elevation` (median and mean, MRDEM-30) and
   `mean_annual_precipitation` (ClimateNA 1961-1990, a file the caller downloads); the last two match BC's bulletin
-  within 1.3 percent at five stations and feed `regression.british_columbia.estimate_at_station`. They need the
+  within 1.3 percent at five stations and feed `regression.british_columbia.estimate_at_station`; `zone_shares` (a basin's share in each polygon of a layer)
+  gives BC's region, the dominant ecoprovince (`region_of_basin`). They need the
   `basins` extra, `rasterio`, imported only when called and not installed in CI. Ontario's lake and wetland area is
   not reproduced by any grid tried (`docs/CANADA_BASIN_CHARACTERISTICS.md`)
 - **`crosswalk.py`** — USGS-WSC boundary pairs (`data/usgs_wsc_crosswalk.csv`, eleven pairs, each with its shared-peak
