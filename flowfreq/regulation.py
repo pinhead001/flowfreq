@@ -248,10 +248,15 @@ def _clean(value: Any) -> Any:
 #: and 92,766 rows.
 NID_CSV_URL = "https://nid.sec.usace.army.mil/api/nation/csv"
 #: National Inventory of Dams, national GeoPackage download, which :func:`load_nid`
-#: uses. From 2026-10-13 the CSV returned 403 from NID's own proxy while this kept
+#: tries first. From 2026-10-13 the CSV returned 403 from NID's own proxy while this kept
 #: working: an 82 MB SQLite file whose ``dams`` table holds the CSV's values as the
-#: same text, 92,625 rows (2026-10-14).
+#: same text, 92,625 rows (2026-10-14). On 2026-12-28 it was the other way round: this
+#: was a valid 5.8 MB GeoPackage of 6,483 dams and the CSV was whole (92,689 rows), so
+#: :func:`load_nid` reads the CSV when this is unusable or short.
 NID_GPKG_URL = "https://nid.sec.usace.army.mil/api/nation/gpkg"
+#: Fewest dams a whole national inventory holds. :func:`load_nid` keeps about 91,500 of
+#: NID's 92,700 rows; a download with fewer than this is a partial file, not the inventory.
+NID_MIN_DAMS = 80_000
 #: GeoPackage ``dams`` columns read, and the CSV header each corresponds to.
 NID_GPKG_COLUMNS: Dict[str, str] = {
     "nidId": "NID ID",
@@ -403,12 +408,12 @@ def _normalize_nid(raw: pd.DataFrame) -> pd.DataFrame:
     return df.loc[:, list(NID_COLUMNS)]
 
 
-def _download_nid(timeout: float, retries: int, dest: Path) -> None:
-    """Download the national GeoPackage to `dest`."""
+def _download_nid(timeout: float, retries: int, dest: Path, url: str = NID_GPKG_URL) -> None:
+    """Download a national NID file (the GeoPackage unless `url` says otherwise) to `dest`."""
     last: Optional[BaseException] = None
     for attempt in range(retries):
         try:
-            with requests.get(NID_GPKG_URL, timeout=timeout, stream=True) as r:
+            with requests.get(url, timeout=timeout, stream=True) as r:
                 r.raise_for_status()
                 with open(dest, "wb") as fh:
                     for chunk in r.iter_content(1 << 20):
@@ -420,7 +425,42 @@ def _download_nid(timeout: float, retries: int, dest: Path) -> None:
             logger.warning("NID download failed (attempt %d/%d): %s", attempt + 1, retries, exc)
             if attempt < retries - 1:
                 time.sleep(5.0 * (attempt + 1))
-    raise NIDUnavailableError(f"could not download {NID_GPKG_URL}: {last}") from last
+    raise NIDUnavailableError(f"could not download {url}: {last}") from last
+
+
+def _require_whole_nid(dams: pd.DataFrame, url: str) -> None:
+    """Refuse a download that parses but holds only part of the inventory."""
+    if len(dams) < NID_MIN_DAMS:
+        raise NIDUnavailableError(
+            f"{url} returned {len(dams):,} dams, fewer than the {NID_MIN_DAMS:,} "
+            "a whole national inventory holds"
+        )
+
+
+def _nid_from_gpkg(timeout: float, retries: int, dest: Path) -> Tuple[pd.DataFrame, str]:
+    """Download and read the national GeoPackage; a short or unreadable one is unavailable."""
+    _download_nid(timeout, retries, dest)
+    try:
+        dams, updated = parse_nid_gpkg(dest)
+    except ValueError as exc:
+        # An HTTP 200 carrying an error page, or a cut-short file: a service
+        # failure like any other, and never a replacement for a good cache.
+        raise NIDUnavailableError(
+            f"{NID_GPKG_URL} did not return a usable GeoPackage: {exc}"
+        ) from exc
+    _require_whole_nid(dams, NID_GPKG_URL)
+    return dams, updated
+
+
+def _nid_from_csv(timeout: float, retries: int, dest: Path) -> Tuple[pd.DataFrame, str]:
+    """Download and read the national CSV; a short or unreadable one is unavailable."""
+    _download_nid(timeout, retries, dest, NID_CSV_URL)
+    try:
+        dams, updated = parse_nid_csv(dest.read_text(encoding="utf-8-sig"))
+    except ValueError as exc:
+        raise NIDUnavailableError(f"{NID_CSV_URL} did not return a usable CSV: {exc}") from exc
+    _require_whole_nid(dams, NID_CSV_URL)
+    return dams, updated
 
 
 def load_nid(
@@ -435,7 +475,9 @@ def load_nid(
 
     The first call downloads the 82 MB national GeoPackage (:data:`NID_GPKG_URL`),
     reads it with :func:`parse_nid_gpkg`, deletes it, and keeps a 1.3 MB extract, ``nid_national.csv.gz``, under :func:`nid_cache_dir`;
-    later calls read that. Nothing is written into the package.
+    later calls read that. Nothing is written into the package. If the GeoPackage cannot
+    be had, or holds fewer than :data:`NID_MIN_DAMS` dams, the national CSV
+    (:data:`NID_CSV_URL`) is read the same way instead.
 
     Parameters
     ----------
@@ -457,31 +499,43 @@ def load_nid(
     Raises
     ------
     NIDUnavailableError
-        The download failed, or returned something that is not the GeoPackage
-        (an HTTP 200 error page), and there is no cached copy. A stale cache is used,
-        with a warning, rather than raising.
+        Neither download gave the whole inventory (it failed, was not the file expected,
+        as with an HTTP 200 error page, or held fewer than :data:`NID_MIN_DAMS` dams)
+        and there is no whole cached copy. A stale cache is used, with a warning, rather
+        than raising. A cached copy with fewer than :data:`NID_MIN_DAMS` dams is never
+        used: it is downloaded again whatever its age.
     """
     folder = Path(cache_dir) if cache_dir is not None else nid_cache_dir()
     data_path, meta_path = folder / NID_CACHE_FILE, folder / NID_META_FILE
     meta: Dict[str, Any] = {}
     if data_path.exists() and meta_path.exists():
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        age = (date.today() - date.fromisoformat(meta["retrieved"])).days
-        if not refresh and age <= max_age_days:
-            return _read_nid_cache(data_path, meta)
+        if int(meta.get("rows", NID_MIN_DAMS)) < NID_MIN_DAMS:
+            logger.warning(
+                "Ignoring the NID cache retrieved %s: %s dams is not the whole inventory",
+                meta["retrieved"],
+                meta["rows"],
+            )
+            meta = {}
+        else:
+            age = (date.today() - date.fromisoformat(meta["retrieved"])).days
+            if not refresh and age <= max_age_days:
+                return _read_nid_cache(data_path, meta)
     folder.mkdir(parents=True, exist_ok=True)
     download = folder / "nid_national.gpkg.part"
+    source = NID_GPKG_URL
     try:
         try:
-            _download_nid(timeout, retries, download)
             try:
-                dams, updated = parse_nid_gpkg(download)
-            except ValueError as exc:
-                # An HTTP 200 carrying an error page, or a cut-short file: a service
-                # failure like any other, and never a replacement for a good cache.
-                raise NIDUnavailableError(
-                    f"{NID_GPKG_URL} did not return a usable GeoPackage: {exc}"
-                ) from exc
+                dams, updated = _nid_from_gpkg(timeout, retries, download)
+            except NIDUnavailableError as first:
+                logger.warning("%s; trying %s", first, NID_CSV_URL)
+                download.unlink(missing_ok=True)
+                source = NID_CSV_URL
+                try:
+                    dams, updated = _nid_from_csv(timeout, retries, download)
+                except NIDUnavailableError as second:
+                    raise NIDUnavailableError(f"{first}; {second}") from second
         except NIDUnavailableError:
             if meta:
                 logger.warning("Using the stale NID cache retrieved %s", meta["retrieved"])
@@ -492,7 +546,7 @@ def load_nid(
     with gzip.GzipFile(data_path, "wb", mtime=0) as fh:
         fh.write(dams.to_csv(index=False).encode("utf-8"))
     meta = {
-        "source": NID_GPKG_URL,
+        "source": source,
         "data_last_updated": updated,
         "retrieved": datetime.now(timezone.utc).date().isoformat(),
         "rows": len(dams),

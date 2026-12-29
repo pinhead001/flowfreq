@@ -11,7 +11,7 @@ import pytest
 import requests
 
 from flowfreq.streamstats import StreamStatsTransportError
-from tests.live_outage import MAX_TIMEOUTS, OUTAGE_PREFIX, HostGuard, outage_reason
+from tests.live_outage import MAX_TIMEOUTS, OUTAGE_PREFIX, HostGuard, HostRefused, outage_reason
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -133,6 +133,43 @@ class TestHostGuard:
                     get("https://flaky.example/a")
             assert get("https://flaky.example/a") == "ok"
         assert len(sent) == 2 * MAX_TIMEOUTS
+
+    @staticmethod
+    def _answer(status: int) -> requests.Response:
+        response = requests.Response()
+        response.status_code = status
+        return response
+
+    @pytest.mark.parametrize("status", [403, 429])
+    def test_stops_contacting_streamstats_after_a_refusal(self, status: int) -> None:
+        """The live run of 2026-12-28 sent 20 more NSS requests in 4.5 s after its first 403."""
+        get, sent = self._guarded([self._answer(200), self._answer(status)])
+        assert get("https://streamstats.usgs.gov/nssservices/statisticgroups").status_code == 200
+        # The refusal itself is returned, so the test that met it fails and is seen.
+        assert get("https://streamstats.usgs.gov/nssservices/Scenarios/Estimate").status_code == (
+            status
+        )
+        for url in (
+            "https://streamstats.usgs.gov/nssservices/Scenarios/Estimate",
+            "https://prodweba.streamstats.usgs.gov/ss-delineate/v1/delineate/sshydro/WA",
+        ):
+            with pytest.raises(HostRefused, match=f"answered {status}") as exc:
+                get(url)
+            assert (outage_reason(exc.value) or "").startswith(OUTAGE_PREFIX)
+        assert len(sent) == 2
+
+    def test_a_refusal_elsewhere_stops_nothing(self) -> None:
+        get, sent = self._guarded([self._answer(403), self._answer(200), self._answer(200)])
+        assert get("https://nid.example/api/nation/csv").status_code == 403
+        assert get("https://nid.example/api/nation/gpkg").status_code == 200
+        assert get("https://streamstats.usgs.gov/nssservices/statisticgroups").status_code == 200
+        assert len(sent) == 3
+
+    @pytest.mark.parametrize("status", [400, 404, 500, 503])
+    def test_other_statuses_from_streamstats_stop_nothing(self, status: int) -> None:
+        get, sent = self._guarded([self._answer(status), self._answer(200)])
+        get("https://streamstats.usgs.gov/a")
+        assert get("https://streamstats.usgs.gov/b").status_code == 200
 
 
 SAMPLE = """

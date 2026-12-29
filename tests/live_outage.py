@@ -15,6 +15,13 @@ by ``-rs`` and, under GitHub Actions, written to the job summary.
 A host that is down costs a full timeout per attempt. On 2026-12-21 NSS did not answer and each
 of its tests spent 186 s finding that out, which used up the job's 45 minutes a third of the way
 through. :class:`HostGuard` stops asking a host after :data:`MAX_TIMEOUTS` timeouts in a row.
+
+A refusal from StreamStats is the other case where the run must stop asking. On 2026-12-28 NSS
+answered 403 and the run sent it twenty more requests in 4.5 s, one per parametrized test.
+USGS blocked an address over requests that kept coming once (issue #365), so after one 403 or
+429 from StreamStats :class:`HostGuard` contacts none of its hosts again. The test that met
+the refusal still fails, which keeps the run red; those after it are skipped, with the status
+in the reason.
 """
 
 from __future__ import annotations
@@ -36,14 +43,33 @@ _REASON_CHARS = 300
 MAX_TIMEOUTS = 3
 
 
+#: Every StreamStats host ends with this, and a refusal from one stops requests to all.
+STREAMSTATS_DOMAIN = "streamstats.usgs.gov"
+
+#: The statuses that mean "stop asking": a firewall or rate-limit refusal.
+REFUSALS = (403, 429)
+
+
+class HostRefused(requests.ConnectionError):
+    """A StreamStats request not sent, because StreamStats refused one earlier in the run."""
+
+
+def _is_streamstats(host: str) -> bool:
+    return host == STREAMSTATS_DOMAIN or host.endswith("." + STREAMSTATS_DOMAIN)
+
+
 class HostGuard:
     """Fail at once, as a timeout, for a host that has timed out :data:`MAX_TIMEOUTS` times.
 
     Any response, an error status included, sets the host's count back to zero.
+
+    After StreamStats answers with one of :data:`REFUSALS`, every later request to a
+    StreamStats host raises :class:`HostRefused` without being sent.
     """
 
     def __init__(self) -> None:
         self._timeouts: Dict[str, int] = {}
+        self._refused: Optional[str] = None
 
     def wrap(self, send: Callable[..., Any]) -> Callable[..., Any]:
         """Guard an ``HTTPAdapter.send``.
@@ -56,11 +82,14 @@ class HostGuard:
         Returns
         -------
         callable
-            The same signature; raises ``requests.ConnectTimeout`` for a host given up on.
+            The same signature; raises ``requests.ConnectTimeout`` for a host given up on,
+            and :class:`HostRefused` for StreamStats after it has refused a request.
         """
 
         def guarded(adapter: Any, request: requests.PreparedRequest, *args: Any, **kwargs: Any):
             host = urlsplit(request.url or "").hostname or ""
+            if self._refused is not None and _is_streamstats(host):
+                raise HostRefused(f"{host} not contacted: {self._refused}")
             count = self._timeouts.get(host, 0)
             if count >= MAX_TIMEOUTS:
                 raise requests.ConnectTimeout(
@@ -72,6 +101,12 @@ class HostGuard:
                 self._timeouts[host] = count + 1
                 raise
             self._timeouts[host] = 0
+            status = getattr(response, "status_code", None)
+            if status in REFUSALS and _is_streamstats(host):
+                self._refused = (
+                    f"{host} answered {status} earlier in this run, and after a refusal "
+                    "StreamStats is not asked again"
+                )
             return response
 
         return guarded
