@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.34.1] - 2026-12-28
+
+### Fixed
+
+- **`regulation.load_nid` no longer takes part of the National Inventory of Dams for the whole.** On
+  2026-12-28 NID's national GeoPackage was a valid file holding a fraction of the inventory (14,689 dams kept
+  from one download and 6,483 rows in another, of about 92,700); when that began is not known. `load_nid`
+  cached it, so `use_current_nid=True` and `nid_storage_in_basin` counted a basin's storage from the dams that
+  happened to be in it. A download with fewer than `NID_MIN_DAMS` (80,000) dams is now refused, and the national
+  CSV is read instead; a cached copy that short is downloaded again whatever its age. A cache written from such
+  a download is replaced by the next call.
+
 ## [0.34.0] - 2026-12-19
 
 Regional skew for Montana, North Dakota, South Dakota and Wyoming: Bulletin 17B Plate I, as USGS applies it.

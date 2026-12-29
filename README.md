@@ -116,7 +116,7 @@ pip install -e ".[dev]"
 Or install a released version straight from GitHub:
 
 ```bash
-pip install git+https://github.com/pinhead001/flowfreq@v0.34.0
+pip install git+https://github.com/pinhead001/flowfreq@v0.34.1
 ```
 
 **Dependencies:** `numpy`, `pandas` (2.2 or later), `matplotlib`, `scipy` (1.10 or later), `requests`, `click`,
@@ -654,6 +654,7 @@ England, J.F., Jr., et al., 2019, Guidelines for determining flood flow frequenc
 
 | Version | Date | Changes |
 |---------|------|---------|
+| **v0.34.1** | 2026-12-28 | `load_nid` refuses a partial National Inventory of Dams download (NID's GeoPackage held a fraction of the dams) and reads the national CSV instead. See CHANGELOG. |
 | **v0.34.0** | 2026-12-19 | Regional skew in MT, ND, SD and WY is Bulletin 17B Plate I, SE 0.55, as USGS applies it (SIR 2025-5019; SIR 2018-5046): the value USGS tabulated for the gage, else Plate I at the site from PeakFQ's raster (`flowfreq.plate_i`). Western Montana no longer takes the Pacific Northwest study. See CHANGELOG.md. |
 | **v0.33.0** | 2026-12-19 | Report Markdown headings parsed in linear time (one long line used to stall a report); `run_ffa` names a fit that left no results; `--pdftotext` accepts only poppler's pdftotext; SonarQube fixes. See CHANGELOG.md. |
 | **v0.32.0** | 2026-12-19 | The priority-2 and -3 findings of the 2026-12-16 review (monotone native EMA limits, QPPQ ties, `pandas>=2.2` and `scipy>=1.10`, new refusals of invalid inputs); `core.log_pearson3_pdf` no longer fails for 0.001 <= abs(skew) < 0.167; `USGSgage.period_of_record` follows `peak_data`; `format_benchmark_report` (and `print_benchmark_report` deprecated); docstrings on every public name, enforced; the MCP server works with mcp 2.3 and 2.4. See CHANGELOG.md. |
