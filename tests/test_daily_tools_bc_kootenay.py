@@ -50,13 +50,21 @@ PRINTED = 0.0005
 
 DURATION_NOT_REPRODUCED: tuple[str, ...] = ()
 
-#: The report fitted one more year than has a complete calendar year in today's record
-#: (08NB015 23 against 22, 08NF005 27 against 26, 08NP002 19 against 18), and which partial
-#: year it kept is not stated. 08NB019 has the report's 33 years and is within 0.1 percent at
-#: the 200-year low flow, drifting to 1.04 percent at the 1.01-year one, just outside the
-#: tolerance; cause not established. That leaves 08NE117 as the one station reproduced, so
-#: this is a thin check of the low-flow fit: it shows the calendar-year route works, not more.
-LOW_NOT_REPRODUCED = ("08NB019", "08NB015", "08NF005", "08NP002")
+#: The report fitted one more year than has a complete calendar year in today's record at
+#: three stations. At 08NP002 the year is 1992, with 307 days: keeping it reproduces the table
+#: within 0.9 percent (3.6 percent without it), so that station is tested with it kept.
+LOW_MIN_DAYS = {"08NP002": 307}
+
+#: Not reproduced, by station (investigated 2026-12-29):
+#: 08NB015 (23 years against 22): the table's quantiles are those of a log-Pearson III with
+#: log mean -0.188 and log standard deviation 0.169; today's record gives -0.177 and 0.149
+#: with or without its one partial year (1996), so the report's sample is not today's.
+#: 08NF005 (27 against 26): the table prints 0.001 to 0.004 m3/s, one significant digit, and
+#: the record has years of zero flow, whose treatment the report does not state.
+#: 08NB019 has the report's 33 years and is within 0.1 percent at the 200-year low flow,
+#: drifting to 1.04 percent at the 1.01-year one, just outside the tolerance; rounding the
+#: skew does not explain it and the cause is not established.
+LOW_NOT_REPRODUCED = ("08NB019", "08NB015", "08NF005")
 
 
 def daily(station: str) -> pd.DataFrame:
@@ -81,7 +89,9 @@ def test_flow_duration_matches_table_9(station: str) -> None:
 
 @pytest.mark.parametrize("station", _cases(LOW_NOT_REPRODUCED))
 def test_annual_7_day_low_flow_frequency_matches_table_8(station: str) -> None:
-    fit = LowFlowFrequency(daily(station), n_day=7, year_type="calendar")
+    fit = LowFlowFrequency(
+        daily(station), n_day=7, year_type="calendar", min_days=LOW_MIN_DAYS.get(station, 350)
+    )
     quantiles = fit.compute_quantiles(np.array([1.0 / t for t in RETURN_PERIODS]))
     published = LOW.loc[station, list(LOW_COLUMNS)].to_numpy(dtype=float)
     np.testing.assert_allclose(quantiles["flow_cfs"].to_numpy(), published, rtol=0.01, atol=PRINTED)

@@ -31,6 +31,9 @@ Saved report specifications load unchanged.
 
 ### Added
 
+- Tests: BC Kootenay's 7-day low flow at 08NP002 now reproduces (the report kept the 307-day year 1992) and is no
+  longer an expected failure. The other Canadian non-reproductions were looked at again and their notes say what
+  was found.
 - `wsc_basins.zone_shares` and `regression.british_columbia.region_of_basin`: a basin's share in each polygon of a
   zone layer, and from it the bulletin's region for a British Columbia basin (its dominant ecoprovince; all five
   stations the bulletin tabulates come out as printed). `estimate_at_station(station, None, ..., ecoprovinces=path)`

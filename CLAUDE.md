@@ -421,9 +421,10 @@ one-line `grep "xfail(strict=True"` finds only docstrings):
   match to three decimals; seven whose record reproduces but whose parameters do not are strict xfails
   (`NOT_REPRODUCED`, cause not established).
 
-- `tests/test_daily_tools_bc_kootenay.py`: the 7-day low-flow frequency against BC's Kootenay Table 8. One station
-  of five matches within 1 percent; four are strict xfails (`LOW_NOT_REPRODUCED`: three where the report fitted one
-  more year than today's record has complete, one 1.04 percent off). Flow duration matches at all five.
+- `tests/test_daily_tools_bc_kootenay.py`: the 7-day low-flow frequency against BC's Kootenay Table 8. Two stations
+  of five match within 1 percent (08NP002 with its 307-day year 1992 kept, as the report did); three are strict
+  xfails (`LOW_NOT_REPRODUCED`: a record that is not today's, a row printed to one digit, one 1.04 percent off).
+  Flow duration matches at all five.
 
 The B17B switch (#64) closed the last golden-file xfail. Cains Coulee's `skew_weighted`, 0.058
 skew units off for a long time, now matches to 6e-6 (quantiles to 0.0012%). The cause was `emafit.f:707-711`: when MGBT

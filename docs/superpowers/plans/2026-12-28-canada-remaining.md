@@ -79,6 +79,19 @@ announces itself. Time-box each to half a session and record what was tried.
    admits a year with a few missing days. The fourth is 1.04 percent off against a 1 percent tolerance: check
    rounding of the published value before anything else.
 
+Status 2026-12-29, items 2 and 3 and the Kootenay Bulletin 17B stations looked at; item 1 not started.
+
+- **Ontario lognormal, seven stations: not reproduced, narrowed.** At five, CFA's parameters have a slightly lower
+  likelihood on the record than ours, which fits a search stopped early. At two (02BA006, 02KF015) CFA's bound is
+  above the smallest peak, so its fit is not to the whole record. Dropping low or high peaks and a moment fit were
+  tried and do not reproduce any of the seven. CFA's station sheets were not available.
+- **BC low flow: one of four explained.** 08NP002 reproduces within 0.9 percent once 1992 (307 days) is kept, and is
+  now a passing test. 08NB015's row implies a record with a lower log mean and larger spread than today's. 08NF005's
+  row is printed to one significant digit and the record has zero-flow years. 08NB019 stays 1.04 percent off;
+  rounding the skew does not explain it.
+- **Kootenay Bulletin 17B, six stations: none changed.** 08NJ168's row is 2.9 times the record. 08NJ026 and 08NH005
+  fall between the ways of estimating missing peaks. Three are within 0.5 percent.
+
 ## Also open, waiting on something outside this repository
 
 - Yukon's 2023 equations: the report must be downloaded by hand (yukon.ca refuses automated clients).

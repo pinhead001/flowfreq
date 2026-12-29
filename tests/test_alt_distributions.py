@@ -55,7 +55,11 @@ LOWER_BOUND = (
 #: Negative skew: CFA's A is above the largest peak, the fit is to ln(A - x).
 UPPER_BOUND = ("02EA018", "02GH004", "02HC049")
 #: The record reproduces the published statistics, the fit does not reproduce CFA's parameters.
-#: Cause not established: CFA's search may stop elsewhere on a flat likelihood.
+#: Looked at again on 2026-12-29. At five of them (02DC012, 02HB027, 02ED027, 02FE011, 02HB023)
+#: CFA's parameters have a slightly lower likelihood on the record than this fit's (by 0.01 to
+#: 0.1 log units), which fits a search that stopped early on a flat likelihood. At 02BA006 and
+#: 02KF015 CFA's bound A lies above the record's smallest peak, so its fit cannot be to the
+#: whole record; dropping the lowest peaks does not reproduce it, nor does a moment fit.
 NOT_REPRODUCED = ("02BA006", "02DC012", "02HB027", "02ED027", "02FE011", "02HB023", "02KF015")
 
 

@@ -61,12 +61,30 @@ population does to one fitted curve.
 - Latitude (0.33 south of 51 N, 0.36 north) and drainage area (no correlation with skew).
 - Two extreme stations (skew over 1.5): without them, 0.30.
 
-**Not settled:**
+**Settled on 2026-12-29**, from the daily flows of the 74 stations (annual maximum daily mean, by calendar year
+and by October-September water year):
 
-- Why snowmelt stations come out at 0.29. Washington has only two to compare. The median there is 0.09, so the
-  mean is pulled by a tail of high station skews (eight stations at 1.0 or more).
-- Whether HYDAT's calendar-year peaks matter at mixed stations, where one water year can hold two calendar-year
-  peaks from the same winter.
+| Regime | Stations | Instantaneous, calendar | Daily, calendar | Daily, water year |
+|---|---|---|---|---|
+| Rain | 11 | 0.01 | 0.19 | 0.03 |
+| Mixed | 18 | 0.55 | 0.51 | 0.56 |
+| Snowmelt | 45 | 0.28 | 0.09 | 0.11 |
+| All | 74 | 0.31 | 0.21 | 0.21 |
+
+Mean station skew. The regime is the share of water-year peaks from September to March (rain 70 percent or more,
+snowmelt under 10), so the counts differ a little from the earlier split.
+
+- **The calendar year is not the cause.** Over all stations water years change the mean by 0.00, and at mixed
+  stations they raise it slightly (0.51 to 0.56). They matter at rain stations only, where they lower it by 0.16.
+- **The snowmelt 0.29 comes from the instantaneous series, not the floods.** The same stations' daily peaks give
+  0.09, which is near Washington. Seven of the eight highest drop: 08NE006 from 2.52 to 1.18, 08NH005 from 0.90
+  to -0.58. HYDAT's instantaneous series is shorter and patchier than its daily one, so part of this is a
+  different sample of years; which part is not separated here.
+- **Mixed stations stay near 0.5 on every series.** That is the two-population effect, and it is what is left of
+  the difference from the Pacific Northwest.
+
+**Not settled:** how much of the instantaneous-daily difference at snowmelt stations is missing years and how
+much is real spikes in the instantaneous peaks.
 
 What this means for a real study: British Columbia cannot take one constant. A study would split by flood regime,
 or fit the two populations apart with `flowfreq.mixed`, before any regional value is worth quoting.
