@@ -31,6 +31,9 @@ Saved report specifications load unchanged.
 
 ### Added
 
+- `wsc_basins.elevation`: a station basin's median and mean elevation from Natural Resources Canada's MRDEM-30
+  terrain model (the `basins` extra). It reproduces the median elevations British Columbia's flood bulletin prints
+  for five stations within 1.1 percent.
 - `wsc_basins.class_areas`: the area of each class of a categorical grid (by default Natural Resources Canada's
   2020 land cover) inside a station's basin. Needs the new optional extra, `pip install flowfreq[basins]`
   (`rasterio`). It does not feed a provincial equation: see `docs/CANADA_BASIN_CHARACTERISTICS.md`.

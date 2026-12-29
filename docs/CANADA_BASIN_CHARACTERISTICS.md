@@ -1,7 +1,10 @@
 # Basin characteristics for Canadian stations: what a national grid gives
 
-Checked 2026-12-29. The question: can the lake and wetland area that Ontario's regression needs be read from a
-national land cover grid, so the equation runs from a station number?
+Checked 2026-12-29. Two results. Median elevation for British Columbia reproduces the province's published values
+(the section near the end). Lake and wetland area for Ontario does not, from either grid tried.
+
+The first question: can the lake and wetland area that Ontario's regression needs be read from a national land
+cover grid, so the equation runs from a station number?
 
 **No.** Natural Resources Canada's 2020 Land Cover of Canada (30 m) does not reproduce the areas the regression was
 fitted to, and the difference moves the flood estimate by 2 to 163 percent. `wsc_basins.class_areas` reads the grid
@@ -35,13 +38,56 @@ if the grid's lake and wetland area replaced the thesis's.
   three of the eight basins have under 5 km2 of water.
 - The basin polygons are not the cause: seven of eight are within 2 percent of the thesis's area.
 
-## What follows
+## Ontario's own land cover (checked 2026-12-29)
 
-- Ontario's lake and wetland area stays an input the caller supplies, from Ontario's own tool or land cover.
-- The next thing to try is Ontario's own land cover (the Ontario Land Cover Compilation), which is what the
-  regression's values were measured on. It needs a host allowed and the same eight-station check.
-- `class_areas` stays: it is the reader any categorical grid needs, and the class shares it gives are the grid's
-  own, correctly weighted by the polygon's area.
+The Ontario Land Cover Compilation v2 (15 m; the province's download service, 1.06 GB) was tried on the same
+stations, taking classes 1 and 2 as open water and 5 to 8 as marsh, swamp, fen and bog. **It does not reproduce
+the table either.**
+
+| Station | Thesis | Open water | Wetland | Total | Difference | 100-year flood |
+|---|---|---|---|---|---|---|
+| 02HL003 | 50.39 | 17.95 | 23.04 | 40.99 | -19% | +10% |
+| 02AC002 | 256.09 | 257.94 | 45.20 | 303.15 | +18% | -7% |
+| 02AE001 | 54.15 | 68.79 | 18.44 | 87.23 | +61% | -20% |
+| 02BF004 | 3.34 | 0.99 | 0.38 | 1.38 | -59% | +19% |
+| 05QD017 | 0.01 | 0.66 | 0.00 | 0.66 | 66 times | -66% |
+| 02FF007 | 4.90 | 1.65 | 22.47 | 24.12 | +392% | -16% |
+| 02GA043 | 1.03 | 0.01 | 1.25 | 1.26 | +23% | -7% |
+| 02HK008 | 25.86 | 0.85 | 26.23 | 27.09 | +5% | -4% |
+
+It is closer than the national grid where wetland dominates (02HK008, 02GA043) and at the thesis's example station
+05PB018 (67.7 against 72.07), and further off elsewhere. Two cautions on this table: the package carries no legend,
+so the class meanings are from the product's documentation as recalled, not read from the file; and Ontario's data
+catalogue, which would confirm them, refuses automated requests. What land cover and what rule Ontario's Flow
+Assessment Tool used in 2015 is not established.
+
+## What follows for Ontario
+
+- The lake and wetland area stays an input the caller supplies, from Ontario's own tool.
+- No grid tried reproduces it. Further work needs the tool's documentation, not another grid.
+- `class_areas` stays: it is the reader any categorical grid needs.
+
+## Median elevation for British Columbia: reproduces
+
+British Columbia's bulletin (2020-1-RFFA, Tables 3-1, 3-7 and 3-9) prints the median basin elevation of five
+stations. `wsc_basins.elevation`, on Natural Resources Canada's MRDEM-30 terrain model, gives:
+
+| Station | River | Area, bulletin (km2) | polygon | Median elevation, bulletin (m) | MRDEM-30 | Difference |
+|---|---|---|---|---|---|---|
+| 08FF001 | Kitimat below Hirsch Creek | 1,990 | 1,999 | 840 | 834 | -0.7% |
+| 08FF002 | Hirsch Creek near the mouth | 353 | 353 | 987 | 976 | -1.1% |
+| 08EF005 | Zymoetz above O.K. Creek | 2,850 | 2,919 | 1,147 | 1,139 | -0.7% |
+| 08EG012 | Exchamsiks near Terrace | 370 | 369 | 916 | 914 | -0.2% |
+| 08DB001 | Nass above Shumal Creek | 18,400 | 18,338 | 1,119 | 1,118 | -0.1% |
+
+At Kitimat the bulletin's worked example gives 1,197, 1,839 and 2,053 m3/s with 840 m and 1,198, 1,839 and 2,053
+with 834 m: the difference does not reach the printed digits. The bulletin used other terrain data (Mapzen tiles
+and the Canadian DEM), so agreement within about 1 percent is what can be expected.
+
+A basin read takes 1 to 5 seconds; the Fraser at Hope (217,000 km2) takes 12, read at every fifth cell.
+
+British Columbia's equations still cannot run from a station number alone: they also need mean annual
+precipitation, which the bulletin took from ClimateNA and PRISM. That is the next characteristic.
 
 ## A note on area
 

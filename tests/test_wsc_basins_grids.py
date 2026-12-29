@@ -1,4 +1,4 @@
-"""Class areas of a categorical grid inside a basin (``wsc_basins.class_areas``).
+"""Grid statistics inside a basin (``wsc_basins.class_areas`` and ``elevation``).
 
 The grids are written here: a known pattern of classes over a known rectangle, so the
 answer is arithmetic. Skipped without rasterio (the ``basins`` extra), which CI does not
@@ -107,3 +107,45 @@ def test_refusals(tmp_path: Path, halves: Path) -> None:
 def test_land_cover_legend_names_water_and_wetland() -> None:
     assert wsc_basins.LAND_COVER_2020_CLASSES[18] == "water"
     assert wsc_basins.LAND_COVER_2020_CLASSES[14] == "wetland"
+
+
+@pytest.fixture()
+def slope(tmp_path: Path) -> Path:
+    # Elevation rises 10 m per row southward from 0: row r is 10 r. No data in the last column.
+    cells = np.repeat(np.arange(100, dtype="float32")[:, None] * 10.0, 100, axis=1)
+    cells[:, 99] = -32767.0
+    return write_grid(tmp_path / "slope.tif", cells, nodata=-32767.0)
+
+
+def test_elevation_of_a_rectangle(slope: Path) -> None:
+    basin = rectangle(-99.7, 49.4, -99.3, 49.8)  # rows 20 to 59: 200 m to 590 m
+    result = wsc_basins.elevation(basin, slope)
+    assert (result.minimum, result.maximum) == (200.0, 590.0)
+    assert result.median == pytest.approx(395.0)
+    assert result.mean == pytest.approx(395.0)
+    assert result.n_cells == 40 * 40
+    assert result.cell_size == pytest.approx(0.01)
+    assert (result.station, result.source) == ("00XX000", str(slope))
+
+
+def test_elevation_leaves_out_no_data(slope: Path) -> None:
+    basin = rectangle(-99.2, 49.4, -99.0, 49.8)  # 20 columns, the last of them no data
+    assert wsc_basins.elevation(basin, slope).n_cells == 40 * 19
+
+
+def test_a_large_basin_is_read_coarser(slope: Path) -> None:
+    basin = rectangle(-99.7, 49.4, -99.3, 49.8)
+    coarse = wsc_basins.elevation(basin, slope, max_cells=400)
+    assert coarse.n_cells == 20 * 20
+    assert coarse.cell_size == pytest.approx(0.02)
+    assert coarse.median == pytest.approx(395.0, abs=10.0)
+
+
+def test_elevation_refusals(tmp_path: Path, slope: Path) -> None:
+    with pytest.raises(ValueError, match="outside"):
+        wsc_basins.elevation(rectangle(-90.0, 40.0, -89.5, 40.5), slope)
+    empty = write_grid(
+        tmp_path / "empty.tif", np.full((100, 100), -32767.0, dtype="float32"), nodata=-32767.0
+    )
+    with pytest.raises(ValueError, match="no cell"):
+        wsc_basins.elevation(rectangle(-99.7, 49.4, -99.3, 49.8), empty)

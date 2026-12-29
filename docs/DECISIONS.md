@@ -5,6 +5,13 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-29 — Median elevation for BC is built; Ontario's lake and wetland area stays the caller's
+Owner: "look for Ontario's own land cover and then move to elevation for bc". Ontario's Land Cover Compilation does
+not reproduce the thesis's areas either, so nothing is wired there. `wsc_basins.elevation` (MRDEM-30) reproduces
+BC's five printed median elevations within 1.1 percent and is built. Lead's choices, open to reversal: not yet
+wired into `regression.british_columbia` (precipitation is still missing); basins over 25 million cells are read
+coarser. Lives in: `docs/CANADA_BASIN_CHARACTERISTICS.md`.
+
 ### 2026-12-29 — `rasterio` is an optional extra; a national grid does not feed Ontario's equation
 Owner: approved `rasterio` as the `basins` extra, and lake and water area first, checked against Ontario's station
 table. The check failed (2 to 163 percent change in the 100-year flood at the eight stations), so by the plan's

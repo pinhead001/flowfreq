@@ -49,3 +49,11 @@ Intent: the area of each class of a categorical grid inside a basin, by share of
 feeding a provincial equation. Acceptance: arithmetic on grids written in the test; the published check against
 Ontario's eight stations failed and is recorded in `docs/CANADA_BASIN_CHARACTERISTICS.md`. Review focus: shares of
 the polygon's area, not cell counts times cell size; `rasterio` imported only inside the function.
+
+## Addendum 2026-12-29: `elevation`
+
+Intent: a basin's median and mean elevation from an elevation grid, by default NRCan's MRDEM-30. Non-goals: slope,
+hypsometry, wiring into `regression.british_columbia`. Acceptance: BC Bulletin 2020-1-RFFA Tables 3-1, 3-7 and 3-9
+print median elevation for five stations; all five reproduce within 1.1 percent (the bulletin used other terrain
+data). Tests are arithmetic on grids written in the test, since the real grid and archives are not shipped. Review
+focus: the coarser read of large basins (`max_cells`), and statistics unweighted by cell area.

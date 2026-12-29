@@ -221,8 +221,9 @@ CI should test the supported Python matrix.
   quarterly SQLite file), `require_unregulated`, `water_year_daily_maxima`
 - **`wsc_basins.py`** — a WSC station's drainage polygon from ECCC's basin polygons (archives not shipped; `basin`,
   `read_basins`), its area and centroid; refused where the area is over 5 percent from HYDAT's gross area;
-  `class_areas` (land cover classes inside the basin; needs the `basins` extra, `rasterio`, imported only when called,
-  not installed in CI; not wired to any provincial equation, `docs/CANADA_BASIN_CHARACTERISTICS.md`)
+  `class_areas` (land cover classes inside the basin) and `elevation` (median and mean, MRDEM-30; matches BC's
+  bulletin within 1.1 percent at five stations). Both need the `basins` extra, `rasterio`, imported only when called
+  and not installed in CI; neither is wired to a provincial equation (`docs/CANADA_BASIN_CHARACTERISTICS.md`)
 - **`crosswalk.py`** — USGS-WSC boundary pairs (`data/usgs_wsc_crosswalk.csv`, eleven pairs, each with its shared-peak
   or shared-day counts; `tools/build_crosswalk.py` rechecks them) and `paired_peaks`, the two records side by side, never merged
 - **`peak_codes.py`** — NWIS peak qualification codes → B17C treatment (peakfq's `siteQT`)
