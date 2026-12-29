@@ -273,6 +273,19 @@ def _nid_text() -> str:
         return fh.read()
 
 
+@pytest.fixture(autouse=True)
+def _small_offline_nid(request, monkeypatch):
+    """Offline tests load a 31-dam inventory, and never reach for NID's CSV."""
+    if request.node.get_closest_marker("requires_network") is not None:
+        return
+    monkeypatch.setattr(reg, "NID_MIN_DAMS", 1)
+
+    def no_csv(timeout, retries, dest):
+        raise reg.NIDUnavailableError("CSV not stubbed")
+
+    monkeypatch.setattr(reg, "_nid_from_csv", no_csv)
+
+
 @pytest.fixture(scope="module")
 def nid() -> reg.NIDInventory:
     dams, updated = reg.parse_nid_csv(_nid_text())
@@ -404,6 +417,58 @@ def test_load_nid_keeps_the_cache_when_the_download_is_not_a_geopackage(
     c = classify_site(ABSENT_SITE, use_current_nid=True, region="UT", lat=40.7, lon=-111.6)
     assert c.site_class is SiteClass.UNKNOWN
     assert any("NID" in u for u in c.current["unavailable"])
+
+
+_ONE_DAM = [{"NID ID": "UT00001", "Latitude": "40", "Longitude": "-111"}]
+
+
+def test_load_nid_refuses_a_short_inventory(tmp_path, monkeypatch):
+    """NID's GeoPackage held 6,483 of about 92,000 dams on 2026-12-28 and load_nid cached
+    it as the inventory, so every basin's storage was counted from a fraction of its dams."""
+    monkeypatch.setattr(reg, "NID_MIN_DAMS", 31)
+    monkeypatch.setattr(reg, "_download_nid", lambda t, r, dest: _write_nid_gpkg(dest))
+    assert len(reg.load_nid(tmp_path).dams) == 31
+    cached = (tmp_path / reg.NID_CACHE_FILE).read_bytes()
+
+    monkeypatch.setattr(reg, "NID_MIN_DAMS", 32)
+    # The cache is now short as well: it is neither served as fresh nor fallen back on.
+    with pytest.raises(reg.NIDUnavailableError, match="31 dams, fewer than"):
+        reg.load_nid(tmp_path)
+    assert (tmp_path / reg.NID_CACHE_FILE).read_bytes() == cached
+    with pytest.raises(reg.NIDUnavailableError, match="31 dams, fewer than"):
+        reg.load_nid(tmp_path / "empty")
+    assert not (tmp_path / "empty" / reg.NID_CACHE_FILE).exists()
+
+
+def test_load_nid_keeps_a_whole_cache_when_the_download_is_short(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(reg, "NID_MIN_DAMS", 31)
+    monkeypatch.setattr(reg, "_download_nid", lambda t, r, dest: _write_nid_gpkg(dest))
+    reg.load_nid(tmp_path)
+    monkeypatch.setattr(reg, "_download_nid", lambda t, r, dest: _write_nid_gpkg(dest, _ONE_DAM))
+    with caplog.at_level(logging.WARNING, logger="flowfreq.regulation"):
+        stale = reg.load_nid(tmp_path, refresh=True)
+    assert len(stale.dams) == 31 and "stale NID cache" in caplog.text
+
+
+def test_load_nid_reads_the_csv_when_the_geopackage_is_short(tmp_path, monkeypatch, caplog):
+    monkeypatch.undo()  # the real _nid_from_csv
+    monkeypatch.setattr(reg, "NID_MIN_DAMS", 31)
+    text = _nid_text()
+
+    def download(timeout, retries, dest, url=reg.NID_GPKG_URL):
+        if url == reg.NID_CSV_URL:
+            dest.write_text(text, encoding="utf-8")
+        else:
+            _write_nid_gpkg(dest, _ONE_DAM)
+
+    monkeypatch.setattr(reg, "_download_nid", download)
+    with caplog.at_level(logging.WARNING, logger="flowfreq.regulation"):
+        inv = reg.load_nid(tmp_path)
+    assert len(inv.dams) == 31 and inv.data_last_updated == "2026-09-23"
+    assert "returned 1 dams" in caplog.text
+    meta = json.loads((tmp_path / reg.NID_META_FILE).read_text(encoding="utf-8"))
+    assert meta["source"] == reg.NID_CSV_URL and meta["rows"] == 31
+    assert not [p for p in tmp_path.iterdir() if p.name.endswith(".part")]
 
 
 def test_nid_cache_dir_honours_env(monkeypatch, tmp_path):
