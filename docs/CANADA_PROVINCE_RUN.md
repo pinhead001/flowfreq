@@ -83,8 +83,27 @@ snowmelt under 10), so the counts differ a little from the earlier split.
 - **Mixed stations stay near 0.5 on every series.** That is the two-population effect, and it is what is left of
   the difference from the Pacific Northwest.
 
-**Not settled:** how much of the instantaneous-daily difference at snowmelt stations is missing years and how
-much is real spikes in the instantaneous peaks.
+**The instantaneous-daily difference, split (2026-12-29).** Each station was fitted four ways: instantaneous
+peaks, instantaneous and daily peaks over the years both series have, and all daily peaks. Mean station skew:
+
+| Regime | Stations | Instantaneous | Daily, same years | Daily, all years | Same years (peaks differ) | Missing years |
+|---|---|---|---|---|---|---|
+| Snowmelt | 45 | 0.28 | 0.14 | 0.09 | +0.13 | +0.05 |
+| Mixed | 18 | 0.55 | 0.51 | 0.51 | +0.04 | 0.00 |
+| Rain | 11 | 0.01 | 0.16 | 0.19 | -0.12 | -0.03 |
+
+- At snowmelt stations about 70 percent of the 0.18 is the peaks themselves, over the same years, and 30 percent
+  is years the instantaneous series lacks (a median of 46 years against 58).
+- The same-years part sits in a few stations: without the six largest it is 0.03, and the median is 0.05. At
+  those stations a few instantaneous peaks are far above the day's mean (08NE006: up to 4.3 times, skew 2.52
+  against 0.86; 08NC004: 1.55 against 0.75), where the usual ratio at snowmelt stations is 1.10.
+- The missing-years part is also uneven: ten stations move by more than 0.3 (08NH005 by 1.10, with 15 more years
+  of daily record).
+- At rain stations the sign reverses: instantaneous peaks give a lower skew than daily ones.
+
+So a BC study on instantaneous peaks would have to look at those few stations' largest peaks one by one before
+using them. Whether those peaks are real (rain on snow, debris or ice surges) or recording artefacts is not
+something the record shows.
 
 What this means for a real study: British Columbia cannot take one constant. A study would split by flood regime,
 or fit the two populations apart with `flowfreq.mixed`, before any regional value is worth quoting.
