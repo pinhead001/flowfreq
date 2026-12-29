@@ -57,3 +57,11 @@ hypsometry, wiring into `regression.british_columbia`. Acceptance: BC Bulletin 2
 print median elevation for five stations; all five reproduce within 1.1 percent (the bulletin used other terrain
 data). Tests are arithmetic on grids written in the test, since the real grid and archives are not shipped. Review
 focus: the coarser read of large basins (`max_cells`), and statistics unweighted by cell area.
+
+## Addendum 2026-12-29: `mean_annual_precipitation` and `british_columbia.estimate_at_station`
+
+Intent: BC's regional equations from a station number, with area, median elevation and mean annual precipitation
+computed from the station's polygon. Non-goals: choosing the region; downloading the 1.1 GB normals archive;
+other provinces. Acceptance: the bulletin's five printed MAP values within 1.3 percent with the 1961-1990 normal,
+and its Kitimat worked example within 0.2 percent. Review focus: the normal period (1981-2010 is 2 to 7 percent
+low); nothing here is a frequency analysis of the station's record.

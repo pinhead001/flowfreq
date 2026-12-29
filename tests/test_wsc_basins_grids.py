@@ -149,3 +149,49 @@ def test_elevation_refusals(tmp_path: Path, slope: Path) -> None:
     )
     with pytest.raises(ValueError, match="no cell"):
         wsc_basins.elevation(rectangle(-99.7, 49.4, -99.3, 49.8), empty)
+
+
+def test_mean_annual_precipitation(tmp_path: Path, slope: Path) -> None:
+    basin = rectangle(-99.7, 49.4, -99.3, 49.8)
+    assert wsc_basins.mean_annual_precipitation(basin, slope) == pytest.approx(395.0)
+    negative = write_grid(tmp_path / "negative.tif", np.full((100, 100), -5.0, dtype="float32"))
+    with pytest.raises(ValueError, match="not a precipitation grid"):
+        wsc_basins.mean_annual_precipitation(basin, negative)
+
+
+def test_british_columbia_from_a_station_number(tmp_path: Path) -> None:
+    from flowfreq.regression import british_columbia as bc
+
+    directory = Path(__file__).parent / "fixtures" / "wsc_basins"
+    basin = wsc_basins.basin("11AB025", directory)
+    lons = [x for polygon in basin.polygons for ring in polygon for x in ring[:, 0]]
+    lats = [y for polygon in basin.polygons for ring in polygon for y in ring[:, 1]]
+    west, north = min(lons) - 0.1, max(lats) + 0.1
+    size = max(max(lons) - west, north - min(lats)) + 0.1
+
+    def constant(name: str, value: float) -> Path:
+        path = tmp_path / name
+        with rasterio.open(
+            path,
+            "w",
+            driver="GTiff",
+            width=200,
+            height=200,
+            count=1,
+            dtype="float32",
+            crs="EPSG:4326",
+            transform=from_origin(west, north, size / 200, size / 200),
+        ) as target:
+            target.write(np.full((200, 200), value, dtype="float32"), 1)
+        return path
+
+    rain, terrain = constant("rain.tif", 500.0), constant("terrain.tif", 800.0)
+    table = bc.estimate_at_station("11AB025", "14.1", rain, directory, elevation_raster=terrain)
+    expected = bc.estimate("14.1", basin.area_km2, 500.0, 800.0)
+    np.testing.assert_allclose(table.flow_cms, expected.flow_cms)
+    assert table.attrs["station"] == "11AB025"
+    assert table.attrs["precipitation_mm"] == pytest.approx(500.0)
+    assert table.attrs["median_elevation_m"] == pytest.approx(800.0)
+    assert table.attrs["area_km2"] == pytest.approx(basin.area_km2)
+    with pytest.raises(ValueError, match="region"):
+        bc.estimate_at_station("11AB025", "99", rain, directory, elevation_raster=terrain)

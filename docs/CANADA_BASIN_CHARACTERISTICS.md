@@ -62,8 +62,9 @@ fits the reading used here: 1 and 2 water, 5 to 8 marsh, swamp, fen and bog. The
 What the thesis itself says (its Table 5): the tool reports open water (`OpWAreaKm`), wetland (`WetlAreaKm`) and
 their sum (`WatrAreaKm`), from land cover combining the Provincial Land Cover Database, Far North Land Cover and
 SOLRIS. That describes this compilation, yet it does not reproduce. The tool's user guide (linked from Ontario's
-page for the tool) would say whether open water came from land cover or from mapped waterbodies; it was not
-reachable from the development environment on 2026-12-29.
+page for the tool) would say whether open water came from land cover or from mapped waterbodies; the tool's
+metadata record links it (`OWIT-UserGuide.docx` on the ministry's document server), and that server refused the
+download on 2026-12-29 ("The request is blocked"). It needs a download by hand.
 
 ## What follows for Ontario
 
@@ -111,9 +112,10 @@ So the bulletin's MAP is the 1961-1990 normal, ClimateNA's default, and the basi
 median is 1,023). The file is `Normal_1961_1990_MAP.tif` inside `Normal_1961_1990_bioclim.zip` (1.1 GB; the grid
 itself is 48 MB), so unlike the terrain model it cannot be read by window from the server: it is downloaded once.
 
-This was computed with `elevation`, whose mean is the mean of any grid. Nothing new is built for it yet: a function
-named for precipitation, and the step that runs BC's equations from a station number, wait for the owner.
-
+`wsc_basins.mean_annual_precipitation` does this, and `regression.british_columbia.estimate_at_station` runs the
+equations from a station number: polygon area, MRDEM-30 median elevation, ClimateNA mean. At Kitimat (08FF001,
+ecoprovince 13.2) it gives 1,194, 1,834 and 2,048 m3/s against the bulletin's 1,197, 1,839 and 2,053, 0.2 percent
+low. The region is still the caller's.
 
 ## A note on area
 

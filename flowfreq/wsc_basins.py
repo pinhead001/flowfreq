@@ -79,6 +79,13 @@ LAND_COVER_2020_CLASSES = {
 }
 #: Natural Resources Canada's MRDEM-30 terrain model, 30 m, one cloud-optimized file.
 ELEVATION_URL = "https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif"
+#: AdaptWest's ClimateNA normals (1 km, North America). The archive holds ``MAP_FILE``, the
+#: grid :func:`mean_annual_precipitation` reads; it is downloaded and extracted by the caller.
+CLIMATENA_NORMALS_URL = (
+    "https://s3-us-west-2.amazonaws.com/www.cacpd.org/CMIP6v73/normals/"
+    "Normal_1961_1990_bioclim.zip"
+)
+MAP_FILE = "Normal_1961_1990_MAP.tif"
 #: Most cells :func:`elevation` reads; a larger basin is read from a coarser grid.
 MAX_ELEVATION_CELLS = 25_000_000
 # NAD83(CSRS), the datum of ECCC's polygons.
@@ -90,6 +97,7 @@ __all__ = [
     "Basin",
     "BasinAreaMismatch",
     "BasinElevation",
+    "CLIMATENA_NORMALS_URL",
     "ELEVATION_URL",
     "LAND_COVER_2020_CLASSES",
     "LAND_COVER_2020_URL",
@@ -97,6 +105,7 @@ __all__ = [
     "basin",
     "class_areas",
     "elevation",
+    "mean_annual_precipitation",
     "polygon_area_km2",
     "read_basins",
 ]
@@ -589,3 +598,42 @@ def elevation(
         cell_size=float(cell_size),
         source=str(raster),
     )
+
+
+def mean_annual_precipitation(basin: Basin, raster: Union[str, Path], *, band: int = 1) -> float:
+    """Mean annual precipitation over a basin, in the grid's units (mm for ClimateNA).
+
+    The mean of the cells whose centers fall in the polygon. British Columbia's flood
+    bulletin used ClimateNA's 1961-1990 normal this way: the basin means of AdaptWest's
+    1 km grid reproduce its five printed values within 1.3 percent (the 1981-2010 normal
+    is 2 to 7 percent lower).
+
+    Needs ``rasterio`` (``pip install flowfreq[basins]``).
+
+    Parameters
+    ----------
+    basin : Basin
+    raster : str or path
+        A precipitation GeoTIFF: ``MAP_FILE`` from the archive at
+        :data:`CLIMATENA_NORMALS_URL`. There is no default; the archive is 1.1 GB and is
+        not read from the server.
+    band : int, default 1
+
+    Returns
+    -------
+    float
+
+    Raises
+    ------
+    ImportError
+        ``rasterio`` is not installed.
+    ValueError
+        The basin is outside the grid, has no cell with a value, or has a negative one.
+    """
+    cells = elevation(basin, raster, band=band)
+    if cells.minimum < 0.0:
+        raise ValueError(
+            f"{basin.station}: {raster} has negative values in the basin; "
+            "it is not a precipitation grid"
+        )
+    return cells.mean

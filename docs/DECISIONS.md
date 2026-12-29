@@ -5,6 +5,12 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-29 — BC's equations run from a station number
+Owner: "Yes" to building a precipitation function and the station-number route. Precipitation is ClimateNA's
+1961-1990 normal (AdaptWest, 1 km), the period that reproduces the bulletin; the caller downloads the grid and
+gives its path. Lead's choices, open to reversal: the region stays the caller's; no default precipitation path.
+Lives in: `docs/CANADA_BASIN_CHARACTERISTICS.md`.
+
 ### 2026-12-29 — Median elevation for BC is built; Ontario's lake and wetland area stays the caller's
 Owner: "look for Ontario's own land cover and then move to elevation for bc". Ontario's Land Cover Compilation does
 not reproduce the thesis's areas either, so nothing is wired there. `wsc_basins.elevation` (MRDEM-30) reproduces
