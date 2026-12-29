@@ -510,11 +510,10 @@ def load_nid(
     meta: Dict[str, Any] = {}
     if data_path.exists() and meta_path.exists():
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        if int(meta.get("rows", NID_MIN_DAMS)) < NID_MIN_DAMS:
+        cached_rows = int(meta.get("rows", NID_MIN_DAMS))
+        if cached_rows < NID_MIN_DAMS:
             logger.warning(
-                "Ignoring the NID cache retrieved %s: %s dams is not the whole inventory",
-                meta["retrieved"],
-                meta["rows"],
+                "Ignoring the NID cache: %d dams is not the whole inventory", cached_rows
             )
             meta = {}
         else:
