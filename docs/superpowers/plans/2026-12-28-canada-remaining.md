@@ -4,6 +4,11 @@ Three pieces, in the order proposed. Each is its own design and pull request. No
 
 ## A. Basin characteristics from national grids
 
+Status 2026-12-29: the owner approved `rasterio` as the optional `basins` extra. `wsc_basins.class_areas` is built.
+The first check failed: the national land cover does not reproduce Ontario's lake and wetland areas
+(`docs/CANADA_BASIN_CHARACTERISTICS.md`), so it is not wired to the Ontario equation. Next: Ontario's own land
+cover for that check; elevation for BC once `datacube.services.geo.ca` is allowed.
+
 Why first: it is what lets a provincial equation run from a station number. Today the caller supplies area,
 precipitation, elevation and lake area by hand.
 

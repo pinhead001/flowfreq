@@ -10,8 +10,15 @@ A polygon's area is compared with HYDAT's gross drainage area. ECCC says the two
 until HYDAT's areas are reviewed, so a difference over the tolerance is refused by default
 rather than passed on: the caller decides which area to believe.
 
-Only the polygon, its area and its centroid are given. Elevation, precipitation and land
-cover need national grids and are not computed here.
+The polygon, its area and its centroid need nothing beyond the archive.
+:func:`class_areas` adds the area of each class of a categorical grid (a land cover map)
+inside the basin; it needs ``rasterio`` (the ``basins`` extra) and reads only the basin's
+window of a local or remote file. Elevation and precipitation are not computed here.
+
+A class area from a national grid is that grid's, not a provincial report's: Natural
+Resources Canada's 2020 land cover does not reproduce the lake and wetland areas Ontario's
+regression was fitted to (``docs/CANADA_BASIN_CHARACTERISTICS.md``), so nothing here feeds
+a provincial equation.
 """
 
 from __future__ import annotations
@@ -43,13 +50,42 @@ _DOWNLOAD_TIMEOUT = 600.0
 _A_KM = 6378.137
 _E2 = 0.00669438002290
 
+#: Natural Resources Canada's 2020 Land Cover of Canada, 30 m, one cloud-optimized file.
+LAND_COVER_2020_URL = (
+    "https://datacube-prod-data-public.s3.ca-central-1.amazonaws.com/"
+    "store/land/landcover/landcover-2020-classification.tif"
+)
+#: That grid's classes (the North American Land Change Monitoring System legend).
+LAND_COVER_2020_CLASSES = {
+    1: "temperate or sub-polar needleleaf forest",
+    2: "sub-polar taiga needleleaf forest",
+    5: "temperate or sub-polar broadleaf deciduous forest",
+    6: "mixed forest",
+    8: "temperate or sub-polar shrubland",
+    10: "temperate or sub-polar grassland",
+    11: "sub-polar or polar shrubland-lichen-moss",
+    12: "sub-polar or polar grassland-lichen-moss",
+    13: "sub-polar or polar barren-lichen-moss",
+    14: "wetland",
+    15: "cropland",
+    16: "barren land",
+    17: "urban and built-up",
+    18: "water",
+    19: "snow and ice",
+}
+# NAD83(CSRS), the datum of ECCC's polygons.
+_BASIN_CRS = "EPSG:4617"
+
 __all__ = [
     "AREA_TOLERANCE_PERCENT",
     "BASIN_POLYGONS_URL",
     "Basin",
     "BasinAreaMismatch",
+    "LAND_COVER_2020_CLASSES",
+    "LAND_COVER_2020_URL",
     "archive_name",
     "basin",
+    "class_areas",
     "polygon_area_km2",
     "read_basins",
 ]
@@ -367,3 +403,66 @@ def basin(
             "allow_area_mismatch=True to take the polygon anyway"
         )
     return result
+
+
+def class_areas(
+    basin: Basin, raster: Union[str, Path] = LAND_COVER_2020_URL, *, band: int = 1
+) -> Dict[int, float]:
+    """Area of each class of a categorical grid inside a basin.
+
+    Counts the grid's cells whose centers fall in the polygon, by class, and gives each
+    class its share of the polygon's own area (:attr:`Basin.area_km2`). Shares, not cell
+    counts times cell size: a national grid's projection need not keep area (Canada's
+    Lambert conformal grid overstates it by 5 percent in southern Ontario).
+
+    Only the basin's window of the file is read, so a remote cloud-optimized file costs a
+    few requests. Needs ``rasterio`` (``pip install flowfreq[basins]``).
+
+    Parameters
+    ----------
+    basin : Basin
+        From :func:`basin` or :func:`read_basins`.
+    raster : str or path, default :data:`LAND_COVER_2020_URL`
+        A categorical GeoTIFF, local or ``https://``. The default is Natural Resources
+        Canada's 2020 land cover; :data:`LAND_COVER_2020_CLASSES` names its classes.
+    band : int, default 1
+
+    Returns
+    -------
+    dict of int to float
+        Square kilometres by class value, classes in ascending order; they sum to the
+        polygon's area. The grid's no-data cells are left out before the shares are taken.
+
+    Raises
+    ------
+    ImportError
+        ``rasterio`` is not installed.
+    ValueError
+        The grid is not of an integer type, or no cell of it falls in the basin.
+    """
+    try:
+        import rasterio
+        from rasterio.mask import mask
+        from rasterio.warp import transform_geom
+    except ImportError as exc:
+        raise ImportError("class_areas needs rasterio: pip install 'flowfreq[basins]'") from exc
+
+    geometry = {
+        "type": "MultiPolygon",
+        "coordinates": [[ring.tolist() for ring in polygon] for polygon in basin.polygons],
+    }
+    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="3"):
+        with rasterio.open(str(raster)) as source:
+            if not np.issubdtype(np.dtype(source.dtypes[band - 1]), np.integer):
+                raise ValueError(f"{raster}: band {band} is {source.dtypes[band - 1]}, not classes")
+            shape = transform_geom(_BASIN_CRS, source.crs, geometry)
+            try:
+                cells, _ = mask(source, [shape], crop=True, filled=False, indexes=band)
+            except ValueError as exc:  # rasterio: the shape does not overlap the grid
+                raise ValueError(f"{basin.station}: the basin is outside {raster}") from exc
+    inside = np.ma.compressed(cells)
+    if inside.size == 0:
+        raise ValueError(f"{basin.station}: no cell of {raster} falls in the basin")
+    values, counts = np.unique(inside, return_counts=True)
+    per_cell = basin.area_km2 / float(counts.sum())
+    return {int(v): float(c) * per_cell for v, c in zip(values, counts)}

@@ -42,3 +42,10 @@ polygon, and one way to reach the four provincial equation modules.
   before the fit, so nothing is unscreened.
 - `read_basins` parses one line per station and relies on ECCC's one-feature-per-line layout.
 - `_download` holds an archive in memory before writing it (340 MB at most).
+
+## Addendum 2026-12-29: `class_areas`
+
+Intent: the area of each class of a categorical grid inside a basin, by share of the polygon's area. Non-goal:
+feeding a provincial equation. Acceptance: arithmetic on grids written in the test; the published check against
+Ontario's eight stations failed and is recorded in `docs/CANADA_BASIN_CHARACTERISTICS.md`. Review focus: shares of
+the polygon's area, not cell counts times cell size; `rasterio` imported only inside the function.

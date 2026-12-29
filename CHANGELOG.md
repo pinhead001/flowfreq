@@ -31,6 +31,9 @@ Saved report specifications load unchanged.
 
 ### Added
 
+- `wsc_basins.class_areas`: the area of each class of a categorical grid (by default Natural Resources Canada's
+  2020 land cover) inside a station's basin. Needs the new optional extra, `pip install flowfreq[basins]`
+  (`rasterio`). It does not feed a provincial equation: see `docs/CANADA_BASIN_CHARACTERISTICS.md`.
 - `flowfreq statewide CODE --province`: the province-wide run from the command line, with `--reference-network`
   and `--allow-regulated`.
 - `skew_study.station_table`, `peak_correlations` and `fit_from_table`: a constant regional skew study from a set

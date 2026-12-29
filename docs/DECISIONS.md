@@ -5,6 +5,13 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-29 — `rasterio` is an optional extra; a national grid does not feed Ontario's equation
+Owner: approved `rasterio` as the `basins` extra, and lake and water area first, checked against Ontario's station
+table. The check failed (2 to 163 percent change in the 100-year flood at the eight stations), so by the plan's
+rule the grid's value is not wired to `regression.ontario`. Lead's choice, open to reversal: keep
+`wsc_basins.class_areas` as a reader with no provincial use yet.
+Lives in: `docs/CANADA_BASIN_CHARACTERISTICS.md`.
+
 ### 2026-12-28 — A Canadian regional skew is a tool, not a shipped value
 Owner: "4 tool only". flowfreq ships no regional skew it derived: there is no published source to check one
 against. `skew_study.station_table`, `peak_correlations` and `fit_from_table` let a user run a study; nothing
