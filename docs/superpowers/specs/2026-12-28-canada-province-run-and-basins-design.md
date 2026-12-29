@@ -42,3 +42,26 @@ polygon, and one way to reach the four provincial equation modules.
   before the fit, so nothing is unscreened.
 - `read_basins` parses one line per station and relies on ECCC's one-feature-per-line layout.
 - `_download` holds an archive in memory before writing it (340 MB at most).
+
+## Addendum 2026-12-29: `class_areas`
+
+Intent: the area of each class of a categorical grid inside a basin, by share of the polygon's area. Non-goal:
+feeding a provincial equation. Acceptance: arithmetic on grids written in the test; the published check against
+Ontario's eight stations failed and is recorded in `docs/CANADA_BASIN_CHARACTERISTICS.md`. Review focus: shares of
+the polygon's area, not cell counts times cell size; `rasterio` imported only inside the function.
+
+## Addendum 2026-12-29: `elevation`
+
+Intent: a basin's median and mean elevation from an elevation grid, by default NRCan's MRDEM-30. Non-goals: slope,
+hypsometry, wiring into `regression.british_columbia`. Acceptance: BC Bulletin 2020-1-RFFA Tables 3-1, 3-7 and 3-9
+print median elevation for five stations; all five reproduce within 1.1 percent (the bulletin used other terrain
+data). Tests are arithmetic on grids written in the test, since the real grid and archives are not shipped. Review
+focus: the coarser read of large basins (`max_cells`), and statistics unweighted by cell area.
+
+## Addendum 2026-12-29: `mean_annual_precipitation` and `british_columbia.estimate_at_station`
+
+Intent: BC's regional equations from a station number, with area, median elevation and mean annual precipitation
+computed from the station's polygon. Non-goals: choosing the region; downloading the 1.1 GB normals archive;
+other provinces. Acceptance: the bulletin's five printed MAP values within 1.3 percent with the 1961-1990 normal,
+and its Kitimat worked example within 0.2 percent. Review focus: the normal period (1981-2010 is 2 to 7 percent
+low); nothing here is a frequency analysis of the station's record.

@@ -31,6 +31,17 @@ Saved report specifications load unchanged.
 
 ### Added
 
+- `regression.british_columbia.estimate_at_station`: British Columbia's regional equations from a WSC station
+  number. Area is ECCC's polygon, median elevation is from MRDEM-30, and mean annual precipitation is from
+  ClimateNA's 1961-1990 normal (`wsc_basins.mean_annual_precipitation`), which reproduces the bulletin's five printed
+  values within 1.3 percent. At the Kitimat River the result is 0.2 percent below the bulletin's worked example.
+  The region is still given by the caller. Needs the `basins` extra.
+- `wsc_basins.elevation`: a station basin's median and mean elevation from Natural Resources Canada's MRDEM-30
+  terrain model (the `basins` extra). It reproduces the median elevations British Columbia's flood bulletin prints
+  for five stations within 1.1 percent.
+- `wsc_basins.class_areas`: the area of each class of a categorical grid (by default Natural Resources Canada's
+  2020 land cover) inside a station's basin. Needs the new optional extra, `pip install flowfreq[basins]`
+  (`rasterio`). It does not feed a provincial equation: see `docs/CANADA_BASIN_CHARACTERISTICS.md`.
 - `flowfreq statewide CODE --province`: the province-wide run from the command line, with `--reference-network`
   and `--allow-regulated`.
 - `skew_study.station_table`, `peak_correlations` and `fit_from_table`: a constant regional skew study from a set

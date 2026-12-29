@@ -30,7 +30,7 @@ import math
 from functools import lru_cache
 from importlib import resources
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 import pandas as pd
 
@@ -41,6 +41,7 @@ __all__ = [
     "REGIONS",
     "RETURN_PERIODS",
     "estimate",
+    "estimate_at_station",
     "load_library",
     "scaling_exponent",
 ]
@@ -183,5 +184,89 @@ def estimate(
         flow_kind=f"{duration_days}-day mean peak flow, not an instantaneous peak",
         citation=library["source"]["citation"],
         notes=notes,
+    )
+    return table
+
+
+def estimate_at_station(
+    station: str,
+    region: object,
+    precipitation_raster: Union[str, Path],
+    basin_directory: Union[str, Path],
+    *,
+    elevation_raster: Optional[Union[str, Path]] = None,
+    fetch: bool = False,
+    duration_days: int = 1,
+    return_periods: Optional[Sequence[int]] = None,
+) -> pd.DataFrame:
+    """The regional equations at a Water Survey of Canada station, from its number.
+
+    The basin is ECCC's polygon for the station; its area, its median elevation and its
+    mean annual precipitation are computed from it (:mod:`flowfreq.wsc_basins`) and passed
+    to :func:`estimate`. At the Kitimat River (08FF001) this gives 1,194, 1,835 and
+    2,049 m3/s against the bulletin's 1,197, 1,839 and 2,053.
+
+    The region is still the caller's to give. This is the regression estimate for the
+    station's basin, not a frequency analysis of its record.
+
+    Needs ``rasterio`` (``pip install flowfreq[basins]``).
+
+    Parameters
+    ----------
+    station : str
+        WSC station number, as ``"08FF001"``.
+    region : str
+        Ecozone or ecoprovince, as for :func:`estimate`.
+    precipitation_raster : str or path
+        ClimateNA's 1961-1990 mean annual precipitation grid
+        (:func:`flowfreq.wsc_basins.mean_annual_precipitation`).
+    basin_directory : str or path
+        Where ECCC's basin archives are kept.
+    elevation_raster : str or path, optional
+        An elevation grid; NRCan's MRDEM-30, read from its server, by default.
+    fetch : bool, default False
+        Download the basin archive if it is not in ``basin_directory``.
+    duration_days, return_periods
+        As for :func:`estimate`.
+
+    Returns
+    -------
+    pandas.DataFrame
+        As :func:`estimate`, with ``station``, ``area_km2``, ``precipitation_mm``,
+        ``median_elevation_m`` and ``characteristic_sources`` added to ``attrs``.
+
+    Raises
+    ------
+    ImportError
+        ``rasterio`` is not installed.
+    ValueError
+        As :func:`estimate`; no polygon for the station; a polygon whose area differs from
+        HYDAT's by more than 5 percent; a basin outside a grid.
+    """
+    from flowfreq import wsc_basins
+
+    _region_code(region)
+    basin = wsc_basins.basin(station, basin_directory, fetch=fetch)
+    terrain = wsc_basins.ELEVATION_URL if elevation_raster is None else elevation_raster
+    median_elevation = wsc_basins.elevation(basin, terrain).median
+    precipitation = wsc_basins.mean_annual_precipitation(basin, precipitation_raster)
+    table = estimate(
+        region,
+        basin.area_km2,
+        precipitation,
+        median_elevation,
+        duration_days=duration_days,
+        return_periods=return_periods,
+    )
+    table.attrs.update(
+        station=basin.station,
+        area_km2=basin.area_km2,
+        precipitation_mm=precipitation,
+        median_elevation_m=median_elevation,
+        characteristic_sources={
+            "area_km2": "ECCC National Hydrometric Network Basin Polygons",
+            "median_elevation_m": str(terrain),
+            "precipitation_mm": str(precipitation_raster),
+        },
     )
     return table
