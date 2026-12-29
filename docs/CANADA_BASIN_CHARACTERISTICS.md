@@ -56,10 +56,14 @@ the table either.**
 | 02HK008 | 25.86 | 0.85 | 26.23 | 27.09 | +5% | -4% |
 
 It is closer than the national grid where wetland dominates (02HK008, 02GA043) and at the thesis's example station
-05PB018 (67.7 against 72.07), and further off elsewhere. Two cautions on this table: the package carries no legend,
-so the class meanings are from the product's documentation as recalled, not read from the file; and Ontario's data
-catalogue, which would confirm them, refuses automated requests. What land cover and what rule Ontario's Flow
-Assessment Tool used in 2015 is not established.
+05PB018 (67.7 against 72.07), and further off elsewhere. The package's layer file names the odd classes (3 shoreline, 5 marsh, 7 fen, 10 heath, 12 treed upland), which
+fits the reading used here: 1 and 2 water, 5 to 8 marsh, swamp, fen and bog. The even classes are not named in it.
+
+What the thesis itself says (its Table 5): the tool reports open water (`OpWAreaKm`), wetland (`WetlAreaKm`) and
+their sum (`WatrAreaKm`), from land cover combining the Provincial Land Cover Database, Far North Land Cover and
+SOLRIS. That describes this compilation, yet it does not reproduce. The tool's user guide (linked from Ontario's
+page for the tool) would say whether open water came from land cover or from mapped waterbodies; it was not
+reachable from the development environment on 2026-12-29.
 
 ## What follows for Ontario
 
@@ -87,7 +91,10 @@ and the Canadian DEM), so agreement within about 1 percent is what can be expect
 A basin read takes 1 to 5 seconds; the Fraser at Hope (217,000 km2) takes 12, read at every fifth cell.
 
 British Columbia's equations still cannot run from a station number alone: they also need mean annual
-precipitation, which the bulletin took from ClimateNA and PRISM. That is the next characteristic.
+precipitation. The bulletin's regression used MAP from ClimateNA v5.10 (Wang et al., 2016); its Table 2-2 also
+lists PRISM. It does not state the normal period. Candidate grids: AdaptWest's ClimateNA normals (1 km, North
+America) and PCIC's PRISM climatology for BC (about 800 m; 1971-2000, 1981-2010, 1991-2020). Neither has been read
+yet; Kitimat's printed 2,360 mm and the four other stations' values are the check.
 
 ## A note on area
 
