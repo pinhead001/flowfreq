@@ -91,10 +91,29 @@ and the Canadian DEM), so agreement within about 1 percent is what can be expect
 A basin read takes 1 to 5 seconds; the Fraser at Hope (217,000 km2) takes 12, read at every fifth cell.
 
 British Columbia's equations still cannot run from a station number alone: they also need mean annual
-precipitation. The bulletin's regression used MAP from ClimateNA v5.10 (Wang et al., 2016); its Table 2-2 also
-lists PRISM. It does not state the normal period. Candidate grids: AdaptWest's ClimateNA normals (1 km, North
-America) and PCIC's PRISM climatology for BC (about 800 m; 1971-2000, 1981-2010, 1991-2020). Neither has been read
-yet; Kitimat's printed 2,360 mm and the four other stations' values are the check.
+precipitation.
+
+## Mean annual precipitation for British Columbia: reproduces with the 1961-1990 normal
+
+The bulletin's regression used MAP from ClimateNA v5.10 (Wang et al., 2016) and does not state the normal period.
+AdaptWest publishes ClimateNA normals as 1 km grids for North America (ClimateNA v7.3). The basin mean of two
+periods, against the bulletin's five stations (checked 2026-12-29):
+
+| Station | Bulletin (mm) | 1961-1990 | Difference | 1981-2010 | Difference |
+|---|---|---|---|---|---|
+| 08FF001 | 2,360 | 2,347 | -0.6% | 2,224 | -5.7% |
+| 08FF002 | 2,590 | 2,556 | -1.3% | 2,444 | -5.7% |
+| 08EF005 | 1,225 | 1,229 | +0.3% | 1,173 | -4.3% |
+| 08EG012 | 3,288 | 3,284 | -0.1% | 3,045 | -7.4% |
+| 08DB001 | 1,244 | 1,239 | -0.4% | 1,217 | -2.2% |
+
+So the bulletin's MAP is the 1961-1990 normal, ClimateNA's default, and the basin mean, not the median (the Nass
+median is 1,023). The file is `Normal_1961_1990_MAP.tif` inside `Normal_1961_1990_bioclim.zip` (1.1 GB; the grid
+itself is 48 MB), so unlike the terrain model it cannot be read by window from the server: it is downloaded once.
+
+This was computed with `elevation`, whose mean is the mean of any grid. Nothing new is built for it yet: a function
+named for precipitation, and the step that runs BC's equations from a station number, wait for the owner.
+
 
 ## A note on area
 

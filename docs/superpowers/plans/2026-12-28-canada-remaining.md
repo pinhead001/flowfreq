@@ -8,7 +8,9 @@ Status 2026-12-29: the owner approved `rasterio` as the optional `basins` extra.
 The first check failed: the national land cover does not reproduce Ontario's lake and wetland areas
 (`docs/CANADA_BASIN_CHARACTERISTICS.md`), so it is not wired to the Ontario equation. Ontario's own land cover was then tried and does not reproduce them either.
 `wsc_basins.elevation` is built: median elevation from MRDEM-30 reproduces the five stations BC's bulletin prints
-within 1.1 percent. Next: mean annual precipitation for BC (ClimateNA or PRISM), the last input its equations need.
+within 1.1 percent. Mean annual precipitation: AdaptWest's ClimateNA 1961-1990 normal reproduces the bulletin's five values within
+1.3 percent (1981-2010 is 2 to 7 percent low). Next, on the owner's word: a precipitation function and BC's
+equations from a station number.
 
 Why first: it is what lets a provincial equation run from a station number. Today the caller supplies area,
 precipitation, elevation and lake area by hand.
