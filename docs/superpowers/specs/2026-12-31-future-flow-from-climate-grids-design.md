@@ -45,20 +45,20 @@ The exponent C runs from 0.42 to 1.81 by region, so the same precipitation chang
 ## Test against the Columbia projections (first pass)
 
 At 24 unregulated Canadian Columbia stations that the UW/OSU dataset also simulates, the change in the 10-year
-annual maximum daily flow from 1961-1990, RCP8.5 (four of the twenty VIC-P1 BCSD runs so far), against the
-regression's factor for SSP5-8.5:
+annual maximum daily flow from 1961-1990, RCP8.5 (nine of the ten VIC-P1 BCSD runs; the download dropped before
+the tenth and before any RCP4.5 run), against the regression's factor for SSP5-8.5:
 
 | Period | Simulated, median | Simulated, station range | Regression, median | Regression, station range | Correlation |
 |---|---|---|---|---|---|
-| 2041-2070 | 1.13 | 0.85 to 1.29 | 1.04 | 1.04 to 1.10 | -0.27 |
-| 2070-2099 | 1.24 | 0.85 to 1.70 | 1.06 | 1.05 to 1.17 | 0.08 |
+| 2041-2070 | 1.09 | 0.89 to 1.28 | 1.04 | 1.04 to 1.10 | -0.13 |
+| 2070-2099 | 1.15 | 0.85 to 1.61 | 1.06 | 1.05 to 1.17 | 0.14 |
 
 **The regression route does not reproduce the simulated change.** It gives a small, nearly uniform increase. The
 simulations give decreases on the Kettle and Granby (0.85), little change on the Slocan and Lardeau, and large
-increases on the Similkameen and Tulameen (1.6 to 1.7). Those differences come from snow and temperature, which
+increases on the Similkameen and Tulameen (1.5 to 1.6). Those differences come from snow and temperature, which
 an equation in mean annual precipitation cannot see.
 
-Limits of this comparison: four runs of 172 and one hydrologic model; CMIP5 against CMIP6; 30-year samples; and
+Limits of this comparison: nine runs of 172 and one hydrologic model; CMIP5 against CMIP6; 30-year samples; and
 the simulation is a model, not an observation.
 
 ## Open decisions for the owner
