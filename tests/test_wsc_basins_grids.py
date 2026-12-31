@@ -18,22 +18,7 @@ rasterio = pytest.importorskip("rasterio")
 from rasterio.transform import from_origin  # noqa: E402
 
 from flowfreq import wsc_basins  # noqa: E402
-
-
-def rectangle(west: float, south: float, east: float, north: float) -> wsc_basins.Basin:
-    ring = np.array([(west, south), (east, south), (east, north), (west, north), (west, south)])
-    polygons = [[ring]]
-    return wsc_basins.Basin(
-        station="00XX000",
-        name="TEST",
-        polygons=polygons,
-        area_km2=wsc_basins.polygon_area_km2(polygons),
-        published_area_km2=None,
-        hydat_gross_km2=None,
-        centroid=((south + north) / 2, (west + east) / 2),
-        remark="",
-        version="",
-    )
+from tests.wsc_basin_shapes import rectangle  # noqa: E402
 
 
 def write_grid(path: Path, cells: np.ndarray, *, crs: str = "EPSG:4617", nodata=0) -> Path:

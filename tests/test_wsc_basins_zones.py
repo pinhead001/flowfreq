@@ -11,22 +11,7 @@ import pytest
 
 from flowfreq import wsc_basins
 from flowfreq.regression import british_columbia as bc
-
-
-def rectangle(west: float, south: float, east: float, north: float) -> wsc_basins.Basin:
-    ring = np.array([(west, south), (east, south), (east, north), (west, north), (west, south)])
-    polygons = [[ring]]
-    return wsc_basins.Basin(
-        station="00XX000",
-        name="TEST",
-        polygons=polygons,
-        area_km2=wsc_basins.polygon_area_km2(polygons),
-        published_area_km2=None,
-        hydat_gross_km2=None,
-        centroid=((south + north) / 2, (west + east) / 2),
-        remark="",
-        version="",
-    )
+from tests.wsc_basin_shapes import rectangle
 
 
 def box(west: float, south: float, east: float, north: float) -> List[List[List[float]]]:
