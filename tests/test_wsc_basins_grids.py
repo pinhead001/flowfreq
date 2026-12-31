@@ -198,3 +198,14 @@ def test_british_columbia_from_a_station_number(tmp_path: Path) -> None:
     assert read.attrs["region"] == "14.1"
     assert read.attrs["characteristic_sources"]["region"] == str(layer)
     assert table.attrs["characteristic_sources"]["region"] == "given by the caller"
+
+    network = bc.estimate_at_stations(
+        ["11AB025", "11ZZ999"], rain, directory, layer, elevation_raster=terrain
+    )
+    assert network["status"].tolist() == ["estimated", "refused"]
+    assert network.at["11AB025", "region"] == "14.1"
+    np.testing.assert_allclose(
+        network.loc["11AB025", [0.1, 0.01, 0.005]].astype(float), expected.flow_cfs
+    )
+    assert network.at["11ZZ999", "reason"] and np.isnan(network.at["11ZZ999", 0.1])
+    assert "1-day mean" in network.attrs["flow_kind"]

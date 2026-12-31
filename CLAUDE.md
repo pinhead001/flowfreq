@@ -218,7 +218,8 @@ CI should test the supported Python matrix.
   for Water Survey of Canada stations (cfs from m3/s, HYDAT's symbol in `source_symbol`, nothing dropped for it)
 - **`wsc.py`** — Water Survey of Canada gages: `WSCGage`, `open_gage` (USGS or WSC by the number's shape), HYDAT's
   station list and regulation flag (`data/hydat_stations.csv.gz`, rebuilt by `tools/build_hydat_stations.py` from the
-  quarterly SQLite file), `require_unregulated`, `water_year_daily_maxima`
+  quarterly SQLite file), `require_unregulated`, `water_year_daily_maxima`, `instantaneous_peak_ratios` (peaks far
+  above their day's mean flow, flagged and never dropped)
 - **`wsc_basins.py`** — a WSC station's drainage polygon from ECCC's basin polygons (archives not shipped; `basin`,
   `read_basins`), its area and centroid; refused where the area is over 5 percent from HYDAT's gross area;
   `class_areas` (land cover classes inside the basin), `elevation` (median and mean, MRDEM-30) and
@@ -260,7 +261,7 @@ CI should test the supported Python matrix.
 - **`aep.py`** — `same_aep` / `match_aep`: pairing AEPs that two sources write differently (0.67 in a Bulletin 17C fit, 0.667 in a regression report). Anything that pairs AEPs from two sources goes through it, never `==` or a `1e-9` tolerance
 - **`ungaged.py`** — `estimate_at_site` / `estimate_from_characteristics` / `assemble`: the regional regression at a site, with region selection, overlap rules, cautions and provenance
 - **`statewide.py`** — Bulletin 17C at every catalog gage of a state (`run_state`, a refusal is a row with its
-  reason), `run_province` for a province's HYDAT stations (station skew, regulated stations refused), `flowfreq statewide CODE --province` and `compare_with_published`; `flowfreq statewide`
+  reason), `run_province` for a province's HYDAT stations (station skew, regulated stations refused), `flowfreq statewide CODE --province`, `compare_with_published` and `beside_regression` (a regional estimate beside each fit); `flowfreq statewide`
 - **`record_floods.py`** — a flood estimate against the largest recorded floods nearby: WSP 1887 Table 1
   (`data/record_floods.csv`) and every catalog gage's largest peak (`data/gage_peak_maxima.csv.gz`, rebuilt
   yearly by `tools/build_record_maxima.py`); warns, never corrects, and "not compared" is not a pass

@@ -31,6 +31,13 @@ Saved report specifications load unchanged.
 
 ### Added
 
+- `wsc.instantaneous_peak_ratios`: each instantaneous annual peak against the daily mean flow of its day, with the
+  peaks far above the station's usual ratio flagged. A screen: nothing is dropped. The factor is a required
+  argument.
+- `regression.british_columbia.estimate_at_stations` (the regional estimate for a list of stations, a refusal as a
+  row) and `statewide.beside_regression` (that estimate beside each fit of a run, with their ratio).
+- Fixed: `british_columbia.estimate`'s docstring said `duration_days=None` gives the instantaneous peak. The
+  bulletin has no such equation and the function refuses None.
 - Tests: BC Kootenay's 7-day low flow at 08NP002 now reproduces (the report kept the 307-day year 1992) and is no
   longer an expected failure. The other Canadian non-reproductions were looked at again and their notes say what
   was found.

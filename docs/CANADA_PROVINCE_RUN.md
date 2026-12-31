@@ -105,5 +105,9 @@ So a BC study on instantaneous peaks would have to look at those few stations' l
 using them. Whether those peaks are real (rain on snow, debris or ice surges) or recording artefacts is not
 something the record shows.
 
+`flowfreq.wsc.instantaneous_peak_ratios` lists such peaks. With a factor of 2 (a peak more than twice the station's
+median ratio to its day's mean) it flags 18 of 3,910 peaks at 11 of the 83 reference stations with both series:
+six at 08EE025, and the 1968 peak at 08NE006. No peak is below its own day's mean.
+
 What this means for a real study: British Columbia cannot take one constant. A study would split by flood regime,
 or fit the two populations apart with `flowfreq.mixed`, before any regional value is worth quoting.

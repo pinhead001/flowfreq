@@ -489,8 +489,78 @@ def compare_with_published(table: pd.DataFrame, published: pd.DataFrame) -> pd.D
     return pd.DataFrame(rows)
 
 
+def beside_regression(table: pd.DataFrame, regression: pd.DataFrame) -> pd.DataFrame:
+    """Set a regional regression estimate beside each at-site fit of a run.
+
+    Parameters
+    ----------
+    table : pandas.DataFrame
+        :meth:`StateRun.table`.
+    regression : pandas.DataFrame
+        Indexed by station number, one column per AEP (cfs), and optionally ``status``
+        and ``reason``:
+        :func:`flowfreq.regression.british_columbia.estimate_at_stations`'s frame.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per station of the run and AEP the two share: ``site_no``, ``aep`` (as
+        the regression writes it), ``flow`` (the fit), ``regression``, ``ratio``
+        (regression over fit) and ``note``, empty where the two are compared and
+        otherwise saying why not. ``attrs`` carries the regression's ``flow_kind``:
+        where that is a daily mean, the ratio means something only against a run of
+        daily maxima.
+
+    Raises
+    ------
+    ValueError
+        The two tables share no AEP.
+    """
+    own_cells: Any = table.at
+    their_cells: Any = regression.at
+    ours, theirs = _aep_columns(table), _aep_columns(regression)
+    pairs: Dict[float, float] = {}
+    for aep in theirs:
+        matched = match_aep(ours, aep)
+        if matched is not None:
+            pairs[aep] = matched
+    if not pairs:
+        raise ValueError("the two tables share no AEP")
+    rows = []
+    for site_no in table.index:
+        for aep, own in pairs.items():
+            flow = estimate = np.nan
+            note = ""
+            if own_cells[site_no, "status"] != FITTED:
+                note = f"fit refused: {own_cells[site_no, 'reason']}"
+            else:
+                flow = float(own_cells[site_no, ours[own]])
+            if site_no not in regression.index:
+                note = note or "no regression estimate"
+            else:
+                estimate = float(their_cells[site_no, theirs[aep]])
+                if not math.isfinite(estimate):
+                    reason = their_cells[site_no, "reason"] if "reason" in regression else ""
+                    note = note or f"regression refused: {reason}".rstrip(": ")
+            ratio = estimate / flow if not note and flow > 0 else np.nan
+            rows.append(
+                {
+                    "site_no": site_no,
+                    "aep": aep,
+                    "flow": flow,
+                    "regression": estimate,
+                    "ratio": ratio,
+                    "note": note,
+                }
+            )
+    out = pd.DataFrame(rows)
+    out.attrs["flow_kind"] = regression.attrs.get("flow_kind", "")
+    return out
+
+
 __all__ = [
     "GageRun",
+    "beside_regression",
     "StateRun",
     "compare_with_published",
     "run_province",

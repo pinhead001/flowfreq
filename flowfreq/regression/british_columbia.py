@@ -42,6 +42,7 @@ __all__ = [
     "RETURN_PERIODS",
     "estimate",
     "estimate_at_station",
+    "estimate_at_stations",
     "load_library",
     "region_of_basin",
     "scaling_exponent",
@@ -122,7 +123,8 @@ def estimate(
     median_elevation_m : float
         Median basin elevation in m.
     duration_days : int, default 1
-        1, 3, 5 or 10: the days over which the peak flow is averaged. None is instantaneous.
+        1, 3, 5 or 10: the days over which the peak flow is averaged. The bulletin has no
+        equation for the instantaneous peak.
     return_periods : sequence of int, optional
         Any of 10, 100, 200 years; all three by default.
 
@@ -330,3 +332,98 @@ def estimate_at_station(
         },
     )
     return table
+
+
+def estimate_at_stations(
+    stations: Sequence[str],
+    precipitation_raster: Union[str, Path],
+    basin_directory: Union[str, Path],
+    ecoprovinces: Union[str, Path],
+    *,
+    elevation_raster: Optional[Union[str, Path]] = None,
+    fetch: bool = False,
+    duration_days: int = 1,
+) -> pd.DataFrame:
+    """The regional equations at each of a list of stations, one row per station.
+
+    :func:`estimate_at_station` for a network, with the region read from the basin. A
+    station the equations cannot be run at is a row with its reason, not an error, so one
+    missing polygon does not stop a province. Set it beside at-site fits with
+    :func:`flowfreq.statewide.beside_regression`.
+
+    These are N-day mean flows. Beside a fit of instantaneous peaks they read low, by
+    more on a small basin: compare them with fits of daily maxima
+    (:func:`flowfreq.wsc.water_year_daily_maxima`).
+
+    Needs ``rasterio`` (``pip install flowfreq[basins]``).
+
+    Parameters
+    ----------
+    stations : sequence of str
+        WSC station numbers.
+    precipitation_raster, basin_directory, ecoprovinces, elevation_raster, fetch, duration_days
+        As for :func:`estimate_at_station`.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Indexed by ``site_no``: ``status`` (``"estimated"`` or ``"refused"``),
+        ``reason``, ``region``, ``area_km2``, ``precipitation_mm``,
+        ``median_elevation_m`` and a flow column per AEP (0.1, 0.01, 0.005) in cfs.
+        ``attrs`` holds ``flow_kind`` and ``citation``.
+
+    Raises
+    ------
+    ImportError
+        ``rasterio`` is not installed.
+    ValueError
+        An unknown duration.
+    requests.RequestException
+        A download failed; the run stops.
+    """
+    if duration_days not in DURATIONS:
+        raise ValueError(f"duration must be one of {DURATIONS} days; got {duration_days!r}")
+    aeps = [1.0 / period for period in RETURN_PERIODS]
+    records = []
+    for station in stations:
+        number = str(station).strip().upper()
+        record: Dict[Any, Any] = {
+            "site_no": number,
+            "status": "refused",
+            "reason": "",
+            "region": "",
+            "area_km2": math.nan,
+            "precipitation_mm": math.nan,
+            "median_elevation_m": math.nan,
+            **{aep: math.nan for aep in aeps},
+        }
+        try:
+            table = estimate_at_station(
+                number,
+                None,
+                precipitation_raster,
+                basin_directory,
+                ecoprovinces=ecoprovinces,
+                elevation_raster=elevation_raster,
+                fetch=fetch,
+                duration_days=duration_days,
+            )
+        except (LookupError, ValueError, FileNotFoundError) as exc:
+            record["reason"] = str(exc)
+        else:
+            record.update(
+                status="estimated",
+                region=table.attrs["region"],
+                area_km2=table.attrs["area_km2"],
+                precipitation_mm=table.attrs["precipitation_mm"],
+                median_elevation_m=table.attrs["median_elevation_m"],
+            )
+            record.update(zip(table["aep"].astype(float), table["flow_cfs"].astype(float)))
+        records.append(record)
+    columns = None if records else ["site_no", "status", "reason", *aeps]
+    out = pd.DataFrame(records, columns=columns).set_index("site_no")
+    out.attrs.update(
+        flow_kind=f"{duration_days}-day mean peak flow, not an instantaneous peak",
+        citation=_library()["source"]["citation"],
+    )
+    return out
