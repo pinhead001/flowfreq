@@ -10,7 +10,8 @@ The first check failed: the national land cover does not reproduce Ontario's lak
 `wsc_basins.elevation` is built: median elevation from MRDEM-30 reproduces the five stations BC's bulletin prints
 within 1.1 percent. Mean annual precipitation: AdaptWest's ClimateNA 1961-1990 normal reproduces the bulletin's five values within
 1.3 percent (1981-2010 is 2 to 7 percent low). Built: `wsc_basins.mean_annual_precipitation` and
-`british_columbia.estimate_at_station`. Left: the region from a point (part B), and Ontario's tool guide by hand.
+`british_columbia.estimate_at_station`. BC's region is now read from the basin (`region_of_basin`), and the
+equations were run across BC's 85 reference stations. Left: Ontario's tool guide by hand.
 
 Why first: it is what lets a provincial equation run from a station number. Today the caller supplies area,
 precipitation, elevation and lake area by hand.
@@ -77,6 +78,19 @@ announces itself. Time-box each to half a session and record what was tried.
 3. **Four BC low-flow stations.** Three differ by one year of record: test whether the report's completeness rule
    admits a year with a few missing days. The fourth is 1.04 percent off against a 1 percent tolerance: check
    rounding of the published value before anything else.
+
+Status 2026-12-29, items 2 and 3 and the Kootenay Bulletin 17B stations looked at; item 1 not started.
+
+- **Ontario lognormal, seven stations: not reproduced, narrowed.** At five, CFA's parameters have a slightly lower
+  likelihood on the record than ours, which fits a search stopped early. At two (02BA006, 02KF015) CFA's bound is
+  above the smallest peak, so its fit is not to the whole record. Dropping low or high peaks and a moment fit were
+  tried and do not reproduce any of the seven. CFA's station sheets were not available.
+- **BC low flow: one of four explained.** 08NP002 reproduces within 0.9 percent once 1992 (307 days) is kept, and is
+  now a passing test. 08NB015's row implies a record with a lower log mean and larger spread than today's. 08NF005's
+  row is printed to one significant digit and the record has zero-flow years. 08NB019 stays 1.04 percent off;
+  rounding the skew does not explain it.
+- **Kootenay Bulletin 17B, six stations: none changed.** 08NJ168's row is 2.9 times the record. 08NJ026 and 08NH005
+  fall between the ways of estimating missing peaks. Three are within 0.5 percent.
 
 ## Also open, waiting on something outside this repository
 

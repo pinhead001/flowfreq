@@ -65,3 +65,29 @@ computed from the station's polygon. Non-goals: choosing the region; downloading
 other provinces. Acceptance: the bulletin's five printed MAP values within 1.3 percent with the 1961-1990 normal,
 and its Kitimat worked example within 0.2 percent. Review focus: the normal period (1981-2010 is 2 to 7 percent
 low); nothing here is a frequency analysis of the station's record.
+
+## Addendum 2026-12-29: `zone_shares` and `british_columbia.region_of_basin`
+
+Intent: BC's region for a basin without the caller naming it. Non-goals: shipping the ecoprovince layer; exact
+polygon intersection (shares are from about 40,000 sample points, good to about 1 percent); regions for other
+provinces. Acceptance: the dominant ecoprovince the bulletin prints for five stations (Tables 3-1, 3-7, 3-9), the
+Nass at 14.1 among them. Review focus: ecozone 12 summed before taking the largest; the refusal where the
+dominant ecoprovince has no equations or most of the basin is in none.
+
+## Addendum 2026-12-31: `wsc.instantaneous_peak_ratios`
+
+Intent: list the instantaneous peaks that are far above their day's mean flow, relative to the station's own
+median ratio, so they are looked at before a fit. Non-goals: dropping or correcting a peak; deciding whether one
+is real; a default factor. Acceptance: no published screen exists, so the tests are arithmetic on records written
+in the test; on BC's 83 reference stations with both series, a factor of 2 flags 18 of 3,910 peaks at 11
+stations, 08NE006's 1968 peak (4.3 times its day's mean) among them. Review focus: the neighboring days in the
+comparison (the two series may count days differently); "not compared" is not a pass.
+
+## Addendum 2026-12-31: `british_columbia.estimate_at_stations` and `statewide.beside_regression`
+
+Intent: BC's regional estimate for a list of stations, a refusal as a row, and that estimate beside each fit of
+a province run. Non-goals: a `run_province` argument or CLI option (four file paths; left to the caller); other
+provinces, whose equations need inputs no grid here supplies. Acceptance: the same arithmetic as
+`estimate_at_station`, already checked against the bulletin. Review focus: the equations are N-day mean flows, so
+the ratio is only meaningful against a run of daily maxima; the frame carries `flow_kind` to say so.
+

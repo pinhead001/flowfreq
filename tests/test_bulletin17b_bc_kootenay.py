@@ -36,10 +36,15 @@ ATOL = 0.005
 #: The class asks for 10 peaks; the report fitted this station's 8.
 REFUSED = {"08NG085": "K_N for N = 10 to 149 only"}
 
-#: Stations outside the tolerance, largest relative difference first. Causes not established.
-#: 08NJ168's published 2-year flow (38.8 m3/s) is above every peak HYDAT now holds for it
-#: (largest 24.8), so the table and today's HYDAT are not the same record. The others differ by
-#: 0.2 to 11 percent, which a revised or differently estimated year would explain.
+#: Stations outside the tolerance, largest relative difference first (looked at again on
+#: 2026-12-29; none could be made to match). Each published row is an exact log-Pearson III,
+#: so its log mean and standard deviation can be read back from it and set against the record:
+#: 08NJ168: the row's log mean is 1.597 against the record's 1.140, a factor of 2.9, and its
+#: 2-year flow (38.8 m3/s) is above every peak HYDAT now holds (largest 24.8). Not this record.
+#: 08NJ026 (3 of 24 years estimated) and 08NH005 (16 of 60): the row's log mean lies between
+#: the records built with the mean ratio and with unscaled daily maxima; no way of estimating
+#: the missing peaks tried (mean ratio, ratio of sums, median ratio, none) reproduces it.
+#: 08NH132, 08NH084 and 08NG078 are within 0.5 percent, just outside the tolerance.
 OUTSIDE_TOLERANCE = ("08NJ168", "08NJ026", "08NH005", "08NH132", "08NH084", "08NG078")
 
 #: Published years, then years rebuilt from today's HYDAT. The three with none are Water Survey

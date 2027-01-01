@@ -61,12 +61,53 @@ population does to one fitted curve.
 - Latitude (0.33 south of 51 N, 0.36 north) and drainage area (no correlation with skew).
 - Two extreme stations (skew over 1.5): without them, 0.30.
 
-**Not settled:**
+**Settled on 2026-12-29**, from the daily flows of the 74 stations (annual maximum daily mean, by calendar year
+and by October-September water year):
 
-- Why snowmelt stations come out at 0.29. Washington has only two to compare. The median there is 0.09, so the
-  mean is pulled by a tail of high station skews (eight stations at 1.0 or more).
-- Whether HYDAT's calendar-year peaks matter at mixed stations, where one water year can hold two calendar-year
-  peaks from the same winter.
+| Regime | Stations | Instantaneous, calendar | Daily, calendar | Daily, water year |
+|---|---|---|---|---|
+| Rain | 11 | 0.01 | 0.19 | 0.03 |
+| Mixed | 18 | 0.55 | 0.51 | 0.56 |
+| Snowmelt | 45 | 0.28 | 0.09 | 0.11 |
+| All | 74 | 0.31 | 0.21 | 0.21 |
+
+Mean station skew. The regime is the share of water-year peaks from September to March (rain 70 percent or more,
+snowmelt under 10), so the counts differ a little from the earlier split.
+
+- **The calendar year is not the cause.** Over all stations water years change the mean by 0.00, and at mixed
+  stations they raise it slightly (0.51 to 0.56). They matter at rain stations only, where they lower it by 0.16.
+- **The snowmelt 0.29 comes from the instantaneous series, not the floods.** The same stations' daily peaks give
+  0.09, which is near Washington. Seven of the eight highest drop: 08NE006 from 2.52 to 1.18, 08NH005 from 0.90
+  to -0.58. HYDAT's instantaneous series is shorter and patchier than its daily one, so part of this is a
+  different sample of years; which part is not separated here.
+- **Mixed stations stay near 0.5 on every series.** That is the two-population effect, and it is what is left of
+  the difference from the Pacific Northwest.
+
+**The instantaneous-daily difference, split (2026-12-29).** Each station was fitted four ways: instantaneous
+peaks, instantaneous and daily peaks over the years both series have, and all daily peaks. Mean station skew:
+
+| Regime | Stations | Instantaneous | Daily, same years | Daily, all years | Same years (peaks differ) | Missing years |
+|---|---|---|---|---|---|---|
+| Snowmelt | 45 | 0.28 | 0.14 | 0.09 | +0.13 | +0.05 |
+| Mixed | 18 | 0.55 | 0.51 | 0.51 | +0.04 | 0.00 |
+| Rain | 11 | 0.01 | 0.16 | 0.19 | -0.12 | -0.03 |
+
+- At snowmelt stations about 70 percent of the 0.18 is the peaks themselves, over the same years, and 30 percent
+  is years the instantaneous series lacks (a median of 46 years against 58).
+- The same-years part sits in a few stations: without the six largest it is 0.03, and the median is 0.05. At
+  those stations a few instantaneous peaks are far above the day's mean (08NE006: up to 4.3 times, skew 2.52
+  against 0.86; 08NC004: 1.55 against 0.75), where the usual ratio at snowmelt stations is 1.10.
+- The missing-years part is also uneven: ten stations move by more than 0.3 (08NH005 by 1.10, with 15 more years
+  of daily record).
+- At rain stations the sign reverses: instantaneous peaks give a lower skew than daily ones.
+
+So a BC study on instantaneous peaks would have to look at those few stations' largest peaks one by one before
+using them. Whether those peaks are real (rain on snow, debris or ice surges) or recording artefacts is not
+something the record shows.
+
+`flowfreq.wsc.instantaneous_peak_ratios` lists such peaks. With a factor of 2 (a peak more than twice the station's
+median ratio to its day's mean) it flags 18 of 3,910 peaks at 11 of the 83 reference stations with both series:
+six at 08EE025, and the 1968 peak at 08NE006. No peak is below its own day's mean.
 
 What this means for a real study: British Columbia cannot take one constant. A study would split by flood regime,
 or fit the two populations apart with `flowfreq.mixed`, before any regional value is worth quoting.

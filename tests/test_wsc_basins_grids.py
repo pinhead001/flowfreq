@@ -7,6 +7,7 @@ install.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -17,22 +18,7 @@ rasterio = pytest.importorskip("rasterio")
 from rasterio.transform import from_origin  # noqa: E402
 
 from flowfreq import wsc_basins  # noqa: E402
-
-
-def rectangle(west: float, south: float, east: float, north: float) -> wsc_basins.Basin:
-    ring = np.array([(west, south), (east, south), (east, north), (west, north), (west, south)])
-    polygons = [[ring]]
-    return wsc_basins.Basin(
-        station="00XX000",
-        name="TEST",
-        polygons=polygons,
-        area_km2=wsc_basins.polygon_area_km2(polygons),
-        published_area_km2=None,
-        hydat_gross_km2=None,
-        centroid=((south + north) / 2, (west + east) / 2),
-        remark="",
-        version="",
-    )
+from tests.wsc_basin_shapes import rectangle  # noqa: E402
 
 
 def write_grid(path: Path, cells: np.ndarray, *, crs: str = "EPSG:4617", nodata=0) -> Path:
@@ -195,3 +181,31 @@ def test_british_columbia_from_a_station_number(tmp_path: Path) -> None:
     assert table.attrs["area_km2"] == pytest.approx(basin.area_km2)
     with pytest.raises(ValueError, match="region"):
         bc.estimate_at_station("11AB025", "99", rain, directory, elevation_raster=terrain)
+
+    lon, lat = basin.centroid[1], basin.centroid[0]
+    layer = tmp_path / "zones.geojson"
+    ring = [[lon - 5, lat - 5], [lon + 5, lat - 5], [lon + 5, lat + 5], [lon - 5, lat + 5]]
+    feature = {
+        "type": "Feature",
+        "properties": {"ECOPROVINCE_ID": 14.100000381469727},
+        "geometry": {"type": "Polygon", "coordinates": [ring + ring[:1]]},
+    }
+    layer.write_text(json.dumps({"type": "FeatureCollection", "features": [feature]}))
+    read = bc.estimate_at_station(
+        "11AB025", None, rain, directory, ecoprovinces=layer, elevation_raster=terrain
+    )
+    np.testing.assert_allclose(read.flow_cms, expected.flow_cms)
+    assert read.attrs["region"] == "14.1"
+    assert read.attrs["characteristic_sources"]["region"] == str(layer)
+    assert table.attrs["characteristic_sources"]["region"] == "given by the caller"
+
+    network = bc.estimate_at_stations(
+        ["11AB025", "11ZZ999"], rain, directory, layer, elevation_raster=terrain
+    )
+    assert network["status"].tolist() == ["estimated", "refused"]
+    assert network.at["11AB025", "region"] == "14.1"
+    np.testing.assert_allclose(
+        network.loc["11AB025", [0.1, 0.01, 0.005]].astype(float), expected.flow_cfs
+    )
+    assert network.at["11ZZ999", "reason"] and np.isnan(network.at["11ZZ999", 0.1])
+    assert "1-day mean" in network.attrs["flow_kind"]

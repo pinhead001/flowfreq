@@ -218,12 +218,14 @@ CI should test the supported Python matrix.
   for Water Survey of Canada stations (cfs from m3/s, HYDAT's symbol in `source_symbol`, nothing dropped for it)
 - **`wsc.py`** — Water Survey of Canada gages: `WSCGage`, `open_gage` (USGS or WSC by the number's shape), HYDAT's
   station list and regulation flag (`data/hydat_stations.csv.gz`, rebuilt by `tools/build_hydat_stations.py` from the
-  quarterly SQLite file), `require_unregulated`, `water_year_daily_maxima`
+  quarterly SQLite file), `require_unregulated`, `water_year_daily_maxima`, `instantaneous_peak_ratios` (peaks far
+  above their day's mean flow, flagged and never dropped)
 - **`wsc_basins.py`** — a WSC station's drainage polygon from ECCC's basin polygons (archives not shipped; `basin`,
   `read_basins`), its area and centroid; refused where the area is over 5 percent from HYDAT's gross area;
   `class_areas` (land cover classes inside the basin), `elevation` (median and mean, MRDEM-30) and
   `mean_annual_precipitation` (ClimateNA 1961-1990, a file the caller downloads); the last two match BC's bulletin
-  within 1.3 percent at five stations and feed `regression.british_columbia.estimate_at_station`. They need the
+  within 1.3 percent at five stations and feed `regression.british_columbia.estimate_at_station`; `zone_shares` (a basin's share in each polygon of a layer)
+  gives BC's region, the dominant ecoprovince (`region_of_basin`). They need the
   `basins` extra, `rasterio`, imported only when called and not installed in CI. Ontario's lake and wetland area is
   not reproduced by any grid tried (`docs/CANADA_BASIN_CHARACTERISTICS.md`)
 - **`crosswalk.py`** — USGS-WSC boundary pairs (`data/usgs_wsc_crosswalk.csv`, eleven pairs, each with its shared-peak
@@ -259,7 +261,7 @@ CI should test the supported Python matrix.
 - **`aep.py`** — `same_aep` / `match_aep`: pairing AEPs that two sources write differently (0.67 in a Bulletin 17C fit, 0.667 in a regression report). Anything that pairs AEPs from two sources goes through it, never `==` or a `1e-9` tolerance
 - **`ungaged.py`** — `estimate_at_site` / `estimate_from_characteristics` / `assemble`: the regional regression at a site, with region selection, overlap rules, cautions and provenance
 - **`statewide.py`** — Bulletin 17C at every catalog gage of a state (`run_state`, a refusal is a row with its
-  reason), `run_province` for a province's HYDAT stations (station skew, regulated stations refused), `flowfreq statewide CODE --province` and `compare_with_published`; `flowfreq statewide`
+  reason), `run_province` for a province's HYDAT stations (station skew, regulated stations refused), `flowfreq statewide CODE --province`, `compare_with_published` and `beside_regression` (a regional estimate beside each fit); `flowfreq statewide`
 - **`record_floods.py`** — a flood estimate against the largest recorded floods nearby: WSP 1887 Table 1
   (`data/record_floods.csv`) and every catalog gage's largest peak (`data/gage_peak_maxima.csv.gz`, rebuilt
   yearly by `tools/build_record_maxima.py`); warns, never corrects, and "not compared" is not a pass
@@ -420,9 +422,10 @@ one-line `grep "xfail(strict=True"` finds only docstrings):
   match to three decimals; seven whose record reproduces but whose parameters do not are strict xfails
   (`NOT_REPRODUCED`, cause not established).
 
-- `tests/test_daily_tools_bc_kootenay.py`: the 7-day low-flow frequency against BC's Kootenay Table 8. One station
-  of five matches within 1 percent; four are strict xfails (`LOW_NOT_REPRODUCED`: three where the report fitted one
-  more year than today's record has complete, one 1.04 percent off). Flow duration matches at all five.
+- `tests/test_daily_tools_bc_kootenay.py`: the 7-day low-flow frequency against BC's Kootenay Table 8. Two stations
+  of five match within 1 percent (08NP002 with its 307-day year 1992 kept, as the report did); three are strict
+  xfails (`LOW_NOT_REPRODUCED`: a record that is not today's, a row printed to one digit, one 1.04 percent off).
+  Flow duration matches at all five.
 
 The B17B switch (#64) closed the last golden-file xfail. Cains Coulee's `skew_weighted`, 0.058
 skew units off for a long time, now matches to 6e-6 (quantiles to 0.0012%). The cause was `emafit.f:707-711`: when MGBT

@@ -24,6 +24,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
+import numpy as np
 import pandas as pd
 
 from flowfreq.daily_sources import HydatGeometDailyBackend
@@ -42,6 +43,7 @@ __all__ = [
     "STATIONS_FILE",
     "WSCGage",
     "WSCStation",
+    "instantaneous_peak_ratios",
     "is_wsc_station",
     "load_stations",
     "open_gage",
@@ -260,6 +262,85 @@ def water_year_daily_maxima(daily: pd.DataFrame, min_days: int = MIN_DAYS) -> pd
             "source_symbol": ["" if symbols is None else str(symbols.loc[d]) for d in when],
         }
     )
+
+
+def instantaneous_peak_ratios(
+    peaks: pd.DataFrame, daily: pd.DataFrame, *, factor: float
+) -> pd.DataFrame:
+    """Each instantaneous annual peak against the daily mean flow of its day.
+
+    A screen for peaks worth a second look before a frequency fit. An instantaneous peak
+    is above its day's mean by a ratio that is fairly steady at one station, so a peak
+    several times the station's usual ratio is either an unusual flood (rain on snow, an
+    ice or debris surge) or a recording error; the record does not say which. At a few
+    British Columbia reference stations such peaks carry the station skew: 08NE006 has
+    one at 4.3 times its day's mean where the station's median ratio is 1.26, and its
+    skew is 2.52 on instantaneous peaks against 0.86 on the same years' daily maxima.
+
+    Nothing is dropped or corrected: the frame flags, and the caller decides.
+
+    Parameters
+    ----------
+    peaks : pandas.DataFrame
+        Instantaneous peaks with ``water_year``, ``peak_date`` and ``peak_flow_cfs``.
+    daily : pandas.DataFrame
+        Daily mean flows indexed by date with a ``flow_cfs`` column.
+    factor : float
+        A peak is flagged where its ratio is more than this many times the station's
+        median ratio. No default: it is a judgment about the station. Greater than 1.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per peak: ``water_year``, ``peak_date``, ``peak_flow_cfs``,
+        ``daily_mean_cfs`` (the largest daily mean on the peak's day or a neighboring
+        day, since the two series may count days differently), ``ratio``,
+        ``ratio_to_median``, ``flag`` and ``note``. ``flag`` is ``"high ratio"``,
+        ``"below daily mean"`` (the peak is under a daily mean of its own day, which
+        cannot be) or empty. ``note`` is ``"not compared"`` where the peak has no date
+        or no daily flow near it; such a peak has not passed.
+
+    Raises
+    ------
+    KeyError
+        A column is missing.
+    ValueError
+        ``factor`` is not greater than 1.
+    """
+    for column in ("water_year", "peak_date", "peak_flow_cfs"):
+        if column not in peaks.columns:
+            raise KeyError(f"peaks has no {column!r} column")
+    if "flow_cfs" not in daily.columns:
+        raise KeyError("daily has no 'flow_cfs' column")
+    if not float(factor) > 1.0:
+        raise ValueError(f"factor must be greater than 1; got {factor!r}")
+    flows = daily["flow_cfs"].dropna()
+    flows.index = pd.DatetimeIndex(flows.index).normalize()
+    flows = flows[flows > 0.0]
+    dates = pd.to_datetime(peaks["peak_date"], errors="coerce").dt.normalize()
+    day = pd.Timedelta(days=1)
+    near = pd.concat(
+        [flows.reindex(dates + shift * day).reset_index(drop=True) for shift in (-1, 0, 1)], axis=1
+    )
+    own_day = flows.reindex(dates).to_numpy(dtype=float)
+    out = pd.DataFrame(
+        {
+            "water_year": peaks["water_year"].to_numpy(),
+            "peak_date": dates.to_numpy(),
+            "peak_flow_cfs": peaks["peak_flow_cfs"].to_numpy(dtype=float),
+            "daily_mean_cfs": near.max(axis=1).to_numpy(dtype=float),
+        }
+    )
+    out["ratio"] = out["peak_flow_cfs"] / out["daily_mean_cfs"]
+    median = float(out["ratio"].median()) if out["ratio"].notna().any() else float("nan")
+    out["ratio_to_median"] = out["ratio"] / median
+    compared = out["ratio"].notna().to_numpy()
+    # Below every daily mean of the days around it; the 0.1 percent allows for rounding.
+    below = compared & (out["peak_flow_cfs"].to_numpy() < 0.999 * np.nan_to_num(own_day, nan=0.0))
+    high = compared & (out["ratio_to_median"].to_numpy() > float(factor))
+    out["flag"] = np.where(below, "below daily mean", np.where(high, "high ratio", ""))
+    out["note"] = np.where(compared, "", "not compared")
+    return out
 
 
 class WSCGage:

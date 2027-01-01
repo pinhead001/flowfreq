@@ -5,6 +5,12 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2026-12-29 — BC's region is the basin's dominant ecoprovince
+Owner: "BC region from a point, then check the reference network". Lead's choices, open to reversal: the region is
+read from the whole basin, not one point, because that is the bulletin's rule and a point gets the Nass wrong;
+ecozone 12's ecoprovinces are added together; the ecoprovince layer is downloaded by the caller, not shipped; a
+basin whose dominant ecoprovince has no equations is refused. Lives in: `docs/CANADA_BASIN_CHARACTERISTICS.md`.
+
 ### 2026-12-29 — BC's equations run from a station number
 Owner: "Yes" to building a precipitation function and the station-number route. Precipitation is ClimateNA's
 1961-1990 normal (AdaptWest, 1 km), the period that reproduces the bulletin; the caller downloads the grid and
