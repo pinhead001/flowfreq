@@ -258,6 +258,9 @@ CI should test the supported Python matrix.
   leave-one-out coverage
 - **`monthly_transfer.py`** / **`duration_transfer.py`** — monthly mean/median flow statistics, and median annual duration quantiles (q10, q50, q90), with sampling covariance, runoff-volume gage pairs for `fit_dissimilarity`, the GLS blend and leave-one-out
 - **`future_flow.py`** — future-condition change-factor framework
+- **`simulated_flows.py`** — change factors from simulated daily flows: each run's future quantile over its own
+  baseline quantile (Bulletin 17C on both periods), the ensemble mean and the range across runs; `read_crcc` reads the
+  UW/OSU Columbia River Climate Change dataset (37 GB, not shipped). Daily means, not instantaneous peaks
 - **`aep.py`** — `same_aep` / `match_aep`: pairing AEPs that two sources write differently (0.67 in a Bulletin 17C fit, 0.667 in a regression report). Anything that pairs AEPs from two sources goes through it, never `==` or a `1e-9` tolerance
 - **`ungaged.py`** — `estimate_at_site` / `estimate_from_characteristics` / `assemble`: the regional regression at a site, with region selection, overlap rules, cautions and provenance
 - **`statewide.py`** — Bulletin 17C at every catalog gage of a state (`run_state`, a refusal is a row with its

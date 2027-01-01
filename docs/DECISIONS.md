@@ -5,6 +5,13 @@ says, what a service returned) is not a decision and stays where it is. Text mov
 2026-12-22; a decision recorded in another file is entered here by pointer and its text stays there. An entry
 that reverses an earlier one names it.
 
+### 2027-01-01 — Future flow comes from simulated daily flows, not from the regional equations
+Owner, asked whether to build the regression route (projected precipitation in BC's equations) after it failed
+to track the UW/OSU Columbia simulations: no. Asked whether flowfreq should read simulated daily flows and report
+the change in fitted quantiles with the spread across models: yes. Lead's choices, open to reversal: Bulletin 17C
+with the station skew on each period; each AEP keeps its own ratio; the archive is not shipped or fetched.
+Lives in: `docs/superpowers/specs/2026-12-31-future-flow-from-climate-grids-design.md`.
+
 ### 2026-12-29 — BC's region is the basin's dominant ecoprovince
 Owner: "BC region from a point, then check the reference network". Lead's choices, open to reversal: the region is
 read from the whole basin, not one point, because that is the bulletin's rule and a point gets the Nass wrong;

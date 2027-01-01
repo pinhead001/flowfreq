@@ -1,6 +1,6 @@
 # Future flow from climate grids: design and pilot findings
 
-Date: 2026-12-31. Status: pilot run, nothing built. The owner asked for future flow from climate grids, with
+Date: 2026-12-31. Status: pilot run; the owner's decisions of 2027-01-01 are at the end. The owner asked for future flow from climate grids, with
 British Columbia as the pilot and the Columbia River basin as the large-scale test.
 
 ## Intent
@@ -79,3 +79,29 @@ RMJOC-II report's printed changes in peak flow at named sites for a reader of th
 
 The baseline period must be the one the equations were fitted with (1961-1990 for BC). BC's bulletin prints no
 calibrated range for precipitation, so the range check NCHRP 15-61 requires cannot be made there.
+
+## Decided 2027-01-01, and the design that follows
+
+Owner: the regression route is dropped; flowfreq reads simulated daily flows and reports the change in fitted
+quantiles with the ensemble spread. The UW/OSU streamflow dataset is the product meant.
+
+### `flowfreq.simulated_flows`
+
+Intent: for one site, take each run's daily flows, fit Bulletin 17C (station skew) to the water-year maxima of a
+baseline and a future period, and report each run's ratio of quantiles, the ensemble mean, its confidence limits
+and the range across runs; return the mean ratios as a site-level `ChangeFactorSet`. `read_crcc` and
+`read_crcc_archive` read the UW/OSU dataset's site files.
+
+Non-goals: downloading the 37 GB archive; choosing runs, scenarios or periods for the caller; bias correction;
+a statement about instantaneous peaks (the flows are daily means); NCHRP 15-61's substitution of the 10 percent
+AEP ratio for rarer floods, which is for precipitation grids.
+
+Acceptance: no published table is reproduced yet. The tests are arithmetic (a run scaled by 1.25 in the future
+gives 1.25 at every AEP) and a real file's header. The RMJOC-II Part I report prints changes in peak flow at
+named sites; comparing with it needs the report (bpa.gov, not reachable from the build session) and more of the
+archive than the nine runs downloaded.
+
+Review focus: a ratio is a run against itself, so model bias largely cancels, but a 30-year fit of a 1 percent
+AEP flood is noisy on both sides; the confidence limits are of the ensemble mean and are far narrower than the
+spread of runs, which the summary shows beside them; a run whose fit is refused is left out and logged.
+

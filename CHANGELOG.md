@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `flowfreq.simulated_flows`: future-condition change factors from simulated daily flows. For each run of a
+  hydroclimate study it fits Bulletin 17C to a baseline and a future period and takes the ratio of quantiles;
+  `simulated_change` reports the ensemble mean, its confidence limits and the range across runs, and returns a
+  site-level `ChangeFactorSet`. `read_crcc` and `read_crcc_archive` read the Columbia River Climate Change
+  dataset (UW and Oregon State, doi:10.5281/zenodo.854763), which is not shipped or fetched.
+
 ## [0.35.0] - 2027-01-01
 
 Reports move to flowfreq-report; Water Survey of Canada gages, Canadian regional equations and basin
