@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0] - 2027-01-01
+
+Reports move to flowfreq-report; Water Survey of Canada gages, Canadian regional equations and basin
+characteristics from national grids.
+
 **Read before upgrading:** reports left flowfreq. They are now
 [flowfreq-report](https://github.com/pinhead001/flowfreq-report), a separate package that depends on
 flowfreq and carries the moved code's git history. Install it from that repository; it is not on PyPI.
