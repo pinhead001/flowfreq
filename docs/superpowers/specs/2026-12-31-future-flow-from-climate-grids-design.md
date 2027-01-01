@@ -105,3 +105,24 @@ Review focus: a ratio is a run against itself, so model bias largely cancels, bu
 AEP flood is noisy on both sides; the confidence limits are of the ensemble mean and are far narrower than the
 spread of runs, which the summary shows beside them; a run whose fit is refused is left out and logged.
 
+### Large-scale run, 2027-01-01
+
+All 396 sites, the nine RCP8.5 runs of one configuration (VIC-P1, BCSD), 2070-2099 over 1961-1990: 3,564 pairs
+of Bulletin 17C fits, none refused.
+
+| | 50 percent AEP | 10 percent AEP | 1 percent AEP |
+|---|---|---|---|
+| Median site, mean ratio over runs | 1.28 | 1.36 | 1.43 |
+
+- 97 percent of sites have a mean ratio above 1 at the 10 percent AEP, and 73 percent above 1.2. At 70 percent
+  of sites all nine runs agree on an increase; at none do all agree on a decrease.
+- The pattern is by latitude: median 1.49 south of 44 N, 1.36 at 46-48 N, 1.14 north of 49 N. The lowest are the
+  Kettle and Granby (0.85); the highest are near 2 (Owyhee, Packwood, Oak Grove, Elwha).
+- The mainstem changes little: The Dalles 1.08, Grand Coulee 1.01, against Lower Granite 1.25 and the
+  Willamette at Albany 1.53.
+- The runs disagree by a typical factor of 1.5 at the 10 percent AEP and 2.0 at the 1 percent AEP (largest ratio
+  over smallest at a site).
+
+These are unregulated simulated flows, one scenario and one of the study's four hydrologic configurations; the
+other 163 runs were not downloaded.
+
