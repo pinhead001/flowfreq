@@ -71,6 +71,24 @@ The trend projection of Ch. 5 and the continuous simulation of Ch. 9 are not imp
 Each function returns a site-level `ChangeFactorSet` (`level="site"`) or a `FutureQuantiles`
 built on one. Site sets never take part in national/state precedence.
 
+### Simulated daily flows (implemented 2027-01-01)
+
+`flowfreq.simulated_flows.simulated_change` takes the daily flows a hydroclimate study simulated at a site, one
+series per run, and gives each run's future quantile over its own baseline quantile, the ensemble mean and the
+range across runs, as a site-level `ChangeFactorSet`. `read_crcc` reads the Columbia River Climate Change dataset
+(Chegwidden, Nijssen, Rupp and Mote, 2017, doi:10.5281/zenodo.854763): 396 sites in the Columbia basin and
+coastal Washington and Oregon, 172 runs, 1950-2099.
+
+Checked against Queen et al. (2021, doi:10.5194/hess-25-257-2021), Table 1: at 75 sites and 40 runs the mean ratio
+of the 10-year flood is within 0.02 of the printed value at 74, and of the 100-year flood within 0.10 at 74 (the
+study fitted a GEV). RCP4.5 gives about two thirds of RCP8.5's increase, and the spread across GCMs (0.11 at the
+10-year flood) is larger than across hydrologic models (0.07) or downscaling methods (0.03).
+
+Putting projected mean annual precipitation into British Columbia's regional equations was tried first and
+dropped: at 24 Canadian Columbia stations it gave a nearly uniform 4 to 6 percent increase where the simulations
+range from a 15 percent decrease to a 60 percent increase
+(`docs/superpowers/specs/2026-12-31-future-flow-from-climate-grids-design.md`).
+
 ### Precedence and side-by-side output
 
 `apply_with_precedence(quantiles, national, state_sets, state=...)` applies the governing set.

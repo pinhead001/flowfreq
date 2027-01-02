@@ -549,9 +549,11 @@ Recommended approaches, most defensible first:
 - [ ] **Nonstationary-model projection** (§6.2 #2/#3) by extrapolating covariates to a
       horizon. Allow this only with a covariate projection from an external source, never by
       extrapolating a fitted time trend by itself.
-- [ ] **Rainfall-runoff pathway** (continuous simulation or design storm with future IDF
+- [~] **Rainfall-runoff pathway** (continuous simulation or design storm with future IDF
       curves). This is out of scope for the library core; provide an interface to accept
       simulated annual-maximum series and run B17C on them.
+      *Substantive:* `flowfreq.simulated_flows` takes simulated daily flows by run, fits both periods
+      and summarises the ratios; it reads the UW/OSU Columbia dataset. No published table reproduced yet.
 - [ ] Uncertainty accounting that combines sampling (EMA CI), model (regression SEP), and
       climate-ensemble spread. Present these separately and never collapse them into one
       number without showing the parts.
